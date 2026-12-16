@@ -10,7 +10,7 @@ executes anything from it, never hands a script to an interpreter and never writ
 
 ## Build
 
-The module needs Go 1.27.4; the `go` command fetches that toolchain when the installed one is older.
+The module needs Go 1.27.5; the `go` command fetches that toolchain when the installed one is older.
 
 ```sh
 make build      # writes bin/slopmop

@@ -48,6 +48,9 @@ All notable changes to this project are recorded in this file. The format follow
 
 - The structural lint sorts in byte order whatever the locale of the host. Under `en_AU.UTF-8`
   its own test, `make structlint-test`, failed.
+- The module needs Go 1.27.5, which fixes GO-2026-7038: a crafted input made `encoding/json` build
+  a great many errors while decoding, and use processor time and memory out of proportion to its
+  size. slopMop decodes the watchlist of `-intelfile` with it.
 
 ## [0.6.5] - 2026-11-19
 
