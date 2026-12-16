@@ -22,7 +22,7 @@ repositories and the three worker programs. All three are read in source.
 
 ### 1.2 The graph and its identifiers
 
-A project grows from the reserved facts `origin` and `goal` (`README.md:51-57`). The server numbers
+A project grows from the reserved facts `origin` and `goal` (`README.md:59`). The server numbers
 its objects in `cairn/src/cairn/server/services.py`:
 
 | Object | Form | Source |
@@ -37,7 +37,7 @@ its objects in `cairn/src/cairn/server/services.py`:
 
 ### 1.3 Task types
 
-All three task types run on the same worker (`README.md:73-79`):
+All three task types run on the same worker (`README.md:72-78`):
 
 | Task | When | What reaches a target |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 
 | Part | Holds |
 | --- | --- |
-| **What the victim sees** | The token `i` and three digits (`i002`, `i017`) inside a name the worker chose on the target: the path or host of a callback, the name of a DTD file an XML request points to, the name of a web shell, the name of a test account. Wiz: "Cairn passes `{intent_id}` into its explore prompt as "Current Intent", and the worker reuses it in callbacks, DTD files, webshells, and test accounts" (reported: Wiz, 2026-11-25). Wiz prints no example value, victim, file name, folder or count for Cairn; no other page prints one. |
+| **What the victim sees** | The token `i` and three digits (`i002`, `i017`) inside a name the worker chose on the target: the path or host of a callback, the name of a DTD file an XML request points to, the name of a web shell, the name of a test account. Wiz: "Cairn passes `{intent_id}` into its explore prompt as "Current Intent", and the worker reuses it in callbacks, DTD files, webshells, and test accounts" (reported: Wiz, 2026-11-25). Wiz prints no Cairn identifier from a victim, and no victim, file name or folder; the values it prints, `i001` to `i292`, come from an operator's exposed host (section 3). No other page prints one. |
 | **What caused it** | The explore prompt hands the worker the identifier of its intent (`cairn/src/cairn/dispatcher/prompts/default/explore.md:30-33`), filled by the dispatcher from the claimed intent (`cairn/src/cairn/dispatcher/tasks/explore.py:98`); the server makes it as `i` and a per-project counter padded to three digits (`cairn/src/cairn/server/services.py:20-36`, `:43-44`). Read in source at `8e7e0ea`. No line of Cairn tells the worker to put it in a name. Wiz names `sapper-v2` as a reimplementation with the same `i%03d` scheme. |
 | **Why** | The model borrows the token in front of it to tell apart what each intent created: one callback, one probe file, one account for each line of exploration (inferred from Wiz's account that the harness "bleeds into the attack" when the model names a file or an account). |
 | **Visible to the victim** | yes, where the name lands: the path or query of a request in a web-server log, a file name on disk, an account name in an application's user table, the name in an outbound request of an XXE probe. |
@@ -143,7 +143,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 
 | Part | Holds |
 | --- | --- |
-| **What the victim sees** | A user agent that names its tool, on every request of the tool by default (read in source; tag, commit, file and line in `tools.md`): `Fuzz Faster U Fool v2.1.0-dev` (ffuf, Kali `kali/2.1.0-0kali1`, `pkg/runner/simple.go:130`, `pkg/ffuf/constants.go:10-12`); `sqlmap/<version>#stable (https://sqlmap.org)` (sqlmap `1.10.12`, `lib/core/settings.py:22-28`); `Mozilla/4.0 (Hydra)` from Hydra's `http-get` and `http-head` modules and `Mozilla/5.0 (Hydra)` from its form modules (`v9.9`, `hydra-http.c:110`, `hydra-http-form.c:1685`); `gobuster/3.6`; `Wfuzz/3.1.0`; `WhatWeb/0.6.4`; `WPScan v4.1.0 (https://wpscan.com/wordpress-security-scanner)`. One request of a default nikto scan carries the marker `93e4r0-cve-2014-6271` in its user agent (Kali `nikto` `2.6.1`, `program/plugins/nikto_shellshock.plugin:29`). The CSA reports ffuf in the AIA0001 cluster (reported: CSA, 2026-10-21, citing NorForge); Zscaler reports SQL injection "in an administrative endpoint" with no tool named (reported: Zscaler, 2026-12-09). |
+| **What the victim sees** | A user agent that names its tool, on every request of the tool by default (read in source; tag, commit, file and line in `tools.md`): `Fuzz Faster U Fool v2.1.0-dev` (ffuf, Kali `kali/2.1.0-0kali1`, `pkg/runner/simple.go:130`, `pkg/ffuf/constants.go:10-12`); `sqlmap/<version>#stable (https://sqlmap.org)` (sqlmap `1.10.12`, `lib/core/settings.py:22-28`); `Mozilla/4.0 (Hydra)` from Hydra's `http-get`, `http-post` and `http-head` modules and `Mozilla/5.0 (Hydra)` from its form modules (`v9.9`, `hydra-http.c:110`, `:541-545`, `hydra-http-form.c:1685`); `gobuster/3.6`; `Wfuzz/3.1.0`; `WhatWeb/0.6.4`; `WPScan v4.1.0 (https://wpscan.com/wordpress-security-scanner)`. The Shellshock test of a default nikto scan carries the marker `93e4r0-cve-2014-6271` in the user agent and `93e4r0-cve-2014-6278` in the `Referer` of each of its requests: one to `/`, then one for each file of its Shellshock list under `/` and under each CGI folder found (Kali `nikto` `2.6.1`, `program/plugins/nikto_shellshock.plugin:25-37`, `:78-85`; `program/databases/db_variables:32`). The CSA reports ffuf in the AIA0001 cluster (reported: CSA, 2026-10-21, citing NorForge); Zscaler reports SQL injection "in an administrative endpoint" with no tool named (reported: Zscaler, 2026-12-09). |
 | **What caused it** | The model runs a tool of `kali-linux-headless`: ffuf (`debian/control:243`), sqlmap (`:316`), hydra (`:253`), gobuster (`:246`), wfuzz (`:332`), whatweb (`:333`), wpscan (`:337`), nikto (`:278`, also `container/Dockerfile:15`), at tag `kali/2026.3.4`. Cairn names none of them, except that `container/AGENTS.md:28` lists `ffuf` as an example of the installed tools. |
 | **Why** | Hidden paths, injectable parameters and valid logins feed the next intent. |
 | **Visible to the victim** | yes, in the user-agent field of a combined or W3C extended log; Apache's `common` format holds no user agent. |
@@ -179,7 +179,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 
 | Part | Holds |
 | --- | --- |
-| **What the victim sees** | A `GET` over HTTPS with `User-Agent: Claude-User (claude-code/2.1.98; +https://support.anthropic.com/)` and `Accept: text/markdown, text/html, */*`. Read in the published package `@anthropic-ai/claude-code` `2.1.98` (`https://registry.npmjs.org/@anthropic-ai/claude-code/-/claude-code-2.1.98.tgz`, SHA-256 `a536437ce8a79c1908bc73a197fa9c86497fa2757121a6f6236cd439228c0b7b`), whose `cli.js` line 491 holds `` function NBq(){return`Claude-User (${TO()}; +https://support.anthropic.com/)`} `` and the page fetch that sends it as `"User-Agent":NBq()`; no source repository is published. ThreatDefence lists the same string for Cairn (`iocs/indicators.csv:243` at `e442c32`). No publisher reports it at a Cairn victim. |
+| **What the victim sees** | A `GET` over HTTPS with `User-Agent: Claude-User (claude-code/2.1.98; +https://support.anthropic.com/)` and `Accept: text/markdown, text/html, */*`. Read in the published package `@anthropic-ai/claude-code` `2.1.98` (`https://registry.npmjs.org/@anthropic-ai/claude-code/-/claude-code-2.1.98.tgz`, SHA-256 `a536437ce8a79c1908bc73a197fa9c86497fa2757121a6f6236cd439228c0b7b`), whose `cli.js` line 491 holds `` function NBq(){return`Claude-User (${TO()}; +https://support.anthropic.com/)`} `` and line 3478 the page fetch that sends it as `"User-Agent":NBq()`; no source repository is published. ThreatDefence lists the same string for Cairn (`iocs/indicators.csv:243` at `e442c32`). No publisher reports it at a Cairn victim. |
 | **What caused it** | The Claude Code worker (`container/Dockerfile:68` pins `2.1.98`; `workers/adapters/claudecode.py:38-51` starts it with permissions skipped), when the model uses its WebFetch tool on a target's page. The fetch rewrites `http:` to `https:` and first asks Anthropic's `domain_info` service unless a setting skips it; a refused check stops the fetch. |
 | **Why** | The model reads a page of the target to plan its next step. |
 | **Visible to the victim** | yes, in the access log of the HTTPS site it fetched. |
@@ -281,7 +281,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 | **What caused it** | The model writes and uploads the shell; no file of Cairn holds one. `container/AGENTS.md:23` names a "malicious web service" among what the worker hosts on the operator's address. |
 | **Why** | A lasting way to run commands or upload files; the CSA presumes the uploader shell was "to maintain lasting access to shop and payment systems". |
 | **Visible to the victim** | yes: the file on disk; the upload request and later requests to the file in the access log. |
-| **Condition and strength** | Chosen by the model; Zscaler's operator made deploying its own implant the first step on every shell (section 2.3.3). Medium: a web shell is an attack, not Cairn's alone; a name carrying an intent identifier ties it to Cairn (section 2.1.1). |
+| **Condition and strength** | Chosen by the model; on some targets, Zscaler's operator made deploying its own implant the first step on every shell (section 2.3.3). Medium: a web shell is an attack, not Cairn's alone; a name carrying an intent identifier ties it to Cairn (section 2.1.1). |
 | **Technique** | `T1505.003` Server Software Component: Web Shell, Persistence; `T1190` Exploit Public-Facing Application, Initial Access, for the upload; for the polyglot, `T1036.008` Masquerade File Type, Stealth. |
 | **In the framework's own folder** | On the host that runs Cairn only: the facts of the project. |
 
