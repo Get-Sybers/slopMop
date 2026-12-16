@@ -39,6 +39,7 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | an image fixture | `scripts/image.sh`, then `make golden-update` |
 | a golden file | `make golden-update`, then read the diff |
 | a linter or Go version | `.pre-commit-config.yaml`, `go.mod` |
+| a research document | read [docs/research/research-rules.md](docs/research/research-rules.md) in full, then the `trace-back.md` of the framework's folder |
 
 ## Code
 

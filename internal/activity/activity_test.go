@@ -235,6 +235,8 @@ var linuxCases = []struct {
 	{`export HISTFILE=/dev/null`, []string{"HistoryDisabling"}},
 	{`export HISTSIZE=0`, []string{"HistoryDisabling"}},
 	{`set +o history`, []string{"HistoryDisabling"}},
+	{`export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`, nil},
+	{`export HTTP_PROXY=http://proxy.corp.example.com:3128`, nil},
 	{`setenforce 0`, []string{"SecurityToolDisabling"}},
 	{`systemctl stop auditd`, []string{"SecurityToolDisabling"}},
 	{`service rsyslog stop`, []string{"SecurityToolDisabling"}},

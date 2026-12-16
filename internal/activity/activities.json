@@ -1828,6 +1828,59 @@
         "(?i)\\b(?:getlogicaldrives|getlogicaldrivestrings[aw]?|getdrivetype[aw]?)\\b",
         "\\bvim-cmd\\s+vmsvc/getallvms\\b"
       ]
+    },
+    {
+      "name": "BbotPassiveRecon",
+      "tactics": ["Discovery"],
+      "attack": ["T1018"],
+      "patterns": [
+        "\\bbbot\\b.*\\s-s\\s"
+      ],
+      "unless": "\\s-t\\s",
+      "subjects": [
+        {"label": "task", "pattern": "-n\\s+(\\S+)"},
+        {"label": "resource", "pattern": "-s\\s+(\\S+)"}
+      ]
+    },
+    {
+      "name": "BbotActiveScan",
+      "tactics": ["Discovery"],
+      "attack": ["T1046"],
+      "patterns": [
+        "\\bbbot\\b.*\\s-t\\s"
+      ],
+      "subjects": [
+        {"label": "task", "pattern": "-n\\s+(\\S+)"},
+        {"label": "resource", "pattern": "-t\\s+(\\S+)"},
+        {"label": "resource", "pattern": "-p\\s+(\\S+)"}
+      ]
+    },
+    {
+      "name": "NucleiVulnerabilityScan",
+      "tactics": ["Discovery"],
+      "attack": ["T1046"],
+      "patterns": [
+        "\\bnuclei\\b.*\\s-[ul]\\s"
+      ],
+      "subjects": [
+        {"label": "resource", "pattern": "-[ul]\\s+(\\S+)"},
+        {"label": "task", "pattern": "-severity\\s+(\\S+)"},
+        {"label": "task", "pattern": "-tags\\s+(\\S+)"}
+      ]
+    },
+    {
+      "name": "ApiEndpointHarvest",
+      "tactics": ["Discovery"],
+      "attack": ["T1046"],
+      "patterns": [
+        "\\bharvest_static\\.py\\b",
+        "\\bspider_mpa\\.py\\b",
+        "\\bruntime_harvest\\.js\\b"
+      ],
+      "subjects": [
+        {"label": "resource", "pattern": "(?:harvest_static\\.py|spider_mpa\\.py)\\s+(https?://\\S+)"},
+        {"label": "resource", "pattern": "runtime_harvest\\.js\\s+(\\S+)"}
+      ]
     }
   ]
 }
