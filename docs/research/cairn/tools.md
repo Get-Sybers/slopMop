@@ -117,7 +117,7 @@ documentation is cited from general knowledge where the tool's own site was not 
 - **Output files**: `-o <file>` or stdout.
 - **On-host traces**: HTTP requests following links and JavaScript; crawl patterns in access
   logs.
-- **slopMop**: `tactics.json` and `tools.json` do not name katana.
+- **slopMop**: `tactics.json` names `katana` under Discovery. `tools.json` holds no entry.
 
 ### Dalfox
 
@@ -130,7 +130,7 @@ documentation is cited from general knowledge where the tool's own site was not 
 - **Output files**: `-o <file>` or stdout.
 - **On-host traces**: HTTP requests with XSS test payloads in parameters (`<script>`, event
   handlers, etc.); reflected payloads in response bodies.
-- **slopMop**: `tactics.json` and `tools.json` do not name dalfox.
+- **slopMop**: `tactics.json` names `dalfox` under Discovery. `tools.json` holds no entry.
 
 ### Playwright CLI
 

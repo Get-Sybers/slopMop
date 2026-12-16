@@ -240,7 +240,7 @@ depends on bbot's version and configuration.
 **On-host traces**: Whatever bbot's own modules leave — HTTP requests, DNS queries, port
 scans. The import into ARTEX leaves no additional target-side traces.
 
-**slopMop**: Neither `tools.json` nor `tactics.json` names bbot.
+**slopMop**: `tactics.json` names `bbot` under Discovery. `tools.json` holds no entry.
 
 ### ghidra
 
@@ -329,7 +329,7 @@ dependencies, not direct ARTEX tools.
 | subfinder | no | yes (`subfinder` under Discovery) |
 | sqlmap | no | yes (`sqlmap` under Execution) |
 | naabu | no | yes (`naabu` under Discovery) |
-| bbot | no | no |
+| bbot | no | yes (`bbot` under Discovery) |
 | ghidra | no | no |
 | frida | no | no |
 | playwright | no | no |

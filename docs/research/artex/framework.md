@@ -364,8 +364,8 @@ Checked against the data tables at the commits in this repository:
   names `nmap`, `naabu`, `nuclei`, `httpx`, `ffuf`, `sqlmap` as commands under their
   respective tactics, but they are not in `tools.json` as address-signed tools.
 - `internal/tactic/tactics.json` names `curl`, `wget`, `nmap`, `naabu`, `nuclei`, `httpx`,
-  `subfinder`, `ffuf`, `sqlmap`, `kubectl` and others as commands filed under Discovery,
-  Reconnaissance and Execution.
+  `subfinder`, `ffuf`, `sqlmap`, `katana`, `dalfox`, `bbot`, `telnet`, `kubectl` and
+  others as commands filed under Discovery and Execution.
 - `activities.json` holds patterns for the activities in the architecture document
   (section 10) but holds no pattern for ARTEX-specific operations such as `record_fact`,
   `report_finding`, `save_task_credential`, `add_intent`, or the enrichment probe's
