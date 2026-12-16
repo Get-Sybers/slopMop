@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/get-sybers/slopmop/internal/activity"
@@ -17,6 +18,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/structured"
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/tooling"
+	"github.com/get-sybers/slopmop/internal/vars"
 	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
@@ -45,13 +47,24 @@ type Step struct {
 	Sent []Sent
 	// Truncated says that a log holds more than weblog.MaxRequests requests.
 	Truncated bool
+	// Requests is how the requests of the logs among the evidence use the
+	// file, and Asks names the files the requests of a log use.
+	Requests Requests
+	Asks     []string
+	// stamps holds the time of the request on each line the step of a log
+	// keeps, spans when its requests show each thing, and held when they hold
+	// each of Matches.
+	stamps map[int]time.Time
+	spans  map[string]Span
+	held   []Span
 }
 
 // Sent is a request whose user agent is the default of a known tool: the
-// tool, the line of the request and the request as its line.
+// tool, the line of the request, its time and the request as its line.
 type Sent struct {
 	Tool string
 	Line int
+	At   time.Time
 	Text string
 }
 
@@ -78,6 +91,10 @@ type Tables struct {
 	Formats    structured.Table
 	Watchlist  *intel.Watchlist
 	Tooling    tooling.Table
+	// Fields reads the fields of a request a file reads by name. Named
+	// reports whether a path names an intent; it may be nil.
+	Fields vars.Fields
+	Named  func(path string) bool
 }
 
 // Build reads the inventory result and produces a trace timeline. Each file
@@ -141,8 +158,9 @@ func BuildWatched(files []evidence.File, texts map[string]string, tables Tables,
 	}
 	parallel.Each(len(ordered), func(i int) {
 		defer watch(ordered[i].Path)()
-		steps[i].fill(read[i], tables)
+		steps[i].fill(&read[i], tables)
 	})
+	tie(steps, read, texts, tables)
 	return Timeline{Steps: steps}
 }
 
@@ -153,8 +171,10 @@ type reading struct {
 	text   string
 	// asRead is how many bytes of the text are the file as it stands, where a line has its number.
 	asRead int
-	// log holds the requests of a web-server log, whose text is a line for each.
-	log *weblog.Log
+	// log holds the requests of a web-server log, whose text is a line for
+	// each, and acts the lines of it that show an activity.
+	log  *weblog.Log
+	acts []int
 }
 
 // IsWebLog reports whether a file is read as the requests of a web-server
@@ -210,7 +230,7 @@ func readFile(f evidence.File, text string, script *parse.Script, formats struct
 }
 
 // fill gives a step what its file shows.
-func (s *Step) fill(r reading, tables Tables) {
+func (s *Step) fill(r *reading, tables Tables) {
 	if r.parsed != nil {
 		s.Tools = uniqueTools(r.parsed.Commands)
 		s.Commands = firstCommands(r.parsed.Commands, s.File.Role == evidence.Script)
@@ -242,11 +262,15 @@ func (s *Step) fill(r reading, tables Tables) {
 		}
 	}
 	text, known := r.text, r.asRead
+	var read func(weblog.Request) bool
 	if r.log != nil {
+		r.acts = lines
+		s.date(r.log)
 		for _, n := range lines {
 			shown[n] = true
 		}
-		text = readable(r.log, shown)
+		read = readable(r.log, shown)
+		text = r.log.TextOf(read)
 		known = len(text)
 	}
 	matches := tables.Patterns.Extract(text)
@@ -257,6 +281,9 @@ func (s *Step) fill(r reading, tables Tables) {
 	matches = s.sign(text, matches, tables.Tooling)
 	s.Indicators = len(matches)
 	s.Matches = matches
+	if r.log != nil {
+		s.hold(r.log, read)
+	}
 	if tables.Watchlist != nil {
 		s.IntelHits = tables.Watchlist.Match(matches)
 	}
@@ -318,27 +345,28 @@ func (s *Step) send(log *weblog.Log, t tooling.Table, shown map[int]bool) []tool
 				tools = append(tools, tool)
 			}
 			if kept[tool.Name] < maxSent {
-				s.Sent = append(s.Sent, Sent{Tool: tool.Name, Line: r.Line, Text: shortened(r.String())})
+				s.Sent = append(s.Sent, Sent{Tool: tool.Name, Line: r.Line, At: r.Time, Text: shortened(r.String())})
 			}
 			kept[tool.Name]++
+			s.widen(spanTool+tool.Name, r.Time)
 		}
 	}
 	return tools
 }
 
-// readable is the text of a log that is read for indicators: every request of
-// a client one of whose requests shows something. The requests of any other
-// client are those of visitors, and are read for none.
-func readable(log *weblog.Log, shown map[int]bool) string {
+// readable says which requests of a log are read for indicators: every
+// request of a client one of whose requests shows something. The requests of
+// any other client are those of visitors, and are read for none.
+func readable(log *weblog.Log, shown map[int]bool) func(weblog.Request) bool {
 	clients := map[string]bool{}
 	for _, r := range log.Requests {
 		if shown[r.Line] && r.Client != "" {
 			clients[r.Client] = true
 		}
 	}
-	return log.TextOf(func(r weblog.Request) bool {
+	return func(r weblog.Request) bool {
 		return shown[r.Line] || r.Client != "" && clients[r.Client]
-	})
+	}
 }
 
 // agents adds to the indicators of a log the user agent of each request its
@@ -404,9 +432,14 @@ func (s *Step) know(tables Tables, text string, sent []tooling.Tool) {
 			continue
 		}
 		s.Tools = append(s.Tools, tool.Command)
+		sent, dated := s.Sending(tool.Name)
 		for _, name := range tables.Tactics.Tactics(tool.Command) {
 			if !slices.Contains(s.Tactics, name) {
 				s.Tactics = append(s.Tactics, name)
+			}
+			if dated {
+				s.widen(spanTactic+name, sent.First)
+				s.widen(spanTactic+name, sent.Last)
 			}
 		}
 		if c, ok := s.shows(tool); ok {

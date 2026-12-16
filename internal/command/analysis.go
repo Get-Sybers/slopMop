@@ -20,6 +20,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/tooling"
 	"github.com/get-sybers/slopmop/internal/trace"
+	"github.com/get-sybers/slopmop/internal/vars"
 )
 
 // analysis is the trace pipeline's result, shared by finding and report.
@@ -56,6 +57,7 @@ type pipeline struct {
 	exposures  exposure.Table
 	intents    intent.Table
 	tooling    tooling.Table
+	fields     vars.Fields
 	// entities says where a finding lists what its lines name; a pipeline
 	// that was given none lists nothing.
 	entities entities
@@ -110,10 +112,14 @@ func loadPipeline() (pipeline, error) {
 	if err != nil {
 		return pipeline{}, err
 	}
+	fields, err := vars.LoadFields()
+	if err != nil {
+		return pipeline{}, err
+	}
 	return pipeline{
 		tactics: tactics, activities: activities, patterns: patterns, formats: formats,
 		assessment: assessment, catalogue: catalogue, exposures: exposures, intents: intents,
-		tooling: tools,
+		tooling: tools, fields: fields,
 	}, nil
 }
 
@@ -343,9 +349,14 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 		}
 		watchlist = &wl
 	}
+	prefix := intentPrefix(from.above())
 	tables := trace.Tables{
 		Tactics: p.tactics, Activities: p.activities, Patterns: p.patterns, Formats: p.formats, Watchlist: watchlist,
-		Tooling: p.tooling,
+		Tooling: p.tooling, Fields: p.fields,
+		Named: func(path string) bool {
+			_, named := p.intents.Of(prefix + path)
+			return named
+		},
 	}
 	// What the files hold is read while the timeline is built: neither
 	// needs the other, and both read every text.

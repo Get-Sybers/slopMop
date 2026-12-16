@@ -325,8 +325,8 @@ func TestDetectCountsLinesOnce(t *testing.T) {
 		"Get-AzKeyVaultSecret -VaultName b",
 	}, "\r\n")
 	hits := table.Detect(text)
-	if len(hits) != 1 || hits[0].Name != "KeyVaultSecretRead" || hits[0].Lines != 3 {
-		t.Errorf("hits = %+v, want KeyVaultSecretRead on 3 lines", hits)
+	if len(hits) != 1 || hits[0].Name != "KeyVaultSecretRead" || hits[0].Lines != 3 || hits[0].LastLine != 4 {
+		t.Errorf("hits = %+v, want KeyVaultSecretRead on 3 lines, the last of them line 4", hits)
 	}
 	if !slices.Equal(hits[0].Tactics, []string{"CredentialAccess"}) {
 		t.Errorf("tactics = %q, want CredentialAccess", hits[0].Tactics)
@@ -1016,8 +1016,8 @@ func TestDetectEvidence(t *testing.T) {
 		many.WriteString("history -c # " + strings.Repeat("é", maxText) + "\n")
 	}
 	hits = table.Detect(many.String())
-	if len(hits) != 1 || hits[0].Lines != maxEvidence+5 || len(hits[0].Evidence) != maxEvidence {
-		t.Fatalf("many lines: %d lines counted and %d kept, want %d and %d", hits[0].Lines, len(hits[0].Evidence), maxEvidence+5, maxEvidence)
+	if len(hits) != 1 || hits[0].Lines != maxEvidence+5 || len(hits[0].Evidence) != maxEvidence || hits[0].LastLine != maxEvidence+5 {
+		t.Fatalf("many lines: %d lines counted to line %d and %d kept, want %d and %d", hits[0].Lines, hits[0].LastLine, len(hits[0].Evidence), maxEvidence+5, maxEvidence)
 	}
 	last := hits[0].Evidence[maxEvidence-1]
 	if last.Line != maxEvidence || len(last.Text) > maxText || !strings.HasSuffix(last.Text, ellipsis) || !utf8.ValidString(last.Text) {

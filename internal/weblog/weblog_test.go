@@ -1,6 +1,8 @@
 package weblog
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -293,6 +295,35 @@ func TestString(t *testing.T) {
 		if got := c.r.String(); got != c.want {
 			t.Errorf("%s: String = %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// The variables of a request are the names its query sets, each once and in
+// its order; a part with no name before "=" is none.
+func TestVariables(t *testing.T) {
+	for _, tt := range []struct {
+		query string
+		want  []string
+	}{
+		{"", nil},
+		{"id=7", []string{"id"}},
+		{"id=1 AND 5361=5361&view=full", []string{"id", "view"}},
+		{"a=1&b=&a=2&c", []string{"a", "b"}},
+		{"item[]=1&item[k]=2&user.name=x&x-y=z", []string{"item", "user.name", "x-y"}},
+		{"=1&?=2&a b=3&%=4", nil},
+		{"q=rock & roll&n=1", []string{"q", "n"}},
+		{"flag", nil},
+	} {
+		if got := (Request{Query: tt.query}).Variables(); !slices.Equal(got, tt.want) {
+			t.Errorf("Variables of %q = %q, want %q", tt.query, got, tt.want)
+		}
+	}
+	var many strings.Builder
+	for i := range maxVariables + 5 {
+		fmt.Fprintf(&many, "v%d=1&", i)
+	}
+	if got := (Request{Query: many.String()}).Variables(); len(got) != maxVariables {
+		t.Errorf("a query of %d variables names %d, want %d", maxVariables+5, len(got), maxVariables)
 	}
 }
 

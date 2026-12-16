@@ -16,11 +16,22 @@ Tactics   (tactic, identifiers, files)
   [i] Discovery       TA0007, AML.TA0008  access.log, u_ex261116.log
   [i] Reconnaissance  TA0043, AML.TA0002  access.log, u_ex261116.log
 
-Timeline   (a block for each intent, from the first of its files to be created until the last, or for each period of files that show the same tactics; a row is an ATT&CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for)
-  [i] Reconnaissance, Discovery  2026-11-16T10:48:00Z to 2026-11-16T11:05:18Z
+Timeline   (a block for each intent, from the first of its files to be created until the last, or for each period of files, and of requests of a web-server log, that show the same tactics; a row is an ATT&CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for; asked for: the requests of the logs that use its files)
+  [i] Reconnaissance  2026-11-16T10:41:13Z to 2026-11-16T10:43:12Z
       T1595      Active Scanning                       TA0043  Reconnaissance    AML.T0006  Active Scanning
       T1595.003  Active Scanning: Wordlist Scanning    TA0043  Reconnaissance    AML.T0006  Active Scanning
+
+  [i] Discovery       2026-11-16T10:41:20Z
       T1046      Network Service Discovery             TA0007  Discovery
+
+  [i] Reconnaissance  2026-11-16T10:43:10Z to 2026-11-16T10:43:12Z
+      T1595.003  Active Scanning: Wordlist Scanning    TA0043  Reconnaissance    AML.T0006  Active Scanning
+
+  [i] Discovery       2026-11-16T11:03:11Z
+      T1046      Network Service Discovery             TA0007  Discovery
+
+  [i] Reconnaissance  2026-11-16T11:03:40Z to 2026-11-16T11:03:41Z
+      T1595.003  Active Scanning: Wordlist Scanning    TA0043  Reconnaissance    AML.T0006  Active Scanning
 
 Findings
   activities

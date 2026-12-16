@@ -101,6 +101,8 @@ type Hit struct {
 	Lines int
 	// Evidence holds the first of those lines, in the order of the text.
 	Evidence []Evidence
+	// LastLine is the number of the last of those lines in the text, from 1.
+	LastLine int
 }
 
 // Evidence is one line that shows an activity.
@@ -516,9 +518,20 @@ func (t Table) detect(path, text string, every bool) ([]Hit, []int) {
 		}
 		hit := Hit{Name: a.name, Tactics: a.tactics, Attack: a.attack, Lines: len(lines)}
 		hit.Evidence = a.evidence(text, joined, lines, variables)
+		hit.LastLine = lastLine(text, lines)
 		hits = append(hits, hit)
 	}
 	return hits, shown
+}
+
+// lastLine returns the number of the last line that starts at one of the
+// offsets an activity found.
+func lastLine(text string, lines map[int]bool) int {
+	last := 0
+	for start := range lines {
+		last = max(last, start)
+	}
+	return strings.Count(text[:last], "\n") + 1
 }
 
 // numbered returns the number of each line that starts at an offset some

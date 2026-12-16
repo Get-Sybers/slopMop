@@ -13,7 +13,9 @@ host the attacker reached.
 A framework such as Cairn runs on the attacker's own machines, which an investigator never
 holds. Of such a run the folder holds what a worker left on a host it reached, a web shell, a
 start-up file of Python, a line of a crontab, and the access log of that host's web server.
-slopmop reads that log by its requests.
+slopmop reads that log by its requests, dates what they show by the time the log gives each, and
+ties a request to the file among the evidence it asks for, with the variables it sets that the
+file reads.
 
 ## Build
 
@@ -69,7 +71,7 @@ hold all of them.
 | --- | --- |
 | `summary` | the counts |
 | `tactics` | each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers, the files that show it and the intents those files are of |
-| `timeline` | what was done, in order of time, as a line of blocks: one for each intent `i<number>`, with the frameworks whose form its identifier has, or for each period of files that show the same tactics where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it |
+| `timeline` | what was done, in order of time, as a line of blocks: one for each intent `i<number>`, with the frameworks whose form its identifier has, or for each period of files, and of requests of a web-server log, that show the same tactics where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it, and the requests of the logs that use its files |
 | `findings` | each activity, most severe first, with the lines that show it, and each known tool the files hold the addresses of or a web-server log holds the requests of: attack tooling, or grey tooling that administrators use too |
 | `targeted` | the IP addresses, hostnames and email addresses the scripts name outright, without the hosts of vendors that any script reaches for, whether the attacker knew each beforehand, and what each activity acted on: a task with what it runs, an archive, a file |
 | `exposure` | the passwords and other secrets with whose each is and what it is used against, usernames, email addresses, tenants, SSH keys with their hosts, API keys with their services, applications, cloud resources, devices and IP addresses the files hold, and what is of Microsoft 365 and of Google Cloud; a token or a value in base64 is written decoded |

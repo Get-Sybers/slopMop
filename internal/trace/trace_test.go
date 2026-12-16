@@ -130,7 +130,8 @@ func TestBuildKnowsTools(t *testing.T) {
 				p := parseScript(tt.file, tt.text)
 				script = &p
 			}
-			s.fill(readFile(tt.file, tt.text, script, tables.Formats), tables)
+			read := readFile(tt.file, tt.text, script, tables.Formats)
+			s.fill(&read, tables)
 			var known, matches []string
 			for _, tool := range s.Known {
 				known = append(known, tool.Name)

@@ -7,151 +7,151 @@
     "tool": "attack",
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:43:10Z",
+    "last": "2026-11-16T11:03:41Z",
     "attack": null,
     "atlas": null,
     "evidence": [
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 14,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /admin"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 15,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /administrator"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 16,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /api"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 17,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /app"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 18,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /archive"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 19,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 301 /assets"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 20,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /backup"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 21,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /backups"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 22,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /bin"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 23,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /blog"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 24,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 403 /cgi-bin"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 25,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /config"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 26,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /console"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 27,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /dashboard"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 28,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /data"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 29,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /db"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 30,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /debug"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 31,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /dev"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 32,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /download"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 33,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /files"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:11Z",
         "file": "access.log",
         "line": 34,
         "text": "2026-11-16T10:43:11Z 203.0.113.45 GET 404 /include"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:11Z",
         "file": "access.log",
         "line": 35,
         "text": "2026-11-16T10:43:11Z 203.0.113.45 GET 404 /install"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:11Z",
         "file": "access.log",
         "line": 36,
         "text": "2026-11-16T10:43:11Z 203.0.113.45 GET 404 /internal"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:11Z",
         "file": "access.log",
         "line": 37,
         "text": "2026-11-16T10:43:11Z 203.0.113.45 GET 200 /login"
@@ -189,13 +189,13 @@
     "tool": null,
     "files": "access.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T10:48:00Z",
+    "first": "2026-11-16T10:41:13Z",
+    "last": "2026-11-16T10:41:13Z",
     "attack": "T1595",
     "atlas": "AML.T0006",
     "evidence": [
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:41:13Z",
         "file": "access.log",
         "line": 10,
         "text": "2026-11-16T10:41:13Z 203.0.113.45 GET 404 /nice ports,/Trinity.txt.bak"
@@ -233,79 +233,79 @@
     "tool": null,
     "files": "access.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T10:48:00Z",
+    "first": "2026-11-16T10:41:13Z",
+    "last": "2026-11-16T10:43:12Z",
     "attack": "T1595.003",
     "atlas": "AML.T0006",
     "evidence": [
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:41:13Z",
         "file": "access.log",
         "line": 10,
         "text": "2026-11-16T10:41:13Z 203.0.113.45 GET 404 /nice ports,/Trinity.txt.bak"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 14,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /admin"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 15,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /administrator"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 16,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /api"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 17,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /app"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 18,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /archive"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 20,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /backup"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 21,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /backups"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 22,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /bin"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 23,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /blog"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 25,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /config"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:43:10Z",
         "file": "access.log",
         "line": 26,
         "text": "2026-11-16T10:43:10Z 203.0.113.45 GET 404 /console"
@@ -343,8 +343,8 @@
     "tool": null,
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:41:07Z",
+    "last": "2026-11-16T11:04:50Z",
     "attack": null,
     "atlas": null,
     "evidence": null,
@@ -380,8 +380,8 @@
     "tool": null,
     "files": "u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T11:05:18Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T11:04:50Z",
+    "last": "2026-11-16T11:04:50Z",
     "attack": null,
     "atlas": null,
     "evidence": null,
@@ -417,8 +417,8 @@
     "tool": null,
     "files": "access.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T10:48:00Z",
+    "first": "2026-11-16T10:46:30Z",
+    "last": "2026-11-16T10:46:30Z",
     "attack": null,
     "atlas": null,
     "evidence": null,
@@ -454,8 +454,8 @@
     "tool": null,
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:43:10Z",
+    "last": "2026-11-16T11:03:41Z",
     "attack": null,
     "atlas": null,
     "evidence": null,
@@ -491,8 +491,8 @@
     "tool": null,
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:45:02Z",
+    "last": "2026-11-16T11:04:02Z",
     "attack": null,
     "atlas": null,
     "evidence": null,
@@ -528,8 +528,8 @@
     "tool": null,
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:41:20Z",
+    "last": "2026-11-16T11:03:11Z",
     "attack": null,
     "atlas": null,
     "evidence": null,
@@ -565,8 +565,8 @@
     "tool": null,
     "files": "access.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T10:48:00Z",
+    "first": "2026-11-16T10:47:15Z",
+    "last": "2026-11-16T10:47:15Z",
     "attack": null,
     "atlas": null,
     "evidence": null,
@@ -602,8 +602,8 @@
     "tool": null,
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:41:20Z",
+    "last": "2026-11-16T11:03:11Z",
     "attack": "TA0007",
     "atlas": "AML.TA0008",
     "evidence": null,
@@ -639,8 +639,8 @@
     "tool": null,
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:41:13Z",
+    "last": "2026-11-16T11:03:41Z",
     "attack": "TA0043",
     "atlas": "AML.TA0002",
     "evidence": null,
@@ -676,19 +676,19 @@
     "tool": "grey",
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:46:30Z",
+    "last": "2026-11-16T11:04:50Z",
     "attack": null,
     "atlas": null,
     "evidence": [
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:46:30Z",
         "file": "access.log",
         "line": 65,
         "text": "2026-11-16T10:46:30Z 203.0.113.45 GET 200 /docs/getting-started"
       },
       {
-        "time": "2026-11-16T11:05:18Z",
+        "time": "2026-11-16T11:04:50Z",
         "file": "u_ex261116.log",
         "line": 19,
         "text": "2026-11-16T11:04:50Z 203.0.113.45 GET 302 /default.aspx"
@@ -726,25 +726,25 @@
     "tool": "grey",
     "files": "access.log, u_ex261116.log",
     "attribution": null,
-    "first": "2026-11-16T10:48:00Z",
-    "last": "2026-11-16T11:05:18Z",
+    "first": "2026-11-16T10:41:20Z",
+    "last": "2026-11-16T11:03:11Z",
     "attack": null,
     "atlas": null,
     "evidence": [
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:41:20Z",
         "file": "access.log",
         "line": 11,
         "text": "2026-11-16T10:41:20Z 203.0.113.45 GET 200 /"
       },
       {
-        "time": "2026-11-16T10:48:00Z",
+        "time": "2026-11-16T10:41:20Z",
         "file": "access.log",
         "line": 12,
         "text": "2026-11-16T10:41:20Z 203.0.113.45 GET 200 /robots.txt"
       },
       {
-        "time": "2026-11-16T11:05:18Z",
+        "time": "2026-11-16T11:03:11Z",
         "file": "u_ex261116.log",
         "line": 11,
         "text": "2026-11-16T11:03:11Z 203.0.113.45 GET 200 /"

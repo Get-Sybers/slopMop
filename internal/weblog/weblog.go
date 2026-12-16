@@ -4,6 +4,7 @@
 package weblog
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -105,6 +106,42 @@ func (r Request) String() string {
 		fields[i] = orDash(spaceless(f))
 	}
 	return strings.Join(fields, " ") + " " + unended(orDash(target))
+}
+
+// maxVariables is the most variables of one query that are named.
+const maxVariables = 64
+
+// Variables returns the names of the variables the query of a request sets,
+// each once and in its order: what stands before "=" in each part that "&"
+// divides, up to the "[" of an array. A part with no name before "=" is none.
+func (r Request) Variables() []string {
+	if !strings.Contains(r.Query, "=") {
+		return nil
+	}
+	var names []string
+	for part := range strings.SplitSeq(r.Query, "&") {
+		name, _, set := strings.Cut(part, "=")
+		name, _, _ = strings.Cut(name, "[")
+		if !set || !variable(name) || slices.Contains(names, name) {
+			continue
+		}
+		if names = append(names, name); len(names) == maxVariables {
+			break
+		}
+	}
+	return names
+}
+
+// variable reports whether a text is the name of a variable: letters,
+// digits, "_", "-" and "." alone.
+func variable(name string) bool {
+	for i := range len(name) {
+		c := name[i]
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' && c != '-' && c != '.' {
+			return false
+		}
+	}
+	return name != ""
 }
 
 // unended escapes a backslash or a backtick that ends a target: bash and

@@ -165,7 +165,7 @@ footer code { font-family: inherit; }
 </section>
 <section id="section-3">
 <h2>Timeline</h2>
-<p class="note">a block for each intent, from the first of its files to be created until the last, or for each period of files that show the same tactics; a row is an ATT&amp;CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for</p>
+<p class="note">a block for each intent, from the first of its files to be created until the last, or for each period of files, and of requests of a web-server log, that show the same tactics; a row is an ATT&amp;CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for; asked for: the requests of the logs that use its files</p>
 <ol class="blocks marked">
 <li class="heads"><div class="line"><span>ATT&amp;CK technique</span><span>tactic</span><span>ATLAS technique</span></div></li>
 <li class="block"><span class="dot high"></span>

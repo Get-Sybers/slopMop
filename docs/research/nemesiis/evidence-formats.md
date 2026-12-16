@@ -35,21 +35,21 @@ directive lines that holds a `#Fields:` directive naming `cs-method` or `cs-uri-
 (`internal/weblog/w3c.go:11-29`). Each line is read by the field names of the latest
 `#Fields:` directive, wherever they stand, and is split at the space alone, so a U+2028
 inside `cs-uri-stem` stays inside its field (`w3c.go:56-118`,
-`internal/weblog/weblog.go:179-189`). `date`, `time`, `c-ip`, `cs-username`, `cs-method`,
+`internal/weblog/weblog.go:216-226`). `date`, `time`, `c-ip`, `cs-username`, `cs-method`,
 `cs-uri-stem`, `cs-uri-query`, `sc-status`, `cs(User-Agent)` and `cs(Referer)` or
 `cs(Referrer)` are read; `sc-bytes`, `time-taken`, `sc-substatus`, `sc-win32-status` and
 every other field are not (`w3c.go:89-118`). The path and the query are percent-decoded
 once, and a control, a line or paragraph separator and a format character are then written
 back as percent-escapes of their bytes, so the U+2028 of an exploit path stands in the
-request as `%E2%80%A8` and breaks no line (`weblog.go:191-247,278-284`).
+request as `%E2%80%A8` and breaks no line (`weblog.go:228-284,315-321`).
 
 `roles.json` lists `.log` as an `output` extension. `internal/trace` reads a file that is
 no script and whose text `weblog` recognises by its requests alone, one line for each,
 `time client method status target`, and not as free text, a structured report or for an
-encoded payload (`internal/trace/trace.go:166-173`). Activities and the user agents of
+encoded payload (`internal/trace/trace.go:186-193`). Activities and the user agents of
 known tools are found in those lines. A client one of whose requests shows either is read
 for indicators, and the requests of every other client are read for none
-(`trace.go:329-342`). No activity of `activities.json` and no `agents` text of
+(`trace.go:357-370`). No activity of `activities.json` and no `agents` text of
 `tools.json` names the NemesIIS exploit request, its WinSxS carrier or the PoC user agent
 `nemesiis-cve-2026-142748-poc`; the `/.../` segments of the exploit path are no `../`
 step, so `PathTraversalRequest` does not read them. Such a request stands in the text of
@@ -84,7 +84,7 @@ After one round of URL decoding, the Unicode line separator and quotation mark a
 **slopMop coverage.** `internal/weblog` decodes the percent-escapes of the path and of
 the query of a request once; an escape that is not two hexadecimal digits stands as
 written. In the query `+` reads as a space and `%2B` as `+`; in the path `+` stands
-(`internal/weblog/weblog.go:191-207,278-289`). In a W3C log `+` reads as a space in
+(`internal/weblog/weblog.go:228-244,315-326`). In a W3C log `+` reads as a space in
 `cs-username`, `cs(User-Agent)` and `cs(Referer)` (`internal/weblog/w3c.go:94-110`). A
 value encoded twice is decoded once, so `%2522` stands as `%22`. Activities are matched on
 the decoded request (`docs/03-Architecture.md`, sections 10 and 11). A percent-escape in
@@ -117,10 +117,10 @@ architecture (section 9). It does not decode ViewState blobs: ViewState is base6
 text, so `parse.Decoded` drops it because nearly all of the decoded bytes are not
 printable text.
 
-A web-server log is not read for an encoded payload (`internal/trace/trace.go:166-173`):
+A web-server log is not read for an encoded payload (`internal/trace/trace.go:186-193`):
 a Base64 value in the query of a logged request, such as `c=d2hvYW1p`, stands as written.
 A request holds its time, client, user, method, path, query, status, user agent and
-referer, and no body (`internal/weblog/weblog.go:32-44`), so a forged ViewState posted in
+referer, and no body (`internal/weblog/weblog.go:33-45`), so a forged ViewState posted in
 the body of a request is in nothing slopMop reads of the log.
 
 **What is needed.** A ViewState decoder that reads the base64, identifies the .NET
@@ -266,7 +266,7 @@ file's tools, and the text is searched for activities and indicators (architectu
 section 9). The `EncodedCommand` indicator type in `indicators.json` matches the
 pattern. A web-server log is not read for an encoded payload: an `-EncodedCommand` in the
 query of a logged request is read for activities as it stands and is not decoded
-(`internal/trace/trace.go:166-173`).
+(`internal/trace/trace.go:186-193`).
 
 
 ## 8. Summary table

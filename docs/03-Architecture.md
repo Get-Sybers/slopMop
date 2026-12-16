@@ -29,11 +29,11 @@ table is a data file validated at load.**
 | `internal/device` | reads how many processors and how much memory the machine has, on Linux, Windows and macOS; changes nothing |
 | `internal/parallel` | runs independent pieces of work on every processor; no I/O |
 | `internal/progress` | says on the error stream what a run is doing: the stage, how far through it is and the file it has been at for longest |
-| `internal/vars` | reads the variables a script sets to a plain value, so a command that names one is shown with what it holds; no I/O |
+| `internal/vars` | reads the variables a script sets to a plain value, so a command that names one is shown with what it holds, and the fields of the query of a request a script reads by name, using `fields.json`; no I/O |
 | `internal/sift` | reads an expression when it is loaded and says where in a text it is worth running: the texts every match holds and the bytes a match is made of; turns round an expression that is read from the end of a text; no I/O |
 | `internal/mitre` | holds the identifiers, names and mitigation links of MITRE ATT&CK and MITRE ATLAS in `catalogue.json`, and gives an ATT&CK technique its tactics and its ATLAS techniques |
 | `internal/intel` | matches extracted indicators against an operator-supplied watchlist: a JSON array or a STIX 2.1 bundle; an entry that is an address range matches every address inside it |
-| `internal/trace` | reconstructs the timeline from scripts and outputs: ordering, tool extraction, tactic classification, activity detection, indicator counting, output linking; reads a web-server log by its requests |
+| `internal/trace` | reconstructs the timeline from scripts and outputs: ordering, tool extraction, tactic classification, activity detection, indicator counting, output linking; reads a web-server log by its requests, dates what they show by the time of each, and ties a request to the files it uses |
 | `internal/evidencetest` | embeds the fixtures and copies one into a temporary folder for a test |
 | `internal/golden` | compares test output with a golden file; owns the `-update` flag |
 
@@ -45,7 +45,7 @@ command     -> cli, render, inventory, trace, assess, exposure, mitre, activity,
                indicator, intel, intent, structured, tactic, tooling, weblog, evidence,
                parallel, device, progress, vars
 trace       -> parse, structured, weblog, tactic, activity, indicator, intel, tooling,
-               evidence, parallel
+               vars, evidence, parallel
 inventory   -> evidence -> nametime
 inventory   -> volume, parallel
 activity    -> vars, parallel, sift
@@ -78,6 +78,7 @@ standard library alone.
 | `internal/exposure/exposures.json` | the services a value can be of, with their hosts; the hosts of vendors that are no target; the claims of a JSON web token that are read; under `placeholder`, what stands where a secret would and is none; and each kind of exposure: its title, its severity, whether it is a secret, an account or a credential, the field names and endings that hold it and the names that end so and do not, the indicator types that are of it, what a value must and must not look like, its patterns, and the order of the columns of its group in the report; under `accounts`, what collecting an account shows by its shape: an activity and its ATT&CK technique for how an account stands on a line, for the account itself, or for an account of a service; and, under `identifiers`, what an identifier that an output holds shows: an activity and its technique for a security identifier of an authority and a relative identifier, or for a name beside its relative identifier, and whether the identifier is of a group | names, titles and severities present and unique; a kind is an account or a credential, not both; a field name is lower-case letters and digits and in one kind; an ending has three characters or more; an indicator type is in one kind and `command` rejects one that `indicators.json` lacks; every expression compiles; a pattern has a group named `value` and a lower-case text a line must hold; a host is lower case and a vendor is listed once; a token names the claims of its owner, its audience and what is shown, or none at all; `command` rejects an order of columns that does not name each column of a group once; `command` rejects a severity that is not `low`, `medium` or `high`; a shape has an activity and a technique, an activity has one technique, a line names where its account stands, and the shape of an identifier names the identifier it finds and a lower-case text its line must hold; `command` rejects an activity that `activities.json` names, and a technique that the catalogue lacks or files under no tactic of `tactics.json` |
 | `internal/tooling/tools.json` | the known tools, each with its name, whether it is grey tooling, its identifier among the software of ATT&CK, the command `tactics.json` files it under, the addresses that sign its files, and under `agents` the texts that a user agent it sends by default holds; and, under `protocols`, the names a protocol writes as addresses | a tool has a name of its own, whatever its case, and addresses or agents or both: one of the two names it; an identifier of ATT&CK is `S` and four digits and is given once; a command is in lower case and is given once; an address is in lower case, of the shape the `Email` indicator finds, and once in its tool; an agent is in lower case, holds no control character and no white space at either end, is 1 to 64 bytes and is given once in the table; a protocol has a name of its own and names, each an address in lower case, given once and signing no tool; `command` rejects a command that `tactics.json` does not file |
 | `internal/intent/paths.json` | the rules that find an intent in a path, in the order they are tried, and the names that are none; under `forms`, each framework by its name and the expression its identifiers match | a rule has a name of its own and a pattern that compiles with a group named `id` and no group but `id` and `task`; a rejected name is present once; there is a form, and a form has a name of its own and an expression that compiles, is anchored at the start and at the end of the identifier and has no capturing group |
+| `internal/vars/fields.json` | how a script reads a field of the query of a request by its name: a pattern for each language, by the name of the language | a language has a name of its own and a pattern that compiles, with the group `name` and no other |
 | `internal/mitre/catalogue.json` | for ATT&CK and for ATLAS: the version, the tactics, the mitigations with a one-sentence summary, and each technique's name, tactics and mitigations | a version, tactics, techniques and mitigations are present; a technique names only tactics and mitigations that are listed |
 | `internal/mitre/analogues.json` | the ATLAS technique that stands for an ATT&CK technique which no technique of ATLAS refers to | both techniques are in the catalogue; a pair says nothing the catalogue says already, of the technique or of the technique it is a part of, and stands once |
 | `internal/indicator/indicators.json` | indicator types and their regex patterns, with what a match must not follow on its line and what must not follow it | every entry has a type and a pattern; every expression compiles |
@@ -475,6 +476,72 @@ lets a change add a reader for.
   user agent is no indicator. `command` checks at load that `indicators.json` declares the type
   `UserAgent`.
 - A log exposes nothing and names no target, as section 13 sets out.
+
+### The time of a request
+
+A web-server log is the one file whose lines the trace takes a time from: the time the server
+writes on each request. A line of any other file has the time of its file.
+
+- The step of a log stays where the time of its file puts it: `trace.json` has a row for each
+  file, in the order of the files.
+- What the requests of a log show is dated by them. `Step.Showing`, `Step.Sending` and
+  `Step.During` give the times of the first and the last request that show an activity, that
+  carry the user agent of a known tool and that show a tactic. `Step.At` gives the time of the
+  request on a line the step keeps as evidence, and `Sent.At` that of a request of a tool.
+- An activity keeps its first 12 lines and, in `Hit.LastLine`, the number of its last. It is
+  dated by the request on its first line and the request on its last.
+- `Step.Held` gives when the requests that are read hold an indicator of `Step.Matches`. One
+  that is the client or the user agent of requests has the times of the first and the last of
+  them. One that stands in a target has the time of the first request that holds it, since an
+  indicator is kept where it first stands.
+- `command` dates a finding by these times: its `first` and `last`, and the `time` of each line
+  of its evidence. The timeline places each activity and each known tool of a log at the times
+  of its requests, where a file stands at the time of the file.
+- A request with no time dates nothing. A log with no `date` and no `time` field stands at the
+  time of its file, whole.
+
+### A request and the files it uses
+
+A script is tied to the files it writes, by their names. A request is tied the same way to the
+files among the evidence it uses: `trace` matches the file names a request uses, and names the
+variables it sets that the file reads. `Step.Requests` holds, for a file, the requests that use
+it, and `Step.Asks`, for a log, the files its requests use.
+
+- The names a request uses are its path, and each word of a value of its query that is a path or
+  a file name with an extension. A part of the query that sets no variable is a value by itself,
+  and an address in a value gives the path after its host, up to a `?` or a `#`. A path the
+  server answered 404 for names no file: the server did not find it. At most 16 names of a
+  request are tried.
+- A name names a file when it ends in the name of the file and the folders before agree as far
+  as both go, whatever the case of their letters. `/pub/media/x.php` names
+  `var/www/html/pub/media/x.php`, whose web root is not known, and `media/x.php`, read from below
+  it; it does not name `srv/other/x.php`. A step upward, a drive and an empty part of a path
+  name nothing.
+- Where several files fit a name equally, the name does not say which, and it names none: a
+  request for `/index.php` is tied to no file of a folder that holds several.
+- A tie needs one of the two to show something. The request shows an activity; or the file shows
+  an activity, a known tool or a watchlist match, or its path names an intent. So the request of
+  a visitor for a file that shows nothing is no tie, and a request that shows something is tied
+  to the page it was sent to, whatever that page shows. A log is marked by nothing of its own:
+  what its requests show is theirs.
+- `Request.Variables` names the variables the query of a request sets, each once: what stands
+  before `=` in each part that `&` divides, up to the `[` of an array, 64 at most.
+  `vars.Fields.Read` names the fields a file reads, by the patterns of `fields.json`. A tie names
+  the variables that are both.
+- Of PHP, `fields.json` reads `$_GET['name']` and `$_REQUEST['name']`, with or without quotes,
+  and the form in braces. `$_GET` holds the variables of the query, whatever the method
+  (`language/predefined/variables/get.xml:13-16` of `php/doc-en` at `e4aa219`), and `$_REQUEST`
+  holds by default those of `$_GET`, `$_POST` and `$_COOKIE` (`request.xml:13-16`). `$_POST` holds
+  the variables of the body (`post.xml:13-15`), which a log does not record, so a field read
+  from the body or from a cookie is never named.
+- A file counts every request that uses it, has the times of the first and the last, and keeps
+  the earliest 24, by the time of the request, then by the log and the line. A request with no
+  time is counted and gives no time.
+- A tie changes nothing else. The client of a request is no indicator for using a file, a file
+  gains no tactic from the requests that use it, and an intent identifier in a target is not
+  read: a request belongs to an intent through the file it uses.
+- A name that differs from the name of a file by its extension names nothing, so a request for
+  `/reports/x` is not tied to `reports/x.php`.
 
 ## 11. Activities
 
@@ -983,6 +1050,10 @@ alone.
   folder that is read itself still names its intent and its task.
 - `command` groups the steps of the timeline by intent. The period of an intent runs from the
   first of its files to be made until the last, by `evidence.File.Made`.
+- The requests of the web-server logs that use the files of an intent are counted with it, with
+  the times of the first and the last, as section 10 ties them: `asked`, `asked_from` and
+  `asked_to` of `intents.csv`, and the line `asked for` of its block in the timeline. They leave
+  its period as its files give it.
 - The techniques of an intent are those of the activities its files show and of the commands
   they run: the ATT&CK techniques of `activities.json` and of `tactics.json`, and the ATLAS
   techniques section 16 gives them.

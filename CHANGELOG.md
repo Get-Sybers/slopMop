@@ -50,6 +50,21 @@ All notable changes to this project are recorded in this file. The format follow
   attacked application" follow a traversal or an injected query in a log.
 - A log yields up to 1,000,000 requests. `report` prints and saves its output for a log that
   holds more, then fails and names each such log.
+- A request of a web-server log is tied in the trace to the file among the evidence it uses.
+  Its path, or a value of its query that is a path, names the file, and one of the two shows
+  something: the request by an activity, or the file by an activity, a known tool, a watchlist
+  match or an intent in its path. A tie holds the time the log gives the request, its client and
+  the variables it sets that the file reads. `internal/vars/fields.json` says how a script reads a
+  field of a query by its name, `$_GET['name']` and `$_REQUEST['name']` of PHP.
+- `trace.json` has the columns `asks`, the files the requests of a log use, and `asked`,
+  `asked_from`, `asked_to` and `requests`, the requests that use a file. `intents.csv` has
+  `asked`, `asked_from` and `asked_to`, and the block of an intent or of a period in the timeline
+  has the line `asked for`.
+- What the requests of a web-server log show is dated by the requests. The `first` and `last` of
+  a finding and the `time` of each line of its evidence are those of the requests, and the
+  timeline places each activity and each known tool of a log at the times of its requests, not
+  at the time of the file of the log. The time of a request is the one time read from a line of
+  a file.
 - The fixture `weblog`: an nginx log and an IIS log of a server that one client scanned.
 - The Cairn research is rebuilt from what a victim holds: each statement of
   `docs/research/cairn/` is read again at its publisher or in the source of Cairn and of each

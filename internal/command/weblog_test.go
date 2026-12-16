@@ -314,3 +314,75 @@ func TestReportReadsAnOutputThatOpensWithALog(t *testing.T) {
 		t.Errorf("ShellDownloadAndExecute is shown by %v, want both files", row["files"])
 	}
 }
+
+// A request is tied to the file it uses, with the time the log gives it and
+// the variables of it the file reads; the intent and the timeline say so, and
+// what a request shows is dated by the request. A visitor's ties nothing.
+func TestReportTiesRequestsToTheFilesTheyUse(t *testing.T) {
+	const (
+		page = "srv/www/item.php"
+		note = "srv/www/uploads/i014_note.txt"
+		log  = "var/log/nginx/access.log"
+	)
+	line := func(client, clock, target string) string {
+		return fmt.Sprintf("%s - - [08/Sep/2026:%s +0000] \"GET %s HTTP/1.1\" 200 10 \"-\" \"Example Browser/2.0\"\n", client, clock, target)
+	}
+	folder := t.TempDir()
+	for name, text := range map[string]string{
+		page: "<?php\n$id = $_GET['id'];\necho find($id);\n",
+		note: "ok\n",
+		log: line("198.51.100.20", "03:00:00", "/item.php?id=7") +
+			line("203.0.113.77", "03:41:01", "/item.php?id=1%20AND%205361=5361") +
+			line("203.0.113.77", "03:42:00", "/uploads/i014_note.txt") +
+			line("203.0.113.77", "03:50:00", "/uploads/i014_note.txt"),
+	} {
+		path := filepath.Join(folder, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readout, saved := report(t, folder)
+	trace := rows(t, filepath.Join(saved, "trace.json"))
+	for _, tt := range []struct {
+		name string
+		want map[string]any
+	}{
+		{page, map[string]any{"asked": float64(1), "asked_from": "2026-09-08T03:41:01Z", "asked_to": "2026-09-08T03:41:01Z", "asks": nil}},
+		{note, map[string]any{"asked": float64(2), "asked_from": "2026-09-08T03:42:00Z", "asked_to": "2026-09-08T03:50:00Z", "intent": "i014"}},
+		{log, map[string]any{"asked": nil, "requests": nil, "asks": page + ", " + note, "activities": "SqlInjectionRequest"}},
+	} {
+		row := find(t, trace, map[string]string{"name": tt.name})
+		for key, want := range tt.want {
+			if row[key] != want {
+				t.Errorf("%s: %s = %v, want %v", tt.name, key, row[key], want)
+			}
+		}
+	}
+	asked, _ := find(t, trace, map[string]string{"name": page})["requests"].([]any)
+	want := map[string]any{
+		"time": "2026-09-08T03:41:01Z", "log": log, "line": float64(2), "client": "203.0.113.77", "variables": "id",
+		"text": "2026-09-08T03:41:01Z 203.0.113.77 GET 200 /item.php?id=1 AND 5361=5361",
+	}
+	if len(asked) != 1 || !maps.Equal(asked[0].(map[string]any), want) {
+		t.Errorf("the requests that use %s are %v, want %v", page, asked, want)
+	}
+	if of := find(t, trace, map[string]string{"name": log})["time"]; of == "2026-09-08T03:41:01Z" {
+		t.Error("the log stands in the trace at the time of a request, not at its own")
+	}
+	intent := find(t, rows(t, filepath.Join(saved, "intents.csv")), map[string]string{"intent": "i014"})
+	if intent["asked"] != "2" || intent["asked_from"] != "2026-09-08T03:42:00Z" || intent["asked_to"] != "2026-09-08T03:50:00Z" {
+		t.Errorf("the intent is asked for %v times from %v to %v", intent["asked"], intent["asked_from"], intent["asked_to"])
+	}
+	finding := find(t, rows(t, filepath.Join(saved, "findings.json")), map[string]string{"finding": "SqlInjectionRequest"})
+	evidence, _ := finding["evidence"].([]any)
+	if finding["first"] != "2026-09-08T03:41:01Z" || finding["last"] != "2026-09-08T03:41:01Z" || len(evidence) != 1 ||
+		evidence[0].(map[string]any)["time"] != "2026-09-08T03:41:01Z" {
+		t.Errorf("the finding of the request is dated %v to %v, its line %v", finding["first"], finding["last"], evidence)
+	}
+	if line := "asked for  2 requests from 2026-09-08T03:42:00Z to 2026-09-08T03:50:00Z"; !strings.Contains(readout, line) {
+		t.Errorf("the timeline does not say %q:\n%s", line, readout)
+	}
+}

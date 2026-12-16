@@ -109,7 +109,7 @@ The timeline tells what was done, in the order of time, as a line of blocks. Whe
 name intents, a block is an intent; where none does, a block is a period.
 
 ```text
-Timeline   (a block for each intent, from the first of its files to be created until the last, or for each period of files that show the same tactics; a row is an ATT&CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for)
+Timeline   (a block for each intent, from the first of its files to be created until the last, or for each period of files, and of requests of a web-server log, that show the same tactics; a row is an ATT&CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for; asked for: the requests of the logs that use its files)
   [x] i1041  has the form of ARTEX and Cairn  2026-10-22T09:00:00Z to 2026-10-22T09:00:40Z
       T1083      File and Directory Discovery                                    TA0007  Discovery
       T1007      System Service Discovery                                        TA0007  Discovery
@@ -155,7 +155,10 @@ Timeline   (a block for each intent, from the first of its files to be created u
   lists every file that shows it, a script or what a script wrote, and names the intents of
   those files; the block of each of those intents has the tactic in a row, and the block of no
   other intent does.
-- A watchlist match of its files stands last, under `watchlist`.
+- A watchlist match of its files stands under `watchlist`.
+- The requests of the web-server logs that use its files stand last, under `asked for`: how many
+  there are, and the time of the first and of the last, as the logs give them. A request uses a
+  file as the `requests` of the `trace` class set out.
 
 Blocks of intents:
 
@@ -181,6 +184,11 @@ Blocks of periods:
   does not end it.
 - The tactics are those of the first file, in the order of `tactics.json`. The period runs from
   the time of its first file to the time of its last.
+- A web-server log whose requests give a time does not stand at the time of its file. Each
+  activity and each known tool its requests show stands where a file would, from the time of the
+  first request that shows it until that of the last: a scan on one day and a request to a web
+  shell on another are in the periods of those days. A log that gives its requests no time stands
+  at the time of its file, whole. No other file has a time taken from a line of it.
 
 The saved `trace.json` holds every file with what it shows; the timeline leaves none of that out
 of it.
@@ -455,9 +463,41 @@ of an image that was made on its volume after it was last modified has the time 
 | `transforms` | encodings and ciphers applied |
 | `activities` | the activities the file shows, in the order of `activities.json` |
 | `outputs` | the files a script writes |
+| `asks` | on a web-server log, the files among the evidence that its requests use; `null` otherwise |
+| `asked` | how many requests of the web-server logs use the file; `null` when none does |
+| `asked_from` | the time of the first of those requests, as its log gives it; `null` when none has a time |
+| `asked_to` | the time of the last of them |
+| `requests` | the earliest 24 of those requests, each an object; `null` when none uses the file |
 | `indicators` | the number of distinct indicators |
 | `intel` | watchlist matches as `attribution: value`; `null` without `-intelfile` |
 | `note` | `binary`, `oversize`, `unreadable`, or `null` |
+
+Each request of `requests` is an object.
+
+| JSON key | Value |
+| --- | --- |
+| `time` | the time of the request, as its log gives it; `null` when the line gives none |
+| `log` | the path of the log that holds the request |
+| `line` | the number of the line in the log |
+| `client` | who sent the request; `null` when the log names none |
+| `variables` | the variables the query of the request sets that the file reads, such as `id`; `null` when it sets none of them |
+| `text` | the request as `weblog.Request.String` writes it, cut to 200 bytes |
+
+- A request uses a file when a name it uses names the file. The names a request uses are its
+  path, unless the server answered 404, and each word of a value of its query that is a path or a
+  file name with an extension; an address in a value gives the path after its host.
+- A name names a file when it ends in the name of the file and the folders before agree as far
+  as both go, whatever the case of their letters: `/pub/media/x.php` names
+  `var/www/html/pub/media/x.php` and `media/x.php`, and not `srv/other/x.php`. A name that two
+  files fit equally names neither.
+- One of the two shows something: the request, by an activity; or the file, by an activity, a
+  known tool, a watchlist match or an intent its path names. The request of a visitor for a file
+  that shows nothing uses none, and the client of a request is no indicator for using a file.
+- The variables a file reads are those `internal/vars/fields.json` finds in its text: of PHP,
+  `$_GET['name']` and `$_REQUEST['name']`. The body of a request is no part of a log, so a
+  variable a file reads from the body is never among them.
+- The time of a request is the one time read from a line of a file. A line of any other file has
+  the time of its file.
 
 ### finding
 
@@ -472,8 +512,8 @@ One row per activity, per distinct indicator, per tactic and per known tool.
 | `tool` | on a known tool, `attack` for a tool made to attack and `grey` for one administrators use too; `null` otherwise |
 | `files` | the files that show it |
 | `attribution` | the watchlist attributions of an indicator; `null` otherwise |
-| `first` | the time of the earliest file that shows it; `null` when none of its files has a time |
-| `last` | the time of the latest file that shows it; `null` when none of its files has a time |
+| `first` | the time of the earliest file that shows it, or of the earliest request where a web-server log shows it; `null` when nothing that shows it has a time |
+| `last` | the time of the latest file that shows it, or of the latest such request; `null` when nothing that shows it has a time |
 | `attack` | on an activity, its MITRE ATT&CK techniques; on a tactic, its ATT&CK tactic; on a known tool, its identifier among the software of ATT&CK, where ATT&CK lists it; `null` on an indicator |
 | `atlas` | on an activity, its MITRE ATLAS techniques; on a tactic, its ATLAS tactic; `null` on an indicator |
 | `evidence` | on an activity, the first 24 lines that show it, in the order of the timeline; on a known tool, the first 24 lines that hold its addresses, and for a file whose text is not read the addresses it holds, with no line, then the requests of a log it sent; `null` otherwise |
@@ -505,7 +545,7 @@ Each line of `evidence` is an object.
 
 | JSON key | Value |
 | --- | --- |
-| `time` | the time of the file that holds the line, as the `trace` class gives it; `null` when the file has none |
+| `time` | the time of the file that holds the line, as the `trace` class gives it; of a request of a web-server log, the time the log gives the request; `null` when there is none |
 | `file` | the path of that file below the input folder |
 | `line` | the number of the line in the file; `null` in a structured output, where a record has no line |
 | `text` | the line, as it stands; a request of a web-server log as `weblog.Request.String` writes it: its time in UTC, or `-` where the log gives none, the client, the method, the status and the decoded target, which stands last with its white space, and with a backslash or a backtick that ends it written `%5C` or `%60`; the user agent is no part of it |
@@ -717,6 +757,9 @@ in, at any depth, or whose session its path names.
 | `severity` | the highest severity among the tactics of its files; empty when they show none |
 | `tactics` | the tactics of its files |
 | `activities` | the activities its files show |
+| `asked` | how many requests of the web-server logs use its files, as the `trace` class sets out; empty when none does |
+| `asked_from` | the time of the first of those requests, as its log gives it; empty when none has a time |
+| `asked_to` | the time of the last of them |
 
 - A file name holds the name of an intent when `i` and a number stand in it with no letter and no
   digit before or after them: `i1042_scan.sh`, `cmd-i1042.stdout.txt` and `i1042` do, and

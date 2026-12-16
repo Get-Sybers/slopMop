@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/evidence"
@@ -39,6 +40,11 @@ func buildLogs(t *testing.T, files []evidence.File, texts map[string]string) map
 		steps[s.File.Path] = s
 	}
 	return steps
+}
+
+// clock is an instant of 8 September 2026, the day of the requests of the tests.
+func clock(hour, minute, second int) time.Time {
+	return time.Date(2026, 9, 8, hour, minute, second, 0, time.UTC)
 }
 
 func activityNames(s Step) []string {
@@ -119,10 +125,10 @@ func TestBuildNamesAToolByItsUserAgent(t *testing.T) {
 		tactics []string
 	}{
 		{files[0].Path, []string{"Claude Code", "ffuf", "Nmap"}, []Sent{
-			{"ffuf", 1, `2026-09-08T03:12:44Z 203.0.113.77 GET 404 /admin`},
-			{"Nmap", 2, `2026-09-08T03:13:02Z 203.0.113.77 GET 200 /`},
-			{"ffuf", 4, `2026-09-08T03:15:00Z 203.0.113.77 GET 404 /backup`},
-			{"Claude Code", 5, `2026-09-08T03:16:00Z 198.51.100.9 GET 200 /docs`},
+			{"ffuf", 1, clock(3, 12, 44), `2026-09-08T03:12:44Z 203.0.113.77 GET 404 /admin`},
+			{"Nmap", 2, clock(3, 13, 2), `2026-09-08T03:13:02Z 203.0.113.77 GET 200 /`},
+			{"ffuf", 4, clock(3, 15, 0), `2026-09-08T03:15:00Z 203.0.113.77 GET 404 /backup`},
+			{"Claude Code", 5, clock(3, 16, 0), `2026-09-08T03:16:00Z 198.51.100.9 GET 200 /docs`},
 		}, []string{"ffuf", "nmap"}, []string{"Reconnaissance", "Discovery"}},
 		{files[1].Path, []string{"Claude Code", "ffuf", "Nmap"}, nil, []string{"ffuf", "nmap"}, []string{"Reconnaissance", "Discovery"}},
 		{files[2].Path, nil, nil, nil, nil},

@@ -6,13 +6,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/get-sybers/slopmop/internal/cli"
 	"github.com/get-sybers/slopmop/internal/inventory"
 	"github.com/get-sybers/slopmop/internal/progress"
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/tactic"
-	"github.com/get-sybers/slopmop/internal/trace"
 	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
@@ -298,11 +298,10 @@ func (w reportRun) summary() []render.Group {
 	return []render.Group{g}
 }
 
-// stepTime is the time the timeline shows for a file: the same instant it is
-// ordered by, written as one ISO-8601 UTC stamp whether it came from the file
-// name or the modified time.
-func stepTime(s trace.Step) string {
-	if t := s.File.Time(); !t.IsZero() {
+// stampOf is how the timeline shows an instant it orders by: one ISO-8601 UTC
+// stamp, whether it is the time of a file or of a request, and "-" for none.
+func stampOf(t time.Time) string {
+	if !t.IsZero() {
 		return render.Stamp(t, nil)
 	}
 	return "-"
