@@ -9,13 +9,13 @@ All notable changes to this project are recorded in this file. The format follow
 ### Added
 
 - A known tool is named by the addresses that sign its files. `internal/tooling/tools.json`
-  lists 29 tools with the addresses their binaries and sources carry as their maker's, the
+  lists 33 tools with the addresses their binaries and sources carry as their maker's, the
   identifier ATT&CK gives each it lists among its software, and the command `tactics.json`
-  files each under. 23 are made to attack: mimikatz, kekeo, Responder, Impacket, NetExec,
+  files each under. 25 are made to attack: mimikatz, kekeo, Responder, Impacket, NetExec,
   CrackMapExec, BloodHound.py, ROADtools, pypykatz, lsassy, msldap, aiosmb, minikerberos,
-  Medusa, Hydra, SMBMap, enum4linux, theHarvester, Evil-WinRM, Coercer, mitm6, ldapdomaindump
-  and pywerview. 6 are grey, made for administrators and used by attackers too: Nmap, Wget,
-  OpenLDAP, AdFind, PingCastle and iodine.
+  Medusa, Hydra, SMBMap, enum4linux, theHarvester, Evil-WinRM, Coercer, mitm6, ldapdomaindump,
+  pywerview, bbot and sqlmap. 8 are grey, made for administrators and used by attackers too:
+  Nmap, Wget, OpenLDAP, AdFind, PingCastle, iodine, chisel and Frida.
 - A file that holds such an address is of the tool: a binary dropped on a host, renamed or
   not, a script that is the tool, such as `Invoke-Mimikatz.ps1`, and what the tool printed.
   The bytes of a binary and of a file over 64 MiB are searched for the addresses, as ASCII and
@@ -28,7 +28,38 @@ All notable changes to this project are recorded in this file. The format follow
   ATT&CK. The readout lists the tools under Findings, the summary counts them, and the new
   column `known` of `files.csv` names those of each file.
 - `tactics.json` files `kekeo` under `T1558` and `responder` under `T1557.001`.
+- `tactics.json` names `katana`, `dalfox` and `bbot` under Discovery and `telnet` under
+  `T1046`. Source: Exaforce, "Inside ARTEX: a technical teardown of an AI pentest tool",
+  26 November 2026.
+- `tactics.json` names `kiterunner` under Discovery and `jwt_tool` under CredentialAccess.
+  Source: the same article.
+- `tools.json` names bbot (Black Lantern Security), chisel (grey), Frida (grey) and sqlmap by
+  the addresses that sign their files. Source: each project's public repository.
+- `indicators.json` extracts `UserAgent` product tokens where a user agent stands: after
+  `User-Agent:` in headers, after `-A` in curl, after `--user-agent` in tool options, and in
+  the `userAgent` field of CloudTrail records. A `value_group` field on an indicator entry
+  selects a capture group as the value, so the pattern includes context for sift and the
+  value holds the product token alone. Source: ARTEX and ThreatDefence user-agent feeds.
+- `activities.json` detects `BbotPassiveRecon` (T1018), `BbotActiveScan` (T1046),
+  `NucleiVulnerabilityScan` (T1046) and `ApiEndpointHarvest` (T1046). Each extracts the
+  target, scan name and preset or severity from the command line. Source: ARTEX skill
+  definitions for bbot-recon, nuclei-scan and api-recon.
 - The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
+- Research under `docs/research/`, read from the repositories of the frameworks and from the
+  reports of incident responders, each claim with its source and its standing. `cairn`, `artex`
+  and `decepticon` hold what each framework is built to make its workers do to a target, the
+  tools it ships with their arguments, the incidents it is reported in and their published
+  indicators. `nemesiis` holds what responders published about the December 2026 campaign
+  against IIS: what it leaves on a server, what outlasts the fix, the formats that carry the
+  evidence, and what the Velociraptor artifacts for it collect from a host. `artex` holds also
+  the published cases of an intent identifier in a name the agent made. Each says what the
+  tables of slopMop read of it now.
+- `docs/research/research-rules.md`: the rules and the proforma of a research document. An entry
+  begins from what a victim sees and ties it back to the action in the attacker's framework that
+  caused it, with why, whether the victim can see it, when it holds and how strong a sign it is.
+  It sets out how a document is made and checked and the faults a check looks for, and
+  `AGENTS.md` names it as the file to read before a research document is changed. Each folder
+  holds a `trace-back.md` written to it.
 
 ### Changed
 

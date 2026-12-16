@@ -37,6 +37,7 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | how evidence is read | `internal/inventory` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | a golden file | `make golden-update`, then read the diff |
 | a linter or Go version | `.pre-commit-config.yaml`, `go.mod` |
+| a research document | read [docs/research/research-rules.md](docs/research/research-rules.md) in full, then the `trace-back.md` of the framework's folder |
 
 ## Code
 

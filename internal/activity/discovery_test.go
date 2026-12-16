@@ -746,6 +746,28 @@ var discoveryCases = []struct {
 	{`curl -H Metadata:true "http://169.254.169.254/metadata/instance?api-version=2021-02-01"`, []string{"CloudMetadataAccess", "SystemLocationDiscovery"}},
 	{`cat /proc/self/status`, []string{"DebuggerCheck"}},
 	{`ptrace(PTRACE_TRACEME, 0, 1, 0);`, []string{"DebuggerCheck"}},
+
+	// bbot passive recon querying certificate-transparency and DNS databases: T1018
+	{`bbot -s example.com -m crt,crt_db,certspotter,dnsdumpster,hackertarget,anubisdb -n passive-subdoms -om json,txt -o bbot-output -y --no-deps`, []string{"BbotPassiveRecon"}},
+	{`bbot -s target.example.org -m wayback,urlscan -y`, []string{"BbotPassiveRecon"}},
+	{`bbot --help`, nil},
+
+	// bbot active scan probing targets directly: T1046
+	{`bbot -t example.com -p baddns-heavy -n takeover-check`, []string{"BbotActiveScan"}},
+	{`bbot -t example.com -m dnsresolve,baddns,sslcert,portscan -n active-enum -om json -o bbot-output -y`, []string{"NetworkServiceDiscovery", "BbotActiveScan"}},
+	{`bbot -t 192.168.1.0/24 -p web-basic -n web-enum`, []string{"BbotActiveScan"}},
+
+	// nuclei template-based vulnerability scanning: T1046
+	{`nuclei -u https://target.example.com -severity critical,high -rl 50 -jsonl -o nuclei-out/baseline.jsonl -duc -ni -nc -stats`, []string{"NucleiVulnerabilityScan"}},
+	{`nuclei -l targets.txt -severity critical,high,medium -etags dos,intrusive -rl 50`, []string{"NucleiVulnerabilityScan"}},
+	{`nuclei -u https://target.example.com -dast -tags sqli,xss -rl 20`, []string{"NucleiVulnerabilityScan"}},
+	{`nuclei --help`, nil},
+	{`nuclei -update`, nil},
+
+	// ARTEX api-recon skill scripts harvesting API endpoints: T1046
+	{`python3 recon/harvest_static.py https://target.example.com /tmp/out`, []string{"ApiEndpointHarvest"}},
+	{`python3 recon/spider_mpa.py https://target.example.com /tmp/out`, []string{"ApiEndpointHarvest"}},
+	{`node runtime_harvest.js config.json`, []string{"ApiEndpointHarvest"}},
 }
 
 // A command that a flag, a subcommand or a path makes a discovery shows its
