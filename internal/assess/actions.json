@@ -50,7 +50,7 @@
     "name": "Block and hunt the infrastructure",
     "priority": "high",
     "action": "Block the addresses and domains in the findings, and search proxy, DNS and firewall logs for other hosts that reached them.",
-    "activities": ["FileDownload", "DownloadAndExecute", "ShellDownloadAndExecute", "NetworkSocket", "FileUpload", "ReverseShell", "LocalProxyConfiguration"],
+    "activities": ["FileDownload", "DownloadAndExecute", "ShellDownloadAndExecute", "NetworkSocket", "FileUpload", "ReverseShell"],
     "tactics": ["CommandAndControl"],
     "watchlist": true
   },

@@ -54,7 +54,7 @@
     "name": "Outside hosts contacted",
     "severity": "high",
     "statement": "Files or commands were fetched from, or a channel was opened to, hosts outside the environment.",
-    "activities": ["FileDownload", "DownloadAndExecute", "ShellDownloadAndExecute", "NetworkSocket", "ReverseShell", "LocalProxyConfiguration"],
+    "activities": ["FileDownload", "DownloadAndExecute", "ShellDownloadAndExecute", "NetworkSocket", "ReverseShell"],
     "tactics": ["CommandAndControl"],
     "affected": ["IPv4"]
   },
