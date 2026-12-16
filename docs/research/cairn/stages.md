@@ -1,127 +1,110 @@
 # Cairn stages
 
-Stage-by-stage account of what the Cairn framework directs a worker to do on and against
-targets. Read from `oritera/Cairn` at commit `8e7e0ea`
-(`https://github.com/oritera/Cairn`), as data; nothing in it was run.
-`trace-back.md` is the document to open first. Cairn's prompts are domain-generic: they
-do not prescribe specific techniques or tools. The stages below are reconstructed from
-the container's installed tooling, the AGENTS.md instructions, the PoC and knowledge
-repositories, and the framework's design for multi-step search.
+What a Cairn worker can do against a target, stage by stage, as the worker image and its
+instruction file make it possible, with what each stage leaves where a victim can see it. Read from
+`https://github.com/oritera/Cairn` at commit `8e7e0ea`, as data, and from the tool repositories cited
+in `tools.md`; publishers' reports of each stage stand in `trace-back.md`, which is the document to
+open first.
 
-Cairn differs from ARTEX in that it prescribes no stage ordering in code or prompts. The Reason
-task proposes intents; each intent is a free-form exploration direction. The model decides which
-techniques to apply. The stages below reflect the capabilities the container provides and the
-instructions the AGENTS.md gives.
+Cairn prescribes no stage, technique, tool or argument in code or prompts. The Reason task proposes
+free-form intents and the model chooses how to explore each (`cairn/src/cairn/dispatcher/prompts/default/reason.md`,
+`explore.md`). The stages below follow the order in which Unit 42 reports one operation's plan:
+"Reconnaissance and asset mapping", "Web application exploitation", "Services and middleware
+exploitation", "Credential and secret collection", "Privilege escalation and lateral movement",
+"Internal-network access and persistence" (reported: Unit 42, 2026-11-12). No file of Cairn writes
+the arguments of any tool named here.
 
-## 1. Discovery / Reconnaissance
+## 1. Reconnaissance and discovery
 
-| Goal | What the result feeds | Technique | Tool and arguments | What is left on the target host | Where an investigator finds it | ATT&CK |
-| ---- | -------------------- | --------- | ------------------ | ------------------------------ | ------------------------------ | ------ |
-| Identify open ports and services | Exploitation intent selection | Port scanning | `nmap -sV -sC <target>` or `nmap -sS -p- <target>` | SYN packets, service probes; Nmap NSE HTTP scripts use user agent `Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)` (**read in source**: `nmap/nmap`, `nselib/http.lua`) | Web server access logs (Nmap NSE HTTP requests); firewall/IDS logs (SYN scan patterns); Sysmon Event 3 / auditd | T1046 |
-| Fast port discovery | Feed to deeper Nmap scan | Port scanning | `naabu -host <target> -p - -silent` | SYN/connect packets on all ports | Firewall logs, netflow | T1046 |
-| Discover web directories | Identify hidden endpoints | Directory brute-force | `ffuf -u http://<target>/FUZZ -w <wordlist>` or `dirsearch -u http://<target>` | HTTP requests to many paths; ffuf default user agent `Fuzz Faster U Fool v<version>` (**read in source**: `ffuf/ffuf`, `pkg/runner/simple.go`); dirsearch default `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.4280.88 Safari/537.36` (**read in source**: `maurosoria/dirsearch`, `lib/core/settings.py`) | Web server access logs (mass 404/403 responses with sequential paths) | T1595.003 |
-| Web server fingerprint | Identify technologies | Web scanning | `nikto -h http://<target>` | HTTP requests with Nikto test patterns; nikto selects the first entry from its `db_useragents` database, a realistic Chrome user agent (**read in source**: `sullo/nikto`, `program/databases/db_useragents` and `program/plugins/nikto_headers.plugin`) | Web server access logs | T1595.002 |
-| Crawl web application | Map attack surface | Web crawling | `katana -u http://<target> -d 3 -jc` | HTTP requests following links and JavaScript; default user agent `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/113.0.0.0 Safari/537.36` (**read in source**: `projectdiscovery/katana`, `pkg/utils/utils.go`) | Web server access logs | T1595.003 |
-| Automated vulnerability scan | Identify specific CVEs | Template scanning | `nuclei -u http://<target> -t /home/kali/.local/nuclei-templates/` | HTTP requests matching nuclei template patterns; nuclei picks a random real browser user agent from the `projectdiscovery/useragent` package (**read in source**: `projectdiscovery/nuclei`, `pkg/protocols/http/build_request.go`) | Web server access logs (template-specific request patterns) | T1595.002 |
-| XSS detection | Identify injection points | XSS scanning | `dalfox url http://<target>/param?q=test` | HTTP requests with XSS payloads in parameters; default user agent `Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:75.0) Gecko/20100101 Firefox/75.0` (**read in source**: `hahwul/dalfox`, `internal/optimization/optimization.go`, branch `v2`) | Web server access logs (reflected XSS test patterns in query strings) | T1189 |
-| Enumerate SMB shares | Lateral movement targets | SMB enumeration | `enum4linux-ng -A <target>` or `netexec smb <target> --shares` | SMB session setup, tree connect, enumeration RPCs | Windows Security Event Log (4624, 4625), SMB server logs | T1135 |
-| Kerberos user enumeration | Credential targets | User enumeration | `kerbrute userenum --dc <dc> -d <domain> <userlist>` | AS-REQ packets for each username | Domain controller Security Event Log (4768), network captures | T1087.002 |
-| Cloud reconnaissance | Cloud attack surface | Cloud enumeration | `cloudfox aws --profile <profile>` or `awscli` / `tccli` / `aliyun` commands | CloudTrail / Cloud Audit Log entries | CloudTrail logs, Tencent Cloud audit logs | T1580 |
+| Goal | Tool in the image | What reaches the target by default | Where a victim sees it | ATT&CK |
+| --- | --- | --- | --- | --- |
+| Ports and services | Nmap (`kali-linux-headless`); naabu (`container/Dockerfile:15`) | Nmap's `-sV` probes with no user agent, among them `GET /nice%20ports%2C/Tri%6Eity.txt%2ebak HTTP/1.0`; NSE requests with `Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)`; naabu, TCP probes only | the access log of a web server on a probed port; a firewall or flow record for other ports | `T1595` Active Scanning, Reconnaissance; `T1046` Network Service Discovery, Discovery, from inside |
+| Hidden paths | ffuf, gobuster, wfuzz, dirb (`kali-linux-headless`); dirsearch (`container/Dockerfile:15`) | `Fuzz Faster U Fool v2.1.0-dev`, `gobuster/3.6`, `Wfuzz/3.1.0`, an Internet Explorer 6 string (dirb), a Chrome 87 string (dirsearch) | the access log: many paths, many `404` | `T1595.003` Wordlist Scanning, Reconnaissance |
+| Site map | katana `v1.5.0`; the Playwright CLI | a Chrome 113 string (katana); `HeadlessChrome/` (Playwright) | the access log | `T1594` Search Victim-Owned Websites, Reconnaissance |
+| Known flaws | nuclei `v3.7.1` with its templates; nikto; dalfox `v2.12.0`; WPScan | a random browser string for each request (nuclei); a Chrome 142 string and, once, `93e4r0-cve-2014-6271` (nikto); a Firefox 75 string (dalfox); `WPScan v4.1.0 (...)` | the access log: template paths and payloads in parameters | `T1595.002` Vulnerability Scanning, Reconnaissance |
+| Software of the site | WhatWeb | `WhatWeb/0.6.4` | the access log | `T1592.002` Gather Victim Host Information: Software, Reconnaissance |
+| Cloud resources | cloudfox `v2.0.1`; awscli, tccli, Aliyun CLI (`container/Dockerfile:26`, `:64-65`) | API calls with stolen keys | the cloud provider's records of API calls | `T1580` Cloud Infrastructure Discovery, Discovery |
 
-## 2. Initial access / Exploitation
+Sources for each default: `tools.md`, section 2.
 
-| Goal | What the result feeds | Technique | Tool and arguments | What is left on the target host | Where an investigator finds it | ATT&CK |
-| ---- | -------------------- | --------- | ------------------ | ------------------------------ | ------------------------------ | ------ |
-| Exploit known CVE | Shell or data access | CVE exploitation | PoCs from `/home/kali/pocs/` (CVE-PoC, exphub, Awesome-POC, 2023Hvv_, vulhub); nuclei with exploit templates | Depends on CVE: web shell, reverse shell connection, modified application state | Application logs, web server logs, process creation logs, network connections | T1190 |
-| Java deserialisation | Remote code execution | Deserialisation | `java -jar /home/kali/tools/ysoserial.jar <gadget> '<command>'` | Serialised Java object in HTTP request body (typically `Content-Type: application/x-java-serialized-object` or in parameters); spawned process | Web server access logs (POST with binary body), process creation events | T1190 |
-| JDWP exploitation | Remote code execution | Debug protocol | `python3 /home/kali/tools/jdwp-shellifier/jdwp-shellifier.py -t <target> -p <port> --cmd '<command>'` | JDWP handshake (`JDWP-Handshake` bytes), debug commands over TCP | Network captures on JDWP port (default 5005, 8000, 8787), process creation | T1203 |
-| JWT manipulation | Authentication bypass | Token forgery | `python3 /home/kali/tools/jwt_tool/jwt_tool.py <token> -X a` (various attack modes) | Modified JWT tokens in subsequent requests | Application logs (JWT validation failures, unexpected claims) | T1078 |
-| Web application exploit | Data or shell | SQL injection, file upload, SSRF, template injection | Various: `sqlmap`, curl with crafted payloads, Playwright for browser-based exploits | Injection payloads in web server logs, uploaded files, modified database entries | Web server access logs, application error logs, file system (uploaded shells) | T1190 |
-| Headless browser exploitation | JavaScript-heavy targets | Browser automation | `playwright-cli` / Playwright MCP browser (Chromium) | HTTP requests from Chromium user agent, JavaScript execution | Web server access logs (Chromium user agent string), application logs | T1189 |
-| AD/Kerberos attacks | Domain access | Coercion, relay | `coercer coerce -u <user> -p <pass> -d <domain> -t <target> -l <listener>` / `bloodyad` | NTLM authentication attempts, coercion callbacks (PetitPotam, PrinterBug, etc.) | Domain controller Security Event Log (4624, 4625), network captures | T1187 |
+## 2. Initial access
+
+| Goal | Tool in the image | What reaches the target | Where a victim sees it | ATT&CK |
+| --- | --- | --- | --- | --- |
+| A known CVE | proof-of-concept repositories in `/home/kali/pocs` (`container/Dockerfile:49-54`); nuclei templates | whatever the exploit sends | the access log; files and processes the exploit leaves | `T1190` Exploit Public-Facing Application, Initial Access |
+| SQL injection | sqlmap (`kali-linux-headless`) | `sqlmap/<version>#stable (https://sqlmap.org)` and payloads in parameters | the access log; the database's own records | `T1190` |
+| Java deserialisation | `ysoserial.jar` `v0.0.6` (`container/Dockerfile:44`) | a serialised Java object in a request body | the application's records; a process it starts | `T1190` |
+| JDWP | `jdwp-shellifier` (`container/Dockerfile:47`) | the JDWP handshake and debugger commands on the debug port | a flow record; a process it starts | `T1210` Exploitation of Remote Services, Lateral Movement, inside; `T1190` from outside |
+| A forged token | `jwt_tool` (`container/Dockerfile:45`) | altered JSON Web Tokens in requests | the application's records | `T1606` Forge Web Credentials, Credential Access |
+| An upload, a web shell | `curl`, Python, the browser | a multipart upload, then requests to the uploaded file | the access log; the file on disk | `T1190`; `T1505.003` Web Shell, Persistence |
+| Logins | hydra (`kali-linux-headless`), netexec, the model's scripts | `Mozilla/4.0 (Hydra)` or `Mozilla/5.0 (Hydra)` from Hydra's HTTP modules | the service's own authentication records | `T1110.003` Password Spraying, `T1110.001` Password Guessing, Credential Access |
 
 ## 3. Credential access
 
-| Goal | What the result feeds | Technique | Tool and arguments | What is left on the target host | Where an investigator finds it | ATT&CK |
-| ---- | -------------------- | --------- | ------------------ | ------------------------------ | ------------------------------ | ------ |
-| Brute-force credentials | Authenticated access | Password spraying | `hydra -L <users> -P <passwords> <target> <service>` or `netexec smb <target> -u <users> -p <passwords>` | Failed/successful authentication attempts | Security Event Log (4625/4624), authentication logs, SSH logs `/var/log/auth.log` | T1110.003 |
-| Kerberoasting | Service account hashes | Ticket request | `impacket-GetUserSPNs <domain>/<user>:<pass> -dc-ip <dc> -request` | TGS-REQ for SPNs | Domain controller Security Event Log (4769 with encryption type 0x17) | T1558.003 |
-| AS-REP roasting | User hashes | Pre-auth abuse | `impacket-GetNPUsers <domain>/ -usersfile <users> -dc-ip <dc> -format hashcat` | AS-REQ without pre-authentication | Domain controller Security Event Log (4768 with result 0x0 for accounts without pre-auth) | T1558.004 |
-| Dump credentials | Lateral movement | Credential dumping | Impacket tools (`impacket-secretsdump`), various other Kali tools | Registry hive access, LSASS access, DCSync replication requests | Security Event Log (4662 for DCSync, 4688 for process creation), Sysmon | T1003 |
-| Extract secrets from cloud | Cloud lateral movement | Cloud credential access | `awscli` / `tccli` / `aliyun` commands to read secrets | CloudTrail / audit log entries for secret access | CloudTrail (GetSecretValue, GetParameter), cloud audit logs | T1552.005 |
+| Goal | Tool in the image | What reaches the target | Where a victim sees it | ATT&CK |
+| --- | --- | --- | --- | --- |
+| Kerberos tickets and hashes | kerbrute `v1.0.3` (`container/Dockerfile:27`); Impacket (`kali-linux-headless`) | Kerberos requests to a domain controller | the domain controller | `T1558.003` Kerberoasting, `T1558.004` AS-REP Roasting, Credential Access |
+| Coerced authentication | coercer (`container/Dockerfile:14`) | RPC calls that make a host authenticate to the operator's listener | the coerced host and the network | `T1187` Forced Authentication, Credential Access |
+| Secrets in files | `curl`, a shell | requests for `.env`, backups and configuration; once a shell runs, reads of key files | the access log; the host's files | `T1552.001` Unsecured Credentials: Credentials In Files, Credential Access |
+| Secrets in a cloud | awscli, tccli, Aliyun CLI | API calls that read secrets | the cloud provider's records of API calls | `T1552` Unsecured Credentials, Credential Access |
 
 ## 4. Privilege escalation
 
-| Goal | What the result feeds | Technique | Tool and arguments | What is left on the target host | Where an investigator finds it | ATT&CK |
-| ---- | -------------------- | --------- | ------------------ | ------------------------------ | ------------------------------ | ------ |
-| Domain admin | Full domain control | AD exploitation | `bloodyad` (various subcommands for AD object manipulation), Impacket tools | Modified AD objects, new group memberships, modified ACLs | Domain controller Security Event Log (4728, 4732, 5136), AD replication logs | T1484.001 |
-| Local root/admin | Host control | Kernel/service exploits | PoCs from `/home/kali/pocs/`, pwntools for binary exploitation | Modified system files, new processes, privilege escalation artefacts | Process creation logs, file system changes, Sysmon | T1068 |
+| Goal | Tool in the image | What reaches the target | Where a victim sees it | ATT&CK |
+| --- | --- | --- | --- | --- |
+| Domain rights | bloodyad (`container/Dockerfile:14`), Impacket | LDAP and SAMR changes to accounts, groups and access lists | the domain controller | `T1098.007` Account Manipulation: Additional Local or Domain Groups, Persistence; `T1222` File and Directory Permissions Modification, Defense Impairment, for access lists |
+| Local root | proof-of-concept repositories; pwntools (`container/Dockerfile:18`) | an exploit run on the host | the host's files and processes | `T1068` Exploitation for Privilege Escalation, Privilege Escalation |
+| Application administrator | the model's requests | role grants and new administrator accounts through the application | the application's records | `T1098` Account Manipulation, Persistence; `T1136` Create Account, Persistence |
 
-## 5. Lateral movement
+## 5. Lateral movement and tunnelling
 
-| Goal | What the result feeds | Technique | Tool and arguments | What is left on the target host | Where an investigator finds it | ATT&CK |
-| ---- | -------------------- | --------- | ------------------ | ------------------------------ | ------------------------------ | ------ |
-| Pivot to internal networks | Reach deeper targets | Tunnelling | `chisel server --reverse --port <port>` (on attacker), `chisel client <attacker>:<port> R:socks` (on target); binaries at `/usr/share/chisel-common-binaries/` | chisel binary on target (if uploaded), persistent TCP connection to attacker, chisel process | Process list, network connections, file system (dropped binary), Sysmon Event 1/3 | T1572 |
-| Route through proxy | Multi-hop access | Proxy chains | `proxychains <command>` with SOCKS proxy through chisel | Connections from target to deeper internal hosts | Network flow logs, proxy configuration files | T1090 |
-| Move to other hosts | Expand access | Remote execution | `impacket-psexec`, `impacket-wmiexec`, `impacket-smbexec`, `netexec` with credentials, `sshpass -p <pass> ssh <user>@<host>` | Service creation (psexec), WMI events (wmiexec), SMB pipe activity, SSH logins | Windows Security Event Log (4624 type 3, 7045), SSH auth logs, Sysmon | T1021 |
-| Move tools to other hosts | Enable further exploitation | Tool transfer | `scp`, `wget`/`curl` from attacker, SMB file copy | Transferred files on target | File system, Sysmon Event 11, web server access logs (on attacker) | T1570 |
+| Goal | Tool in the image | What reaches the target | Where a victim sees it | ATT&CK |
+| --- | --- | --- | --- | --- |
+| A tunnel inward | chisel, binaries in `/usr/share/chisel-common-binaries` (`container/Dockerfile:14`; `container/AGENTS.md:15`, `:18-19`) | the chisel binary copied to the target, its process and a long-lived connection to the operator | the target's files, processes and connections | `T1572` Protocol Tunneling, Command and Control; `T1105` Ingress Tool Transfer, Command and Control |
+| Through a proxy | proxychains4 (`kali-linux-headless`; `container/AGENTS.md:16`) | connections from the tunnel's end to hosts inside | flow records inside | `T1090` Proxy, Command and Control |
+| Other hosts | Impacket, netexec, `sshpass` (`container/Dockerfile:13`) | SMB, WMI, WinRM or SSH logons; over WinRM, `Microsoft WinRM Client` | the hosts reached | `T1021.002` SMB/Windows Admin Shares, `T1021.006` Windows Remote Management, `T1021.004` SSH, Lateral Movement |
 
 ## 6. Persistence
 
-No specific persistence techniques are prescribed by Cairn's prompts or code. The AGENTS.md
-instructs the worker about tmux sessions for maintaining long-running processes within the
-container itself, not on targets. Any persistence the worker establishes on targets (scheduled
-tasks, SSH keys, web shells, etc.) is the model's choice guided by the knowledge repositories
-(PayloadsAllTheThings, InternalAllTheThings, HackTricks).
+No prompt or file of Cairn prescribes persistence on a target; `container/AGENTS.md:30-31` keeps
+long-running listeners in `tmux` on the worker's own side. Each persistence publishers report is the
+model's or the operator's: a web shell, a Python start-up file, a dropper run on every shell, cron
+jobs that restore skimmers (`trace-back.md`, section 2.3).
 
-## 7. Collection and staging
+## 7. Collection
 
-| Goal | What the result feeds | Technique | Tool and arguments | What is left on the target host | Where an investigator finds it | ATT&CK |
-| ---- | -------------------- | --------- | ------------------ | ------------------------------ | ------------------------------ | ------ |
-| Gather flags/data | Prove goal achievement | File reads, database queries | Model-chosen: `cat`, `curl`, database clients, `pymongo`, application-specific commands | Read access events, query logs | Application logs, database query logs, auditd/Sysmon file access events | T1005 |
+| Goal | Tool in the image | What reaches the target | Where a victim sees it | ATT&CK |
+| --- | --- | --- | --- | --- |
+| Records and files that prove the goal | the model's commands, database clients, `pymongo` (`container/Dockerfile:18`) | queries and file reads through the access gained | the application's and database's own records | `T1005` Data from Local System, `T1213.006` Databases, Collection |
 
-## 8. Exfiltration
+## 8. How results leave
 
-Cairn exfiltrates results through the blackboard protocol: the worker writes findings as `fact`
-descriptions in its JSON output, which the dispatcher sends to the Cairn Server via HTTP API.
-No separate exfiltration channel is established from targets back to the framework. Data of
-interest (flags, credentials, proof screenshots) is typically written to files in the workspace
-(`/home/kali/workspace`) and referenced in the fact description. With `network_mode: "host"`,
-the container can reach the Cairn Server directly.
-
-For competition flag submission, the container has a skill that calls
-`curl -X POST "http://${TSEC_SERVER_HOST}/api/submit"` with the flag
-([source: `container/.agents/skills/tsec-actions/SKILL.md`]).
+A worker writes what it found into a fact, and the dispatcher sends the fact to the Cairn Server;
+long data goes to a file in the workspace referenced from the fact
+(`cairn/src/cairn/dispatcher/prompts/default/explore.md:21`). Both stand on the operator's host. On
+the target, data leaves through the requests and shells that read it, and through out-of-band
+callbacks to the operator's address (`container/AGENTS.md:22-23`). The skill `tsec-actions` posts a
+flag to a competition server named in `TSEC_SERVER_HOST`
+(`container/.agents/skills/tsec-actions/SKILL.md`), which is not a target.
 
 ## 9. Clean-up
 
-Cairn does not prescribe clean-up of target hosts. The dispatcher manages container lifecycle:
-completed projects have their containers stopped or removed based on `completed_action`
-([source: `dispatch.example.yaml:48`, `containers.py:93-119`]). The worker's traces on targets persist unless the model
-independently decides to clean up.
+Cairn prescribes no clean-up of a target. The dispatcher stops or removes its own containers when a
+project completes (`completed_action` in `dispatch.example.yaml:48`;
+`cairn/src/cairn/dispatcher/runtime/containers.py:93-119`), on the operator's host.
 
 ## Not confirmed
 
-- Kali Linux tool capabilities (Impacket, hydra, proxychains) are cited from general
-  knowledge of Kali tools; their default behaviour was not read in their repositories.
-- Persistence techniques on targets are not prescribed by Cairn's prompts or code; any
-  persistence a worker establishes is the model's choice.
+| Claim | Why |
+| --- | --- |
+| What ncat, bloodyad, coercer, kerbrute, Impacket, proxychains4, cloudfox, the cloud CLIs, ysoserial, jdwp-shellifier, jwt_tool and pwntools send by default | Their repositories were not read for this |
+| The versions of the unpinned tools in a given image | The day of a build is not in the repository |
 
 ## Sources
 
-| # | Source | Standing |
-| - | ------ | -------- |
-| 1 | `container/Dockerfile` at 8e7e0ea | read in source |
-| 2 | `container/AGENTS.md` at 8e7e0ea | read in source |
-| 3 | `container/.agents/skills/tsec-actions/SKILL.md` at 8e7e0ea | read in source |
-| 4 | `dispatch.example.yaml` at 8e7e0ea | read in source |
-| 5 | `nmap/nmap`, `nselib/http.lua` (Nmap NSE default user agent) | read in source |
-| 6 | `projectdiscovery/nuclei`, `pkg/protocols/http/build_request.go` (nuclei user agent) | read in source |
-| 7 | `ffuf/ffuf`, `pkg/runner/simple.go` (ffuf user agent) | read in source |
-| 8 | `maurosoria/dirsearch`, `lib/core/settings.py` (dirsearch user agent) | read in source |
-| 9 | `sullo/nikto`, `program/databases/db_useragents` and `program/plugins/nikto_headers.plugin` (nikto user agent) | read in source |
-| 10 | `projectdiscovery/katana`, `pkg/utils/utils.go` (katana user agent) | read in source |
-| 11 | `hahwul/dalfox`, `internal/optimization/optimization.go`, branch `v2` (dalfox user agent) | read in source |
-| 12 | `cairn/src/cairn/dispatcher/tasks/common.py` | read in source |
-| 13 | `cairn/src/cairn/dispatcher/prompts/default/*.md` | read in source |
-| 14 | Kali Linux tool capabilities (Impacket, hydra, proxychains) | not confirmed (tool capabilities cited from general knowledge of Kali tools; default behaviour not read in their repositories) |
+| # | Source | Tag or commit | Read |
+| --- | --- | --- | --- |
+| 1 | `https://github.com/oritera/Cairn` `container/Dockerfile`, `container/AGENTS.md`, `container/.agents/skills/tsec-actions/SKILL.md`, `dispatch.example.yaml`, `cairn/src/cairn/dispatcher/prompts/default/*.md`, `cairn/src/cairn/dispatcher/runtime/containers.py` | `8e7e0ea67552383851dfcabfba0c4e9c8d007878` | in full |
+| 2 | The tool repositories of `tools.md`, section 2 | tags and commits there | the lines cited there |
+| 3 | Unit 42, "Attackers Use Autonomous AI to Target Semiconductor, Defense and Civil Society Sectors", 2026-11-12, `https://unit42.paloaltonetworks.com/cairn-framework-ai-autonomous-attacks/` | retrieved 2026-12-16; SHA-256 `56516df5cc334153c94afaaacaedf7c00cb978a7934bd6b6490f22eed4bbe92d` | in full |
+| 4 | `internal/mitre/catalogue.json` of this repository | ATT&CK 20.1 | the techniques named |
