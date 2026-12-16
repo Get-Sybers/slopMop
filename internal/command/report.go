@@ -9,6 +9,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/assess"
 	"github.com/get-sybers/slopmop/internal/evidence"
+	"github.com/get-sybers/slopmop/internal/inventory"
 	"github.com/get-sybers/slopmop/internal/mitre"
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/tactic"
@@ -33,6 +34,10 @@ const (
 
 // leftOut is the row of the summary that counts the files outside the window.
 const leftOut = "left out"
+
+// volumesRead is the row of the summary that counts the volumes of an image
+// that were read, and names every volume of the image.
+const volumesRead = "volumes"
 
 type metric struct {
 	name  string
@@ -537,6 +542,16 @@ func listMetrics(a analysis) []metric {
 	// A run that read a window of time says so, and how many files it left out.
 	if a.window.set() {
 		metrics = append(metrics, metric{name: leftOut, value: a.outside, detail: a.window.String()})
+	}
+	// A run that read an image says which of its volumes it read, and which not.
+	if len(a.volumes) > 0 {
+		read := 0
+		for _, v := range a.volumes {
+			if v.Folders > 0 {
+				read++
+			}
+		}
+		metrics = append(metrics, metric{name: volumesRead, value: read, detail: inventory.Describe(a.volumes)})
 	}
 	metrics = append(metrics, metric{name: "indicators", value: total})
 	types := make([]string, 0, len(indicators))

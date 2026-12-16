@@ -34,6 +34,11 @@ type File struct {
 	Modified time.Time
 	// Created is when the file was made, where its file system records it.
 	Created time.Time
+	// Changed and Accessed are when the record of the file was last changed
+	// and when the file was last read, where an image keeps them.
+	Changed, Accessed time.Time
+	// Origin is where a file read from an image lies in it.
+	Origin  Origin
 	Stamp   nametime.Stamp
 	Stamped bool
 	SHA256  string
@@ -43,20 +48,36 @@ type File struct {
 	Addresses []string
 }
 
+// Origin is where a file lies in an image: the image, the place of its
+// volume in the stack of the image, its path in the volume and its record
+// there, the inode or the record of the master file table.
+type Origin struct {
+	Image, Volume, Path, Record string
+}
+
 // Time is when a file is placed in the timeline: the time in its name, or
 // else when it was last modified. The zero time means it has neither.
 func (f File) Time() time.Time {
-	if f.Stamped {
+	switch {
+	case f.Stamped:
 		return f.Stamp.Time
+	case f.dropped():
+		return f.Created
 	}
 	return f.Modified
 }
 
-// Made is when a file was made, and whether its file system says so. A
-// creation time after the last change is that of a copy, made when it was
-// copied: then, and where none is recorded, the time is that of the timeline.
+// dropped reports a file that came to its volume after it was last changed:
+// one brought from elsewhere, which landed when its volume says it was made.
+func (f File) dropped() bool {
+	return f.Origin.Volume != "" && f.Created.After(f.Modified)
+}
+
+// Made is when a file was made, and whether its file system says so. In a
+// volume of an image that is when it landed there. In a folder a creation
+// time after the last change is that of a copy, and the timeline's is taken.
 func (f File) Made() (at time.Time, recorded bool) {
-	if !f.Created.IsZero() && !f.Created.After(f.Modified) {
+	if !f.Created.IsZero() && (f.Origin.Volume != "" || !f.Created.After(f.Modified)) {
 		return f.Created, true
 	}
 	return f.Time(), false

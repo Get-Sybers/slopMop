@@ -14,12 +14,14 @@ import (
 	"strings"
 
 	"github.com/get-sybers/slopmop/internal/cli"
+	"github.com/get-sybers/slopmop/internal/inventory"
 	"github.com/get-sybers/slopmop/internal/render"
 )
 
 // The options a verb reads; commands.json declares their hints and summaries.
 const (
 	inputDir       = "inputdir"
+	imageOption    = "m"
 	intelFile      = "intelfile"
 	outDir         = "outdir"
 	coresOption    = "cores"
@@ -219,6 +221,21 @@ func (doc commandsDoc) entities(class string) []entitySpec {
 		}
 	}
 	return nil
+}
+
+// volumeError reports the volumes of an image whose file system is known and
+// could not be read, after the output is written.
+func volumeError(volumes []inventory.Volume) error {
+	var failed []string
+	for _, v := range volumes {
+		if v.Failed {
+			failed = append(failed, v.Name+" "+v.Type+": "+v.Problem)
+		}
+	}
+	if len(failed) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%d volume(s) not read: %s", len(failed), strings.Join(failed, "; "))
 }
 
 // skippedError reports the sub-folders a read left out, after the output is written.

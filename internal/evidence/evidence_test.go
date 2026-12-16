@@ -111,3 +111,37 @@ func TestMade(t *testing.T) {
 		})
 	}
 }
+
+// A file read from a volume of an image was made when the volume says so,
+// and one that came there after it was last changed is placed when it landed.
+func TestTimesOfAFileOfAnImage(t *testing.T) {
+	changed, landed := at("2025-03-01T08:00:00Z"), at("2026-10-22T09:40:00Z")
+	of := func(name string, modified, created time.Time, volume string) evidence.File {
+		f := named(name, modified)
+		f.Created, f.Origin.Volume = created, volume
+		return f
+	}
+	for _, tt := range []struct {
+		name       string
+		file       evidence.File
+		time, made time.Time
+		recorded   bool
+	}{
+		{"dropped on a volume", of("enum.sh", changed, landed, "p1"), landed, landed, true},
+		{"the same times in a folder are those of a copy", of("enum.sh", changed, landed, ""), changed, changed, false},
+		{"written on a volume", of("out.txt", landed, changed, "p1"), landed, changed, true},
+		{"dropped, with a time in its name", of("20261022_090000_recon.sh", changed, landed, "p1"), at("2026-10-22T09:00:00Z"), landed, true},
+		{"a volume that keeps no creation time", of("enum.sh", changed, time.Time{}, "[root]"), changed, changed, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			made, recorded := tt.file.Made()
+			if got := tt.file.Time(); !got.Equal(tt.time) || !made.Equal(tt.made) || recorded != tt.recorded {
+				t.Errorf("Time() = %s, Made() = %s, %t; want %s, %s, %t", got, made, recorded, tt.time, tt.made, tt.recorded)
+			}
+		})
+	}
+	dropped := of("enum.sh", changed, landed, "p1")
+	if !dropped.Within(landed.Add(-time.Hour), landed.Add(time.Hour)) || dropped.Within(changed.Add(-time.Hour), changed.Add(time.Hour)) {
+		t.Error("a dropped file is within the window around its last change, or outside the one around its landing")
+	}
+}

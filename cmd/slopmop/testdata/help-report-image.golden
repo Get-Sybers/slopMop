@@ -1,0 +1,30 @@
+usage: slopmop -inputdir <folder> report [section ...] [-m <image>] [-intelfile <file>] [-outdir <folder>] [-cores <percent>] [-memory <percent>] [-progress shown|hidden] [-start <time>] [-stop <time>]
+reads the folder and everything below it, runs nothing, prints the report and saves it
+so far: slopmop -m disk.E01 -inputdir /Users/*/Downloads report
+
+given:
+  -m disk.E01                   a disk image or a UAC collection to read the folder from, read-only and never mounted; -inputdir then names a folder in it
+  -inputdir /Users/*/Downloads  the folder of scripts and outputs to read
+
+sections (name any to print only those; none = all):
+  summary                       the counts
+  tactics                       each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers and the intents that show it
+  timeline                      what was done, in order of time: a block for each ARTEX intent i<number>, or for each period where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it
+  findings                      each activity and each known tool, most severe first, with the lines that show it
+  targeted                      what the scripts name and what activities acted on
+  exposure                      the passwords, usernames, emails, tenants, SSH keys, API keys, applications, cloud resources, devices and addresses the files hold, and what is of Microsoft 365 and of Google Cloud
+  impact                        what the findings mean, with the exposed accounts and credentials each concerns
+  remediation                   what to do about them, most urgent first, with the exposed accounts and credentials each concerns
+  mitigation                    what MITRE ATT&CK and ATLAS say prevents the techniques found, with the exposed accounts and credentials each concerns
+
+options you can add (one dash or two; each takes a value):
+  -intelfile <file>             a watchlist, JSON or STIX 2.1, to attribute the indicators to
+  -outdir <folder>              where the output is saved; slopmop-<name> in the current directory when not given
+  -cores <percent>              how much of the processors of this machine the run may use, 1 to 100; all of them when not given
+  -memory <percent>             how much of the memory of this machine the run tries to stay within, 1 to 100; 75 when not given
+  -progress shown|hidden        whether the run says what it is doing as it goes, on the error stream; shown on a terminal when not given
+  -start <time>                 reads only the files of this time or later, such as 2026-10-22 or 2026-10-22T09:30:00Z; alone, it looks forward from this time
+  -stop <time>                  reads only the files of this time or earlier, a day alone counted to its end; alone, it looks back from this time
+
+next: slopmop -inputdir /Users/*/Downloads report summary -m disk.E01 --help
+run:  slopmop -inputdir /Users/*/Downloads report -m disk.E01

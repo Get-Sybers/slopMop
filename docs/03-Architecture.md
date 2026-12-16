@@ -1,7 +1,8 @@
 # Architecture
 
-One sentence governs the rest: **one package owns all reading of evidence, the packages that reason
-about evidence touch no file, and every static table is a data file validated at load.**
+One sentence governs the rest: **one package owns all reading of evidence, from a folder or from
+the volumes of an image, the packages that reason about evidence touch no file, and every static
+table is a data file validated at load.**
 
 ## 1. Packages
 
@@ -11,8 +12,9 @@ about evidence touch no file, and every static table is a data file validated at
 | `internal/cli` | the grammar: options, verbs, the words after a verb, dispatch, generated help; knows no verb |
 | `internal/command` | the verbs: declares them in `commands.json`, binds each to its implementation, and saves the output |
 | `internal/render` | writes the report as plain lines, Markdown and HTML, with a group of entries as a table or as a line of blocks, and a table in the default, wide, quiet and JSON views and as CSV, of which the saved files use JSON and CSV; escapes evidence text |
-| `internal/inventory` | walks the input directory and builds one record per file; owns all evidence I/O |
-| `internal/evidence` | the file record and its vocabularies (role, note); no I/O |
+| `internal/inventory` | walks the input directory, or the folders of an image that a pattern names, and builds one record per file; owns all evidence I/O |
+| `internal/volume` | opens a disk image or a collection through gomount, read-only and in this process, resolves the volumes it holds and reads each as folders and files; `inventory` alone reads through it |
+| `internal/evidence` | the file record, where a file of an image lies in it, and its vocabularies (role, note); no I/O |
 | `internal/nametime` | detects the timestamp written into a file name; no I/O |
 | `internal/parse` | extracts commands, variables and file references from bash, PowerShell, Python and batch scripts, decodes the payloads a file carries encoded, and reads the commands an audit log of Linux or a trace of system calls records |
 | `internal/structured` | decodes JSON, XML and HTML reports into their text values and recorded commands using `formats.json` |
@@ -44,6 +46,7 @@ command     -> cli, render, inventory, trace, assess, exposure, mitre, activity,
 trace       -> parse, structured, tactic, activity, indicator, intel, tooling, evidence,
                parallel
 inventory   -> evidence -> nametime
+inventory   -> volume, parallel
 activity    -> vars, parallel, sift
 exposure    -> vars, sift
 assess      -> tactic
@@ -54,7 +57,11 @@ progress    -> render
 ```
 
 `cli`, `render`, `structured`, `tactic`, `intent`, `tooling`, `mitre`, `nametime`, `parallel`,
-`device`, `vars` and `sift` import no other internal package. `evidencetest` and `golden` are imported by tests only.
+`device`, `vars`, `sift` and `volume` import no other internal package. `evidencetest` and `golden` are imported by tests only.
+
+`volume` is the one package that imports another module:
+[gomount](https://github.com/Get-Sybers/gomount), with the readers of NTFS and of EWF images it
+is built on. Every other package uses the standard library alone.
 
 ## 2. Data files
 
@@ -159,6 +166,43 @@ work writes only its own result, and the results are taken in a fixed order.
   with a shebang pattern.
 - `Read` discards text after a record is built, so memory is bounded by one file. `ReadAll` retains
   the decoded text, which the trace and the exposure need; `report` uses it.
+
+### Images
+
+`-m` names a disk image or a UAC collection, and `-inputdir` then names folders in it.
+`inventory` reads a folder of this system and a folder of a volume through one interface: what a
+folder lists, and a file opened to be read. Everything after the read is the same for both.
+
+- `volume.Open` opens the image with the packages of gomount and resolves its stack as gomount
+  does: a collection, else a file system over the whole disk, else the partitions, each of which
+  may be a physical volume of LVM2 or an APFS container, then the logical volumes. gomount
+  resolves the stack in its `main` package, which cannot be imported, so `volume` holds the same
+  steps over the packages that can.
+- The image is opened read-only and nothing is mounted: no FUSE, no loop device, no driver of
+  the kernel and no privilege. Of gomount only the packages that read are linked; `vfile`,
+  `userns` and `ntfs3g`, which mount, are not. The build stays `CGO_ENABLED=0`.
+- NTFS is read through `ntfsfs` of gomount and every other file system through its `fsx.FS`;
+  `volume` gives both as one `Volume` with `List`, `Stat` and `Open`.
+- The readers of an image are not all safe for two reads at once, and every volume shares the
+  image. `volume` makes one read of an image at a time; a file is hashed and decoded on its own
+  goroutine as before, between the reads.
+- A fault inside a reader of gomount is caught and given as an error of the volume or of the
+  file: an image is evidence, and what it holds does not stop the run.
+- `Scope.ReadImage` finds the folders a pattern names in each volume, without regard to case,
+  and walks each as a folder is walked. A name an image gives that is no single part of a path
+  is left out, a name a folder lists twice is read once, and a folder a volume lists under two
+  names is walked once.
+- `Result.Volumes` holds every volume: its place, its file system, how many folders of it were
+  read and why it was not. A volume of no known file system is none of the failures; one that
+  is known and cannot be read is, and `report` says so after its output is written.
+- `evidence.File.Origin` holds where a file lies: the image, the volume, the path in the volume
+  and the inode or the record of the master file table. `Created`, `Modified`, `Changed` and
+  `Accessed` are the times the volume keeps.
+- `evidence.File.Time` places a file of an image that was made after it was last modified when
+  it was made: it was brought to the volume. `Made` takes the creation time of a file of an
+  image whether it is before the last change or after it. A file of a folder is as before.
+- The path of a file of an image is whole, so the intents are read from it alone, and the last
+  folders of the path to the input folder are not put before it.
 
 ## 4. Where an expression is run
 
@@ -795,6 +839,20 @@ holds the addresses of mimikatz as UTF-16, the script `Invoke-Mimikatz.ps1`, and
 AdFind printed; on a Linux host, the script that ran Responder and `ssh -v`, and what each printed.
 Its banners and author lines carry the addresses as the tools print them; its accounts, hashes and
 hosts are made up, on documentation addresses.
+
+`linux.img.gz` and `windows.img.gz` are images. The first is one ext4 volume of 1 MiB with no
+partition table, which holds the `linux` fixture in `/srv/work`, each file made at the time in its
+name and last modified three seconds on, and two folders of dropped files, `/home/alice/drop` and
+`/home/bob/drop`. `enum.sh` there was last modified in 2025 and made on the volume in 2026.
+`windows.img.gz` is one NTFS volume of 2 MiB, which holds the `tooling` fixture in its root, each
+file with the times of when the image was built. `scripts/image.sh` builds both with the tools the
+fixtures of gomount are built with: the first with `mke2fs` and `debugfs` of e2fsprogs, the second
+with `mkntfs` and `ntfscp` of ntfs-3g. `evidencetest.Image` unpacks an image for a test, and
+`evidencetest.Disk` puts volumes behind a master boot record, so that a test has a disk with a
+volume of no file system and one that is damaged. A test makes a collection of UAC as a tar, a
+gzipped tar and a zip. `lvm.img.gz` is the fixture of that name of gomount 0.4.0,
+`fsx/testdata/lvm.img.gz`, copied byte for byte: a disk with the volume group `vg0`, whose logical
+volume `root` holds an ext4 file system and whose `stripey` holds none.
 
 - `.gitattributes` marks every `testdata` path `-text`, so a checkout never converts them.
 - `.gitignore`, `.editorconfig`, `.yamllint`, `.gitleaks.toml` and the fixer hooks leave `testdata` alone.

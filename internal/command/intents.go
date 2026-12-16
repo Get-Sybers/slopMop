@@ -36,10 +36,11 @@ type intentRun struct {
 // the path of a file: enough to read a run folder itself, tasks/<task>/i<number>.
 const above = 3
 
-// collectIntents groups the steps by the intent their path names, earliest first.
+// collectIntents groups the steps by the intent their path names, earliest
+// first. The folder is the one read; none is given where a path is whole.
 func (p pipeline) collectIntents(folder string, steps []trace.Step) ([]intentRun, map[string]string) {
 	prefix := ""
-	if whole, err := filepath.Abs(folder); err == nil {
+	if whole, err := filepath.Abs(folder); folder != "" && err == nil {
 		for range above {
 			prefix = filepath.Base(whole) + "/" + prefix
 			whole = filepath.Dir(whole)

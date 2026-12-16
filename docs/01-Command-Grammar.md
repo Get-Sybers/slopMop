@@ -21,6 +21,7 @@ start.
 | Option | Value | Meaning |
 | --- | --- | --- |
 | `-inputdir` | `<folder>` | the folder of scripts and outputs to read; `report` requires it |
+| `-m` | `<image>` | a disk image or a UAC collection that holds the folder; `-inputdir` then names a folder in it |
 | `-intelfile` | `<file>` | a watchlist, JSON or STIX 2.1, to attribute the indicators to |
 | `-outdir` | `<folder>` | where the output is saved |
 | `-cores` | a percentage, 1 to 100 | how much of the processors of this machine the run may use; all of them when not given |
@@ -36,6 +37,8 @@ start.
   options.
 - There is no default input folder and nothing is remembered between runs, so a command line
   states its own input in full.
+- `-m` is the one option of a single letter. With it the folder of `-inputdir` is one in the
+  image, as section 5 sets out, and not one of the machine of the run.
 
 ## 3. Sections
 
@@ -111,7 +114,53 @@ The sections print in the order of the table, whatever order they are named in.
 - A sub-folder that is deeper than 16 levels or cannot be read is left out: the report prints and
   is saved, then the command fails with exit code 1 and an error that names each such folder.
 
-## 5. Works
+## 5. Images
+
+`-m <image>` reads the folder from a disk image, or from the archive of a UAC collection, through
+[gomount](https://github.com/Get-Sybers/gomount). Every other option, the verb and the sections
+are as they are without it.
+
+- The image is opened read-only, in the process of the run. Nothing is mounted, no privilege is
+  asked for, and nothing is written into the image or beside it. A collection that is a gzipped
+  tar is unpacked once into the folder for temporary files of the system, and the copy is taken
+  away when the run ends.
+- The container is told by what it holds, never by its name: E01 and Ex01, raw, VMDK, VHDX, VHD,
+  QCOW2, VDI, DMG, a sparse image or bundle, and the tar, gzipped tar or zip that the Unix-like
+  Artifacts Collector writes.
+- The volumes are those of its partitions (MBR, GPT, Apple Partition Map), of its LVM2 volume
+  groups and of its APFS containers, or the one file system of a disk without a table. NTFS,
+  ext2, ext3, ext4, XFS, vfat, APFS and HFS+ are read. A collection has two volumes: `[root]`,
+  the files of the host, and `uac`, what the collector wrote beside them.
+- A volume has the name of its place in the image: `p1` for the first partition, `vg/lv` for a
+  logical volume, `p2/apfs1` for a volume of an APFS container, `disk` for a disk without a
+  table.
+- `-inputdir` names the folder in the image, from the root of a volume: `/srv/work`,
+  `\Users\bob\Downloads`. Either slash separates its parts, the first is optional, and case
+  is not regarded. `/` is the whole of every volume.
+- A part of the folder may hold the wildcards `*`, `?` and `[...]`, and a part `**` stands for
+  any number of folders: `/Users/*/Downloads`, `/home/**/tasks`. Each folder that fits is read
+  with all below it, 16 levels down. A file outside them is not opened.
+- The folder is looked for in every volume. A name and a colon before it keep the run to one
+  volume: `p2:/Users/bob`, `vg0/root:/tmp`, `[root]:/tmp`. The letter of a drive there,
+  `C:\Users\bob`, names no volume and is left out.
+- A file has the path its volume gives it, without the first slash: `srv/work/recon.sh`. When
+  more than one volume holds the folder, the name of the volume stands before the path:
+  `p1/srv/work/recon.sh`.
+- The times of a file are those its volume keeps: when it was made, last modified, last changed
+  and last read. A file that was made on the volume after it was last modified was brought
+  there: the timeline, and `-start` and `-stop`, place it when it was made there, unless its
+  name gives a time.
+- A link, a special file, a deleted file and the files NTFS keeps for itself, `$MFT` and the
+  rest of its first 16 records, are not read.
+- The summary has the row `volumes`: how many volumes were read, and each volume of the image
+  with its file system, or with why it was not read.
+- A volume that holds no file system gomount knows is named there and no more. A volume whose
+  file system is known and cannot be read is named there too: the rest of the image is read,
+  the report prints and is saved, then the command fails with exit code 1 and an error that
+  names each such volume.
+- The output folder is `slopmop-<name of the image>` in the current directory.
+
+## 6. Works
 
 | Command | What it does |
 | --- | --- |
@@ -124,8 +173,12 @@ The sections print in the order of the table, whatever order they are named in.
 | `slopmop -inputdir case42/ai_workdir report -start 2026-10-22T09:30` | looks forward: the report of the files from half past nine UTC on |
 | `slopmop -inputdir case42/ai_workdir report -stop 2026-10-22T09:30` | looks back: the report of the files up to half past nine UTC |
 | `slopmop --inputdir=case42/ai_workdir report` | the same as the first, in the other spelling |
+| `slopmop -m host7.E01 -inputdir /Users/bob/ai_workdir report` | the whole report of that folder of the image, saved to `slopmop-host7.E01` |
+| `slopmop -m host7.E01 -inputdir '/Users/*/Downloads' report -start 2026-10-22` | the report of what landed in every user's downloads from that day on |
+| `slopmop -m host7.vmdk -inputdir 'p3:/tmp' report` | the report of `/tmp` of the third partition alone |
+| `slopmop -m uac-web01-linux-20261022.tar.gz -inputdir /tmp report` | the report of `/tmp` of the host a collection is of |
 
-## 6. Fails
+## 7. Fails
 
 | Command | Error |
 | --- | --- |
@@ -135,15 +188,19 @@ The sections print in the order of the table, whatever order they are named in.
 | `slopmop report -inputdir` | `-inputdir needs a value <folder>` |
 | `slopmop -inputdir a -inputdir b report` | `-inputdir given more than once` |
 | `slopmop -inputdir case42 report bogus` | `report has no section "bogus" (sections: summary, tactics, timeline, findings, targeted, exposure, impact, remediation, mitigation)` |
-| `slopmop -inputdir case42 report -o json` | `unknown option -o (options: -inputdir <folder>, -intelfile <file>, -outdir <folder>, -cores <percent>, -memory <percent>, -progress shown\|hidden, -start <time>, -stop <time>)` |
+| `slopmop -inputdir case42 report -o json` | `unknown option -o (options: -inputdir <folder>, -m <image>, -intelfile <file>, -outdir <folder>, -cores <percent>, -memory <percent>, -progress shown\|hidden, -start <time>, -stop <time>)` |
 | `slopmop -inputdir case42 report -cores 0` | `-cores takes a percentage from 1 to 100, not "0"` |
 | `slopmop -inputdir case42 report -progress loud` | `-progress takes shown or hidden, not "loud"` |
 | `slopmop -inputdir case42 report -start yesterday` | `-start takes a day or a day and a time, such as 2026-10-22 or 2026-10-22T09:30:00Z, not "yesterday"` |
 | `slopmop -inputdir case42 report -start 2026-10-23 -stop 2026-10-22` | `-stop 2026-10-22 is before -start 2026-10-23` |
 | `slopmop -inputdir case42/missing report` | `not a folder: open case42/missing: no such file or directory` |
 | `slopmop -inputdir case42 report -outdir case42/out` | `-outdir is inside the folder that is read; the evidence is never written to` |
+| `slopmop -m host7.E01 report` | `report needs -inputdir <folder>` |
+| `slopmop -m notes.txt -inputdir / report` | `not an image: no partition, file system or collection is recognised in it` |
+| `slopmop -m host7.E01 -inputdir /srv/work report` | `not a folder: no volume of the image holds /srv/work (volumes: p1 vfat without the folder, p2 ntfs without the folder)` |
+| `slopmop -m host7.E01 -inputdir '/Users/[ab' report` | `-inputdir names no folders of an image: "[ab": syntax error in pattern` |
 
-## 7. Exit codes
+## 8. Exit codes
 
 | Code | Meaning |
 | --- | --- |
@@ -155,7 +212,7 @@ Errors go to standard error as `error: <message>`. A message that carries a file
 evidence is escaped as described in the [output schema](02-Output-Schema.md), and so is a file
 name in the line that says what the run is doing.
 
-## 8. Help
+## 9. Help
 
 Help is written for the point the command line has come to. `-h`, `-help`, `--help` or the word
 `help`, put anywhere on a line, prints what the line holds so far and what can follow it, and runs
@@ -194,6 +251,7 @@ add a verb:
   report                  reads the folder and everything below it, runs nothing, prints the report and saves it
 
 options you can add (one dash or two; each takes a value):
+  -m <image>              a disk image or a UAC collection to read the folder from, read-only and never mounted; -inputdir then names a folder in it
   -intelfile <file>       a watchlist, JSON or STIX 2.1, to attribute the indicators to
   -outdir <folder>        where the output is saved; slopmop-<name> in the current directory when not given
   -cores <percent>        how much of the processors of this machine the run may use, 1 to 100; all of them when not given
@@ -207,7 +265,7 @@ next: slopmop -inputdir case42 report --help
 
 ```text
 $ slopmop -inputdir case42 report impact --help
-usage: slopmop -inputdir <folder> report [section ...] [-intelfile <file>] [-outdir <folder>] [-cores <percent>] [-memory <percent>] [-progress shown|hidden] [-start <time>] [-stop <time>]
+usage: slopmop -inputdir <folder> report [section ...] [-m <image>] [-intelfile <file>] [-outdir <folder>] [-cores <percent>] [-memory <percent>] [-progress shown|hidden] [-start <time>] [-stop <time>]
 reads the folder and everything below it, runs nothing, prints the report and saves it
 so far: slopmop -inputdir case42 report impact
 
@@ -228,6 +286,7 @@ sections you can add:
   mitigation              what MITRE ATT&CK and ATLAS say prevents the techniques found, with the exposed accounts and credentials each concerns
 
 options you can add (one dash or two; each takes a value):
+  -m <image>              a disk image or a UAC collection to read the folder from, read-only and never mounted; -inputdir then names a folder in it
   -intelfile <file>       a watchlist, JSON or STIX 2.1, to attribute the indicators to
   -outdir <folder>        where the output is saved; slopmop-<name> in the current directory when not given
   -cores <percent>        how much of the processors of this machine the run may use, 1 to 100; all of them when not given

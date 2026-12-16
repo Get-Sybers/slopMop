@@ -2,9 +2,13 @@
 package evidencetest
 
 import (
+	"bytes"
+	"compress/gzip"
 	"embed"
+	"encoding/binary"
 	"encoding/csv"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -66,6 +70,88 @@ func Copy(tb testing.TB, name string) string {
 		}
 	}
 	return folder
+}
+
+// ImageFolder is the folder of the image fixture linux that holds the files
+// of the fixture of the same name. The image fixture windows holds the files
+// of the fixture tooling in its root.
+const ImageFolder = "/srv/work"
+
+// Dropped and Pulled are two files of the image fixture linux outside ImageFolder.
+// Dropped was last changed long before it was made on the volume.
+const (
+	Dropped = "/home/alice/drop/enum.sh"
+	Pulled  = "/home/bob/drop/pull.sh"
+)
+
+// Volume returns the bytes of the image fixture of a name. scripts/image.sh
+// builds linux, an ext4 volume, and windows, an NTFS volume, each with no
+// partition table; lvm is a volume group of gomount's own fixtures.
+func Volume(tb testing.TB, name string) []byte {
+	tb.Helper()
+	packed, err := fixtures.ReadFile(path.Join("testdata", name+".img.gz"))
+	if err != nil {
+		tb.Fatalf("image fixture %s: %v", name, err)
+	}
+	unpacked, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		tb.Fatalf("image fixture %s: %v", name, err)
+	}
+	data, err := io.ReadAll(unpacked)
+	if err != nil {
+		tb.Fatalf("image fixture %s: %v", name, err)
+	}
+	return data
+}
+
+// Image writes the image fixture of a name into a temporary folder and
+// returns where it stands.
+func Image(tb testing.TB, name string) string {
+	tb.Helper()
+	return written(tb, name+".img", Volume(tb, name))
+}
+
+// The sector of a master boot record, and where its parts stand.
+const (
+	sector     = 512
+	tableStart = 446
+	entrySize  = 16
+	linuxType  = 0x83
+	aligned    = 2048
+)
+
+// Disk writes a disk with a master boot record and the partitions given, at
+// most four, into a temporary folder and returns where it stands.
+func Disk(tb testing.TB, partitions ...[]byte) string {
+	tb.Helper()
+	if len(partitions) > 4 {
+		tb.Fatalf("a master boot record holds four partitions, not %d", len(partitions))
+	}
+	disk := make([]byte, aligned*sector)
+	binary.LittleEndian.PutUint32(disk[440:], 0x51094d09)
+	disk[510], disk[511] = 0x55, 0xAA
+	for i, data := range partitions {
+		// A partition begins on a megabyte and is whole sectors.
+		start := len(disk) / sector
+		disk = append(disk, data...)
+		disk = append(disk, make([]byte, (aligned*sector-len(disk)%(aligned*sector))%(aligned*sector))...)
+		entry := disk[tableStart+i*entrySize:]
+		entry[4] = linuxType
+		//nolint:gosec // G115: a fixture is a few megabytes, and its sectors are counted in 32 bits.
+		binary.LittleEndian.PutUint32(entry[8:], uint32(start))
+		//nolint:gosec // G115: as above.
+		binary.LittleEndian.PutUint32(entry[12:], uint32((len(data)+sector-1)/sector))
+	}
+	return written(tb, "disk.img", disk)
+}
+
+func written(tb testing.TB, name string, data []byte) string {
+	tb.Helper()
+	target := filepath.Join(tb.TempDir(), name)
+	if err := os.WriteFile(target, data, 0o400); err != nil {
+		tb.Fatalf("image fixture %s: %v", name, err)
+	}
+	return target
 }
 
 func loadTimes(tb testing.TB, name string) map[string]time.Time {
