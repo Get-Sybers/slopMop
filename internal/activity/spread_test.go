@@ -42,14 +42,14 @@ func record(form string, first, last int) string {
 // A record of connections shows a scan where one host is reached at ten
 // ports or more, and a log where one client misses thirty paths or more.
 // Fewer places, or one place many times, is a visit.
-func TestDetectSpread(t *testing.T) {
+func TestReadSpread(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, f := range spreadForms {
 		scanned := func(text string) int {
-			for _, hit := range table.Detect(text) {
+			for _, hit := range table.Read(text) {
 				if hit.Name == f.activity {
 					return hit.Lines
 				}
@@ -73,7 +73,7 @@ func TestDetectSpread(t *testing.T) {
 	}
 	// A large text is searched by its literals, as a small one is.
 	large := strings.Repeat("a line that reaches nothing\n", 2000) + record(spreadForms["tcpdump"].form, 1, 300)
-	if hits := table.Detect(large); len(hits) != 1 || hits[0].Name != "NetworkServiceDiscovery" || hits[0].Lines != 300 {
+	if hits := table.Read(large); len(hits) != 1 || hits[0].Name != "NetworkServiceDiscovery" || hits[0].Lines != 300 {
 		t.Errorf("a scan in a large text shows %+v, want NetworkServiceDiscovery on 300 lines", hits)
 	}
 }

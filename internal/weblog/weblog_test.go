@@ -213,8 +213,8 @@ func TestRecognition(t *testing.T) {
 		if ok != (c.format != "") || log.Format != c.format {
 			t.Errorf("%s: Read = %q %v, want %q", c.name, log.Format, ok, c.format)
 		}
-		if Detect(c.text) != ok {
-			t.Errorf("%s: Detect = %v, Read %v", c.name, !ok, ok)
+		if IsLog(c.text) != ok {
+			t.Errorf("%s: IsLog = %v, Read %v", c.name, !ok, ok)
 		}
 	}
 }
@@ -225,10 +225,10 @@ func TestCutLastLine(t *testing.T) {
 	const whole = `203.0.113.5 - al [08/Sep/2026:03:12:44 +0000] "GET /a?b=c HTTP/1.1" 200 5120 "-" "Example Agent/1.0"`
 	head := strings.Repeat(whole+"\n", 6)
 	for cut := range len(whole) + 1 {
-		if !Detect(head + whole[:cut]) {
+		if !IsLog(head + whole[:cut]) {
 			t.Errorf("a log that ends in %q is no log", whole[:cut])
 		}
-		if ended := head + whole[:cut] + "\n" + whole + "\n"; cut > 0 && Detect(ended) && !ncsaWhole(whole[:cut]) {
+		if ended := head + whole[:cut] + "\n" + whole + "\n"; cut > 0 && IsLog(ended) && !ncsaWhole(whole[:cut]) {
 			t.Errorf("a log that holds %q amid its requests is a log", whole[:cut])
 		}
 	}

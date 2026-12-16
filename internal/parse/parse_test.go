@@ -254,7 +254,7 @@ func TestPsStep06StageTransforms(t *testing.T) {
 	}
 }
 
-func TestBashHereDocDetection(t *testing.T) {
+func TestBashHereDocIsRead(t *testing.T) {
 	tests := []struct {
 		name      string
 		text      string

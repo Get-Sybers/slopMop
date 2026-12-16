@@ -149,8 +149,8 @@ func normalise(name string) string {
 	return b.String()
 }
 
-// Detect names the format of a file by its lower-cased extension.
-func (t Table) Detect(name string) (Format, bool) {
+// Classify names the format of a file by its lower-cased extension.
+func (t Table) Classify(name string) (Format, bool) {
 	i := strings.LastIndexByte(name, '.')
 	if i < 0 {
 		return "", false

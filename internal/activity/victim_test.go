@@ -98,23 +98,23 @@ var victimCases = []struct {
 
 // What a worker leaves in a file of a victim shows what it does, and a file
 // of the same kind that a system keeps shows nothing.
-func TestDetectVictim(t *testing.T) {
+func TestReadVictim(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tt := range victimCases {
 		t.Run(tt.path+" "+tt.line, func(t *testing.T) {
-			if got := names(table.DetectFile(tt.path, tt.line)); !slices.Equal(got, tt.want) {
-				t.Errorf("DetectFile(%q, %q) = %q, want %q", tt.path, tt.line, got, tt.want)
+			if got := names(table.ReadFile(tt.path, tt.line)); !slices.Equal(got, tt.want) {
+				t.Errorf("ReadFile(%q, %q) = %q, want %q", tt.path, tt.line, got, tt.want)
 			}
 		})
 	}
 }
 
 // An entry that names a file counts by its paths only in a file whose path
-// matches; Detect knows no path, so they never count there.
-func TestDetectFile(t *testing.T) {
+// matches; Read knows no path, so they never count there.
+func TestReadFile(t *testing.T) {
 	table, err := decode([]byte(`{"activities":[
 		{"name":"Tab","tactics":["T"],"attack":["X"],"patterns":["write tab"],"file":"(?:^|/)etc/tab$","paths":["\\d+ \\d+"]}]}`))
 	if err != nil {
@@ -132,11 +132,11 @@ func TestDetectFile(t *testing.T) {
 	}
 	for _, tt := range tests {
 		lines := 0
-		if hits := table.DetectFile(tt.path, tt.text); len(hits) == 1 {
+		if hits := table.ReadFile(tt.path, tt.text); len(hits) == 1 {
 			lines = hits[0].Lines
 		}
 		if lines != tt.lines {
-			t.Errorf("DetectFile(%q, %q) shows %d lines, want %d", tt.path, tt.text, lines, tt.lines)
+			t.Errorf("ReadFile(%q, %q) shows %d lines, want %d", tt.path, tt.text, lines, tt.lines)
 		}
 	}
 	split := "import socket,subprocess,os\ns.connect((HOST, PORT))\nos.dup2(s.fileno(), 0)\nsubprocess.call([\"/bin/sh\", \"-i\"])\n"
@@ -144,26 +144,26 @@ func TestDetectFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := full.DetectFile("usr/lib/python3/dist-packages/sitecustomize.py", split); !slices.Equal(names(got), []string{"ReverseShell", "PythonStartupHook"}) || got[0].Lines != 2 {
+	if got := full.ReadFile("usr/lib/python3/dist-packages/sitecustomize.py", split); !slices.Equal(names(got), []string{"ReverseShell", "PythonStartupHook"}) || got[0].Lines != 2 {
 		t.Errorf("a shell split over lines in sitecustomize.py shows %+v, want ReverseShell on 2 lines and PythonStartupHook", got)
 	}
 	split = strings.ReplaceAll(split, "(HOST, PORT)", `("203.0.113.7", 4444)`)
-	if got := subjectsOf(full.DetectFile("srv/app/sitecustomize.py", split), "ReverseShell"); !slices.Equal(got, []Subject{{"host", "203.0.113.7"}, {"port", "4444"}}) {
+	if got := subjectsOf(full.ReadFile("srv/app/sitecustomize.py", split), "ReverseShell"); !slices.Equal(got, []Subject{{"host", "203.0.113.7"}, {"port", "4444"}}) {
 		t.Errorf("the shell split over lines names %q, want its host and its port", got)
 	}
 	// Without the interactive shell, a socket and a duplicated descriptor are a daemon's.
 	daemon := strings.ReplaceAll(split, `subprocess.call(["/bin/sh", "-i"])`, `subprocess.call(["/usr/bin/logger", "up"])`)
-	if got := names(full.DetectFile("srv/app/sitecustomize.py", daemon)); slices.Contains(got, "ReverseShell") {
+	if got := names(full.ReadFile("srv/app/sitecustomize.py", daemon)); slices.Contains(got, "ReverseShell") {
 		t.Errorf("a text that starts no interactive shell shows %q", got)
 	}
-	if hits := table.Detect("1 2\nwrite tab\n"); len(hits) != 1 || hits[0].Lines != 1 {
-		t.Errorf("Detect = %+v, want the pattern alone", hits)
+	if hits := table.Read("1 2\nwrite tab\n"); len(hits) != 1 || hits[0].Lines != 1 {
+		t.Errorf("Read = %+v, want the pattern alone", hits)
 	}
 }
 
 // A line names what the worker's file acts on: the field of the request, the
 // callback, the module and what a schedule runs.
-func TestDetectVictimSubjects(t *testing.T) {
+func TestReadVictimSubjects(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ func TestDetectVictimSubjects(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.activity+" "+tt.text, func(t *testing.T) {
-			if got := subjectsOf(table.DetectFile(tt.path, tt.text), tt.activity); !slices.Equal(got, tt.want) {
+			if got := subjectsOf(table.ReadFile(tt.path, tt.text), tt.activity); !slices.Equal(got, tt.want) {
 				t.Errorf("subjects = %q, want %q", got, tt.want)
 			}
 		})

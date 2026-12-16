@@ -52,10 +52,10 @@ type Log struct {
 	Truncated bool // the text holds more than MaxRequests requests, and those past it are not read
 }
 
-// Detect reports whether a text is a web-server log: every line of it is a
+// IsLog reports whether a text is a web-server log: every line of it is a
 // request, a directive or empty, and its first lines say so before the rest
 // is read. Read returns true for the same texts.
-func Detect(text string) bool {
+func IsLog(text string) bool {
 	_, ok := read(text, false)
 	return ok
 }

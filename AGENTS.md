@@ -63,7 +63,8 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 
 - Go standard: `docs/04-Go-Standards.md` in the VelociSacci repository.
 - A static table is a data file, embedded and validated at load, never a literal in a `.go` file.
-- Names state the work: `Read`, `Load`, `Check`, `List`, `Run`, `Classify`, `Detect`. No `Get`.
+- Names state the work: `Read`, `Load`, `Check`, `List`, `Run`, `Classify`. No `Get` and no
+  `Detect`: slopMop reads and names, rule 7.
 - Tests use the standard library only, are table-driven, and compare with golden files.
 - Evidence is attacker-controlled text. It is never executed, never written to, and escaped before
   it reaches a terminal.

@@ -63,15 +63,15 @@ var requestCases = []struct {
 }
 
 // A request shows an activity by its shape, and only a request does.
-func TestDetectRequests(t *testing.T) {
+func TestReadRequests(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tt := range requestCases {
 		t.Run(tt.line, func(t *testing.T) {
-			if got := names(table.Detect(tt.line)); !slices.Equal(got, tt.want) {
-				t.Errorf("Detect(%q) = %q, want %q", tt.line, got, tt.want)
+			if got := names(table.Read(tt.line)); !slices.Equal(got, tt.want) {
+				t.Errorf("Read(%q) = %q, want %q", tt.line, got, tt.want)
 			}
 		})
 	}
@@ -80,7 +80,7 @@ func TestDetectRequests(t *testing.T) {
 // Thirty paths one client misses within ten minutes of the clock are a scan;
 // three, one path with thirty queries, thirty clients and a day of misses are
 // not. A request with no time is in one window with every other.
-func TestDetectWordlistScan(t *testing.T) {
+func TestReadWordlistScan(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestDetectWordlistScan(t *testing.T) {
 		{"thirty paths with no time", timeless.String(), 30},
 	} {
 		lines := 0
-		for _, hit := range table.Detect(tt.text) {
+		for _, hit := range table.Read(tt.text) {
 			if hit.Name == "WordlistScan" {
 				lines = hit.Lines
 			}
@@ -131,7 +131,7 @@ func TestDetectWordlistScan(t *testing.T) {
 
 // A request names the client that asked it apart from what it acted on, and
 // a traversal what it leads to.
-func TestDetectRequestSubjects(t *testing.T) {
+func TestReadRequestSubjects(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestDetectRequestSubjects(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.activity, func(t *testing.T) {
 			found := false
-			for _, h := range table.Detect(tt.text) {
+			for _, h := range table.Read(tt.text) {
 				if h.Name != tt.activity {
 					continue
 				}
@@ -176,9 +176,9 @@ func TestDetectRequestSubjects(t *testing.T) {
 	}
 }
 
-// DetectLines gives what DetectFile gives, and every line that shows an
+// ReadLines gives what ReadFile gives, and every line that shows an
 // activity, past the lines a hit keeps.
-func TestDetectLines(t *testing.T) {
+func TestReadLines(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
@@ -197,12 +197,12 @@ func TestDetectLines(t *testing.T) {
 		{"a command over lines", "first\nuseradd \\\n  -m svc\n", []int{2}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			hits, lines := table.DetectLines("", tt.text)
+			hits, lines := table.ReadLines("", tt.text)
 			if !slices.Equal(lines, tt.want) {
 				t.Errorf("lines = %v, want %v", lines, tt.want)
 			}
-			if !slices.Equal(names(hits), names(table.DetectFile("", tt.text))) {
-				t.Errorf("hits = %q, want those of DetectFile", names(hits))
+			if !slices.Equal(names(hits), names(table.ReadFile("", tt.text))) {
+				t.Errorf("hits = %q, want those of ReadFile", names(hits))
 			}
 		})
 	}

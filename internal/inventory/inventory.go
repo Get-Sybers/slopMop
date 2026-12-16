@@ -263,7 +263,7 @@ func (r *reader) keep(scope Scope) (outside int) {
 	kept := r.found[:0]
 	for _, f := range r.found {
 		file := evidence.File{}
-		if file.Stamp, file.Stamped = nametime.Detect(f.name); !file.Stamped {
+		if file.Stamp, file.Stamped = nametime.Read(f.name); !file.Stamped {
 			f.placed(&file, f.node.info())
 		}
 		switch {
@@ -367,7 +367,7 @@ func (s *source) again(id string) bool {
 
 func (r *reader) fileWithText(at found) (evidence.File, string) {
 	f := evidence.File{Path: at.path, Name: at.name, Role: r.roles.byName(at.name), Note: evidence.Unreadable}
-	f.Stamp, f.Stamped = nametime.Detect(at.name)
+	f.Stamp, f.Stamped = nametime.Read(at.name)
 	// What an image lists of a file stands whether or not the file can be read.
 	if at.src.origin != nil {
 		at.placed(&f, at.node.info())

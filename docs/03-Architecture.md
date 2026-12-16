@@ -259,7 +259,7 @@ a match can be, and finds what a search of the whole text finds.
 
 ## 5. File-name timestamps
 
-`nametime.Detect` tries a date and time, then a 10-digit Unix epoch between 1500000000 and
+`nametime.Read` tries a date and time, then a 10-digit Unix epoch between 1500000000 and
 1999999999 (three more digits are read as milliseconds and dropped), then a date. Each rule looks
 at its first match only, a stamp never touches another digit, and an impossible calendar date
 abandons its rule. A date and time without `Z` is marked local: the name does not state its zone.
@@ -385,7 +385,7 @@ Apache httpd and nginx write. A text it does not recognise is no log, and `Read`
 
 A text is a log only when all of it is: every line is a request, a directive of the W3C format
 or empty. Any other text is read as the text it is, so an output that prints a few lines of a log
-and then something else shows what it holds. `weblog.Detect` and `weblog.Read` take the same
+and then something else shows what it holds. `weblog.IsLog` and `weblog.Read` take the same
 texts.
 
 - The first lines refuse a text early, and every line is then confirmed. A W3C log opens, after
@@ -452,7 +452,7 @@ files a worker wrote on the victim and the requests the victim's web server logg
 log is therefore read, by its requests. It is the one log of a host that rule 5 of `AGENTS.md`
 lets a change add a reader for.
 
-- `trace.IsWebLog` says that a file is read as a log: it is no script, and `weblog.Detect`
+- `trace.IsWebLog` says that a file is read as a log: it is no script, and `weblog.IsLog`
   recognises all of its text. The trace reads the requests of every file that is no script and
   that `weblog.Read` takes, which are the same files. Such a file is not read as free text, as an
   audit log, as a structured report or for an encoded payload.
@@ -464,7 +464,7 @@ lets a change add a reader for.
   against the server, as section 17 sets out. `Step.Sent` keeps the first 24 such requests of
   each tool.
 - A client is shown when one of its requests carries the user agent of a known tool or shows an
-  activity: `activity.DetectLines` gives every line that shows one, past the 12 a hit keeps. A
+  activity: `activity.ReadLines` gives every line that shows one, past the 12 a hit keeps. A
   request with no client shows only itself.
 - A log is written by the server that answered. Behind a proxy that does not pass the client on,
   every request has the address of the proxy, so the requests of every client are those of one
@@ -557,7 +557,7 @@ it, and `Step.Asks`, for a log, the files its requests use.
 ## 11. Activities
 
 A tactic table names the command that ran. `curl`, `Invoke-RestMethod` and `az` say nothing about
-what a call does, so `activity.Detect` reads the text of every file, script or output, and names
+what a call does, so `activity.Read` reads the text of every file, script or output, and names
 the operations it shows.
 
 - An activity is found where one of its patterns matches a line. A command continued over lines
@@ -568,8 +568,8 @@ the operations it shows.
   `context` somewhere, such as the Microsoft Graph host. Graph resource names in a path are matched
   in their documented case, so `/Users/bob` is not `/users`.
 - An activity can declare `file` instead of a context: an expression that the path of the file,
-  slash separated, must match for its `paths` to count. `activity.DetectFile` and `DetectLines`
-  take the path, and `trace` hands `DetectLines` the path of each file; `Detect` takes none, and
+  slash separated, must match for its `paths` to count. `activity.ReadFile` and `ReadLines`
+  take the path, and `trace` hands `ReadLines` the path of each file; `Read` takes none, and
   such paths count in no text it reads. A path counted so is tried only in the files the
   expression names, so it may have no literal.
 - `unless` drops a line: a read is not counted as a write, and the most specific activity wins.

@@ -39,7 +39,7 @@ All notable changes to this project are recorded in this file. The format follow
   (`T1053.003`) in the crontab of an account. `ReverseShell` reads the forms of Python, on one
   line and split over the lines of a text that starts an interactive shell.
 - An activity can declare `file`, an expression the path of a file must match for its `paths`
-  to count, and `activity.DetectFile` takes the path. A spread can name a window of time with a
+  to count, and `activity.ReadFile` takes the path. A spread can name a window of time with a
   third group, `in`.
 - A Base64 literal handed to `atob` is decoded, and the code it carries is read as the other
   encoded payloads are.
@@ -78,6 +78,11 @@ All notable changes to this project are recorded in this file. The format follow
 
 ### Changed
 
+- No function is named `Detect`, and no sentence says that slopMop detects: it traces and names.
+  `activity.Table.Read`, `ReadFile` and `ReadLines` return the activities a text shows,
+  `weblog.IsLog` says whether a text is a web-server log, `nametime.Read` reads the time in a file
+  name and `structured.Table.Classify` names the format of a file. `AGENTS.md` takes `Detect` off
+  the names a function may have.
 - A scanner of the web is of Reconnaissance by its name. `tactics.json` files `nikto`, `nuclei`,
   `wpscan` and `dalfox` under `T1595.002`, and `gobuster`, `dirb`, `ffuf`, `feroxbuster`, `wfuzz`,
   `dirsearch` and `kiterunner` under `T1595.003`; they were of Discovery.

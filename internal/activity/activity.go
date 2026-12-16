@@ -427,28 +427,28 @@ func (t Table) Tactics() []string {
 // small is the size below which a text is searched on the caller's goroutine.
 const small = 16 << 10
 
-// Detect returns the activities a text shows, in the order of the data
+// Read returns the activities a text shows, in the order of the data
 // file. A command continued over several lines counts as one line. An
 // entry that names a file counts here by its patterns alone.
-func (t Table) Detect(text string) []Hit {
-	return t.DetectFile("", text)
+func (t Table) Read(text string) []Hit {
+	return t.ReadFile("", text)
 }
 
-// DetectFile returns the activities the text of a file shows, as Detect
+// ReadFile returns the activities the text of a file shows, as Read
 // does. The paths of an entry that names a file count where the path of the
 // file, slash separated, matches it; an empty path matches none.
-func (t Table) DetectFile(path, text string) []Hit {
-	hits, _ := t.detect(path, text, false)
+func (t Table) ReadFile(path, text string) []Hit {
+	hits, _ := t.read(path, text, false)
 	return hits
 }
 
-// DetectLines returns what DetectFile returns, and the number of every line
+// ReadLines returns what ReadFile returns, and the number of every line
 // of the text, from 1 and in order, that shows an activity.
-func (t Table) DetectLines(path, text string) ([]Hit, []int) {
-	return t.detect(path, text, true)
+func (t Table) ReadLines(path, text string) ([]Hit, []int) {
+	return t.read(path, text, true)
 }
 
-func (t Table) detect(path, text string, every bool) ([]Hit, []int) {
+func (t Table) read(path, text string, every bool) ([]Hit, []int) {
 	joined := text
 	if strings.Contains(text, "\\\n") || strings.Contains(text, "\\\r") || strings.Contains(text, "`\n") || strings.Contains(text, "`\r") {
 		joined = continued.Replace(text)

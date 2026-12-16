@@ -31,9 +31,9 @@ var (
 	dateRx  = regexp.MustCompile(`(?:^|[^0-9])((20[0-9]{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12][0-9]|3[01]))(?:[^0-9]|$)`)
 )
 
-// Detect tries a date and time, then a Unix epoch, then a date. Each rule
+// Read tries a date and time, then a Unix epoch, then a date. Each rule
 // looks at its first match only; an impossible date abandons that rule.
-func Detect(name string) (Stamp, bool) {
+func Read(name string) (Stamp, bool) {
 	if m := fullRx.FindStringSubmatch(name); m != nil {
 		if day, ok := calendar(m[2], m[3], m[4]); ok {
 			clock := time.Duration(number(m[5]))*time.Hour +

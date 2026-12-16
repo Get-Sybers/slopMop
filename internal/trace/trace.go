@@ -213,7 +213,7 @@ type reading struct {
 // IsWebLog reports whether a file is read as the requests of a web-server
 // log: a file that is no script and whose text the reader of logs recognises.
 func IsWebLog(f evidence.File, text string) bool {
-	return f.Role != evidence.Script && text != "" && weblog.Detect(text)
+	return f.Role != evidence.Script && text != "" && weblog.IsLog(text)
 }
 
 func readFile(f evidence.File, text string, script *parse.Script, tables Tables) reading {
@@ -287,7 +287,7 @@ func (s *Step) fill(r *reading, tables Tables) {
 	}
 	// An activity adds its tactics to those of the commands that ran.
 	var lines []int
-	s.Activities, lines = tables.Activities.DetectLines(s.File.Path, r.text)
+	s.Activities, lines = tables.Activities.ReadLines(s.File.Path, r.text)
 	numberLines(r.text, r.asRead, s.Activities, nil)
 	for _, a := range s.Activities {
 		for _, name := range a.Tactics {
@@ -733,7 +733,7 @@ func parseScript(f evidence.File, text string) parse.Script {
 // the commands the report records and the decoded text to search for
 // indicators; ok is false when the file has no format or is malformed.
 func parseReport(f evidence.File, text string, formats structured.Table) (parse.Script, string, bool) {
-	format, known := formats.Detect(f.Path)
+	format, known := formats.Classify(f.Path)
 	if !known || f.Role == evidence.Script || text == "" {
 		return parse.Script{}, "", false
 	}

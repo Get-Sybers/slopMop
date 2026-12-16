@@ -15,7 +15,7 @@ func loadFormats(t *testing.T) Table {
 	return table
 }
 
-func TestDetect(t *testing.T) {
+func TestClassify(t *testing.T) {
 	table := loadFormats(t)
 	cases := []struct {
 		name string
@@ -31,9 +31,9 @@ func TestDetect(t *testing.T) {
 		{"json", "", false},
 	}
 	for _, c := range cases {
-		got, ok := table.Detect(c.name)
+		got, ok := table.Classify(c.name)
 		if got != c.want || ok != c.ok {
-			t.Errorf("Detect(%q) = %q, %v; want %q, %v", c.name, got, ok, c.want, c.ok)
+			t.Errorf("Classify(%q) = %q, %v; want %q, %v", c.name, got, ok, c.want, c.ok)
 		}
 	}
 }
