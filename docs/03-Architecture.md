@@ -18,6 +18,7 @@ table is a data file validated at load.**
 | `internal/nametime` | detects the timestamp written into a file name; no I/O |
 | `internal/parse` | extracts commands, variables and file references from bash, PowerShell, Python and batch scripts, decodes the payloads a file carries encoded, and reads the commands an audit log of Linux or a trace of system calls records |
 | `internal/structured` | decodes JSON, XML and HTML reports into their text values and recorded commands using `formats.json` |
+| `internal/weblog` | reads the requests a web-server log records: the W3C extended format of IIS and the common and combined formats of Apache httpd and nginx; no I/O |
 | `internal/tactic` | says what a command is by its name, the ATT&CK technique and the tactic that holds it, and ranks each tactic's severity using `tactics.json` |
 | `internal/activity` | recognises what a line of evidence does (a role assignment, a mailbox read, a Key Vault secret read) and the tactics of it, using `activities.json` |
 | `internal/indicator` | extracts security indicators (IPs, URLs, hashes, CVEs, GUIDs, Microsoft cloud endpoints, OAuth scopes) using `indicators.json` |
@@ -56,8 +57,8 @@ parse       -> parallel, sift
 progress    -> render
 ```
 
-`cli`, `render`, `structured`, `tactic`, `intent`, `tooling`, `mitre`, `nametime`, `parallel`,
-`device`, `vars`, `sift` and `volume` import no other internal package. `evidencetest` and `golden` are imported by tests only.
+`cli`, `render`, `structured`, `weblog`, `tactic`, `intent`, `tooling`, `mitre`, `nametime`,
+`parallel`, `device`, `vars`, `sift` and `volume` import no other internal package. `evidencetest` and `golden` are imported by tests only.
 
 `volume` is the one package that imports another module:
 [gomount](https://github.com/Get-Sybers/gomount), with the readers of NTFS and of EWF images it
@@ -341,7 +342,69 @@ title of a `PROCTITLE` record whose event has no `EXECVE` record. `parse.Traced`
 - A script that quotes a record ran none of its commands, so none is read from a script.
 - A file yields at most 20,000 recorded commands of each kind, and 4 MiB of them.
 
-## 10. Activities
+## 10. Web-server logs
+
+`weblog.Read` reads the requests of a text that is the access log of a web server, and nothing
+is run. It reads the W3C extended format IIS writes, and the common and the combined formats
+Apache httpd and nginx write. A text it does not recognise is no log, and `Read` returns false.
+
+- **W3C extended.** A line that begins with `#` is a directive. A `#Fields:` directive names the
+  fields of the lines after it, and a later one replaces it. A line is a request when it has as
+  many fields as the latest `#Fields:` names, split at the space alone. `date`, `time`, `c-ip`,
+  `cs-username`, `cs-method`, `cs-uri-stem`, `cs-uri-query`, `sc-status`, `cs(User-Agent)` and
+  `cs(Referer)`, or `cs(Referrer)`, are read by name wherever they stand, and a field that is
+  absent leaves its value empty. The time is UTC.
+- The server writes a space as `+`. In the user, the user agent and the referer `+` reads as a
+  space; in the path and the query it stands, since a path and a query hold `+` of their own.
+- **Common and combined.** A request is `host ident user [time] "request" status bytes`, and the
+  combined format adds `"referer" "user agent"`; what follows them is left alone. The user is all
+  that stands before the first ` [` that opens a valid time, since a server does not escape a
+  space in it. The time carries its zone and is given in UTC. A status is three digits or `-`.
+- Inside a quoted field a backslash escapes the byte after it. httpd writes `\"`, `\\`, `\b`,
+  `\n`, `\r`, `\t`, `\v` and `\x` with two hexadecimal digits; nginx writes `\x` and two digits
+  for a quotation mark, a backslash and every byte that is a control or above 127. Each is read
+  back to its byte, and any other escape stands as written.
+- A request line is a method, a target and, where there is one, a protocol that begins `HTTP/`.
+  A line of another shape, such as the bytes of a TLS handshake, has no method and stands whole
+  as the path.
+- `-` is an absent value, and httpd's `""` an empty user.
+
+A log is recognised by its first lines.
+
+- A W3C log opens, after any empty lines, with a run of directive lines whose first has the form
+  `#Name:`, and that run holds a `#Fields:` directive naming `cs-method` or `cs-uri-stem`. A
+  shebang, a comment of a script and a `#Fields:` line after prose open no log.
+- A common or combined log is one whose first five lines that are not empty, or all of them
+  where there are fewer, are each a request. A note that quotes a request beside prose, a script
+  and a JSON file are no log. The format of the log is that of its first request.
+
+A request is decoded and kept on one line.
+
+- The path and the query are split at the first `?` of the target, and the percent-escapes of
+  each are decoded once. An escape that is not two hexadecimal digits stands as written.
+- A control character, a line or paragraph separator such as U+2028, a format character and a
+  byte that is no valid UTF-8 are then written back as percent-escapes of their bytes in the path
+  and the query, and as `\x` and two hexadecimal digits in the client, the user, the user agent
+  and the referer. No value of a request holds a line break, so none forges a line or a field.
+- `Request.String` writes the time in RFC 3339 UTC, the client, the method, the target, the
+  status and the user agent, separated by one space, with `-` for an absent value. The target is
+  the path, then `?` and the query where there is one. White space in every field but the user
+  agent is written as percent-escapes, so the user agent alone, which stands last, holds spaces.
+- `Log.Text` is the log with each request written as its line and every other line empty, so a
+  line of it has the number it has in the text. `Log.Lines` counts the lines as `inventory` does.
+
+The evidence is hostile, and a log costs a bounded amount.
+
+- A line over 64 KiB is no request, and a text whose first lines hold one is no common or
+  combined log.
+- A `#Fields:` directive that names more than 64 fields names none, and the lines after it are no
+  requests until the next.
+- A text yields at most 100,000 requests. `Log.Truncated` says that it holds more and that those
+  past the limit are not read.
+- The lines of a text are read one at a time and never split into a list, so a text of line
+  breaks alone costs no more than its size.
+
+## 11. Activities
 
 A tactic table names the command that ran. `curl`, `Invoke-RestMethod` and `az` say nothing about
 what a call does, so `activity.Detect` reads the text of every file, script or output, and names
@@ -584,7 +647,7 @@ the operations it shows.
 | `VirtualMachineDiscovery` | Discovery | T1673 |
 | `LocalStorageDiscovery` | Discovery | T1680 |
 
-## 11. Watchlist
+## 12. Watchlist
 
 `-intelfile` names a watchlist of known attacker infrastructure, and `intel` matches the
 indicators of every file against it.
@@ -596,7 +659,7 @@ indicators of every file against it.
 - A match gives the finding its attribution and the severity `high`, and counts under
   `intel hits` in the summary.
 
-## 12. Exposure and targets
+## 13. Exposure and targets
 
 `exposure.Extract` reads the text of every file and names what it holds that an attacker can use.
 The rules are those of `exposures.json`, and the classes are described in the
@@ -641,7 +704,7 @@ The rules are those of `exposures.json`, and the classes are described in the
   private key headers come from the indicators of the trace. An address that follows `$` is a
   variable and a domain, and is left out.
 - An address that signs a known tool, and a name that a protocol writes as an address, is no
-  account: no value of any kind that is one is exposed or targeted, as section 16 sets out.
+  account: no value of any kind that is one is exposed or targeted, as section 17 sets out.
 - The files are read in the order of the timeline. A value is `collected` when the first file
   that holds it is an output and `used` when it is a script.
 - An account the scripts collected shows a technique of discovery, and its shape says which.
@@ -695,16 +758,17 @@ The same pass gathers the targets: what the scripts name outright.
   holds the same value, and `prior` otherwise.
 - Its script lines are quoted as they stand.
 
-## 13. Intents
+## 14. Intents
 
 ARTEX runs each intent of its plan in a folder of its own, `tasks/<task>/i<number>`, with the
 output of its commands in `cmd-output` below it, and names the worker's session
 `exp<number>-worker-i<number>`. A file may carry the name of its intent in its own name as well.
 Cairn runs on the operator's own infrastructure, so nothing it keeps of an intent stands on a
 victim. What an investigator meets of a Cairn intent is a name a worker made there: Wiz reports
-that on one exposed Cairn host the worker reused the intent identifier in callbacks, DTD files,
-web shells and test accounts (25 November 2026). The rules `file name` and `folder` read such a
-name from a path, as they read one of ARTEX; `run folder` and `session` are ARTEX's alone.
+that the worker reuses the intent identifier in callbacks, DTD files, web shells and test
+accounts (25 November 2026), and prints no example of one. The rules `file name` and `folder`
+read such a name from a path, as they read one of ARTEX; `run folder` and `session` are ARTEX's
+alone.
 `intent.Table.Of` reads the intent from a path by the rules of `paths.json`.
 
 - The rules are tried in order: the name of the file, then the run folder under `tasks`, then the
@@ -717,7 +781,7 @@ name from a path, as they read one of ARTEX; `run folder` and `session` are ARTE
   first of its files to be made until the last, by `evidence.File.Made`.
 - The techniques of an intent are those of the activities its files show and of the commands
   they run: the ATT&CK techniques of `activities.json` and of `tactics.json`, and the ATLAS
-  techniques section 15 gives them.
+  techniques section 16 gives them.
 - The intents are ordered by when they began; one without a time comes last.
 - `intent.Table.Classify` names the frameworks whose form an identifier has, by the `forms` of
   `paths.json`, in their order, and a rejected name has none. ARTEX numbers an intent by a
@@ -730,11 +794,11 @@ name from a path, as they read one of ARTEX; `run folder` and `session` are ARTE
   alerting on an `i<N>` pattern alone. The timeline writes the form beside the intent, and
   `intents.csv` in its `form` column.
 
-## 14. Assessment
+## 15. Assessment
 
 The report ends with what the findings mean and what to do about them. Impacts and remediation
 come from data files, and `assess` holds no knowledge of its own. Mitigation comes from the
-catalogue of section 15.
+catalogue of section 16.
 
 - An impact or an action applies when one of its triggers is in the evidence: an activity, the
   tactic of a tool that ran, a watchlist match, or an exposed value of a kind it names. The
@@ -762,7 +826,7 @@ catalogue of section 15.
   premise of the tool. It applies whenever anything is found and stands for an ATLAS technique.
 - A watchlist match is `high`.
 
-## 15. MITRE ATT&CK and MITRE ATLAS
+## 16. MITRE ATT&CK and MITRE ATLAS
 
 `internal/mitre/catalogue.json` is written by `scripts/mitre.py` from the ATT&CK enterprise bundle
 of `mitre-attack/attack-stix-data` and a v6 file of `mitre-atlas/atlas-data`. It holds ATT&CK 20.1
@@ -787,7 +851,7 @@ one-sentence summary of each mitigation, not the full text of either framework.
   techniques is filed under each, in one tactic or in several, and shows them all. A command
   shows a technique as an activity does: in the block and the row of its intent, in the
   impact of its tactic and in the mitigations.
-- An account that an output holds first shows a technique by its shape, as section 12 sets
+- An account that an output holds first shows a technique by its shape, as section 13 sets
   out: what the scripts collected says what they were looking for.
 - A command whose technique is not named stands under `commands`. It gives its tactic alone,
   and the timeline lists it as a tool. A command is filed where its name alone says which
@@ -797,7 +861,7 @@ one-sentence summary of each mitigation, not the full text of either framework.
   techniques found that it addresses, and the activities and files that showed them. A
   technique that a command shows has its files and no activity.
 
-## 16. Known tools
+## 17. Known tools
 
 `internal/tooling/tools.json` lists the known attack tooling and grey tooling by the addresses
 that sign their files. A tool is attack tooling when it is made to attack: to take credentials, to
@@ -843,7 +907,7 @@ The addresses were read from the files of each tool as data; nothing was run.
 | mimikatz, kekeo, `Invoke-Mimikatz.ps1` of PowerSploit, Responder, SMBMap, theHarvester, Medusa, enum4linux, Hydra, CrackMapExec, NetExec, mitm6, ROADtools, Coercer, Evil-WinRM, iodine, lsassy, pypykatz | the source each project publishes |
 | AdFind, PingCastle | the banner each prints |
 
-## 17. Fixtures
+## 18. Fixtures
 
 `internal/evidencetest/testdata/bash` and `powershell` are the evidence folders of the
 AgentScriptTrace golden test in the VelociSacci repository (`tests/golden/fixtures/`), copied byte
