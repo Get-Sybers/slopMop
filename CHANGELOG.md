@@ -54,6 +54,9 @@ All notable changes to this project are recorded in this file. The format follow
   evidence, and what the Velociraptor artifacts for it collect from a host. `artex` holds also
   the published cases of an intent identifier in a name the agent made. Each says what the
   tables of slopMop read of it now.
+- `docs/research/research-rules.md`: the rules and the proforma of a research document. An entry
+  begins from what a victim sees and ties it back to the action in the attacker's framework that
+  caused it, with why, whether the victim can see it, when it holds and how strong a sign it is.
 
 ### Changed
 
