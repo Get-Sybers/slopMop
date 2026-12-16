@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -121,6 +122,48 @@ func TestReadImageReadsNTFS(t *testing.T) {
 	}
 	if held == 0 {
 		t.Error("no binary of the image holds the address that was looked for")
+	}
+}
+
+// A file that its folder names and whose record cannot be read is listed
+// as unreadable, and its volume says how many such entries it has.
+func TestReadImageCountsWhatAFolderNamesAndCannotRead(t *testing.T) {
+	whole, err := Scope{Depth: MaxDepth}.ReadImage(evidencetest.Image(t, "windows"), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if whole.Volumes[0].Lost != 0 {
+		t.Fatalf("a volume that is whole has %d lost entries", whole.Volumes[0].Lost)
+	}
+	gone := map[string]bool{"out_20261105_090010.txt": true, "svch.exe": true}
+	var records []int
+	for _, f := range whole.Files {
+		if gone[f.Path] {
+			record, failed := strconv.Atoi(f.Origin.Record)
+			if failed != nil {
+				t.Fatal(failed)
+			}
+			records = append(records, record)
+		}
+	}
+	image := evidencetest.Written(t, "damaged.img", evidencetest.WithoutRecords(t, evidencetest.Volume(t, "windows"), records...))
+	res, err := Scope{Depth: MaxDepth}.ReadImage(image, "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Files) != 8 {
+		t.Fatalf("files = %q, want the 8 the folder names", paths(res.Files))
+	}
+	for _, f := range res.Files {
+		if (f.Note == evidence.Unreadable) != gone[f.Path] {
+			t.Errorf("%s has the note %q", f.Path, f.Note)
+		}
+	}
+	if v := res.Volumes[0]; v.Lost != 2 || v.Failed || v.Folders != 1 {
+		t.Errorf("the volume = %+v, want 2 lost entries of a volume that was read", v)
+	}
+	if got, want := Describe(res.Volumes), "p1 ntfs with 2 of its entries not read"; got != want {
+		t.Errorf("the volumes are described as %q, want %q", got, want)
 	}
 }
 

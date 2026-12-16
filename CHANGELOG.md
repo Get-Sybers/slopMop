@@ -115,6 +115,13 @@ All notable changes to this project are recorded in this file. The format follow
 
 ### Fixed
 
+- A file of an NTFS volume that its folder names and whose record of the master file table
+  cannot be read was left out without a word: a volume damaged so gave the report of what was
+  left, `NOTHING FOUND` where nothing was, and exit code 0. The file is now listed with the note
+  `unreadable`, a folder so named is one of the folders not read, the row `volumes` of the
+  summary says how many such entries a volume has, and the command fails with exit code 1 after
+  the report is printed and saved. `internal/volume` reads the index of each folder with
+  go-ntfs, which the module now names as a dependency of its own; gomount brought it already.
 - The structural lint sorts in byte order whatever the locale of the host. Under `en_AU.UTF-8`
   its own test, `make structlint-test`, failed.
 - The module needs Go 1.27.5, which fixes GO-2026-7038: a crafted input made `encoding/json` build
