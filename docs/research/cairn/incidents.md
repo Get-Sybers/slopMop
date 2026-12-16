@@ -270,9 +270,11 @@ malicious with low confidence."
 ### Where the evidence is
 
 The panels, worker labels and project data stand on the operators' hosts. On a victim, the CSA
-gives the uploader shell and the polyglot file of section 5, and recommends that teams "hunt web
-roots and upload directories for recently created files, especially image-extension files
-containing PHP or other server-side code".
+gives the uploader shell and, citing GridinSoft, a "polyglot file that combined an image signature
+with PHP code" that an unauthenticated upload endpoint stored "in a web-accessible directory" at
+"one large U.S. retailer", and recommends that teams "hunt web roots and upload directories for
+recently created files, especially image-extension files containing PHP or other server-side
+code".
 
 ## 5. Retail card theft — Gambit Security, 2026-09-22, as the CSA reports it
 
@@ -344,7 +346,7 @@ configuration and backup files), and attempts against internet-facing WSUS serve
 JPCERT/CC notes that the addresses may be in legitimate use at the time of investigation, asks
 organisations to check whether they had access from them, and says attacks may fall outside the
 dates. It does not say which address belongs to which framework. The note on Tor exit nodes and
-residential proxies, and the user agents on the page, belong to Case B.
+residential proxies belongs to Case B, and the user agents on the page to Cases B and C.
 
 ## 7. Operation CAIRN — a single researcher
 
@@ -364,7 +366,7 @@ read repeats them.
 
 The page names CAIRN in two sentences: "GTIG and Mandiant have observed multiple threat actors
 abusing the open-source, agentic pentesting frameworks ARTEX, Hexstrike and CAIRN in incident
-response engagements", with no date; and "Since late August 2026, we have observed threat actors
+response engagements", dated only as since GTIG's report of September 2026; and "Since late August 2026, we have observed threat actors
 actively operating popular open-source multi-agent pentesting platforms like ARTEX, PentAGI, CAIRN
 and other potentially custom harnesses within Mandiant incident response engagements", in which
 agentic activity conducted "lateral movement, database exploitation, exfiltration preparation".
@@ -407,7 +409,8 @@ Elastic's ES|QL hunt normalises user agents into families, counts families and r
 source address in one-minute windows, keeps windows where
 `Esql.ua_family_distinct_count >= 3 and Esql.request_count >= 20`, and runs over web server, proxy
 and cloud audit logs. It names the user agents `artex-enrich/1.0`, `norma/0.4`,
-`CyberStrikeAI-WebShell/1.0`, `HexStrike-HTTP-Framework/1.0` and `HexStrike-BrowserAgent/1.0`; its
+`Mozilla/5.0 (compatible; CyberStrikeAI-WebShell/1.0)`, `HexStrike-HTTP-Framework/1.0` and
+`HexStrike-BrowserAgent/1.0`; its
 Cairn row names none, and it says "Beyond these defaults, the scanners run with stock settings".
 
 ## 11. Cloud Security Alliance
@@ -428,10 +431,10 @@ It prints no request, user agent or address.
 **URL:** <https://labs.cloudsecurityalliance.org/research/csa-research-note-agentic-framework-fingerprints-detection-2/>
 **Standing:** reported (CSA; read in full). Citing Wiz, it states that intent identifiers "surface
 in role session names, SSM command comments, bucket and IAM names, CI workflow filenames, and test
-account names", a list that mixes ARTEX and Cairn; that they are "best used to cluster and scope
-activity once other evidence has established malicious intent, rather than as a primary trigger";
-and that Elastic's proposed rule needs four to seven digits, so "Cairn's three-digit identifiers
-fall outside this particular rule". Its table files Wiz's `i001` to `i292` under "Location in victim
+account names", a list that mixes ARTEX and Cairn. In its own judgement they are "best used to
+cluster and scope activity once other evidence has established malicious intent, rather than as a
+primary trigger", and, citing Elastic, the proposed rule needs four to seven digits, so "Cairn's
+three-digit identifiers fall outside this particular rule". Its table files Wiz's `i001` to `i292` under "Location in victim
 environment", but Wiz read that range on the operator's exposed host.
 
 ## 12. Wiz, 2026-11-25: "Inside Agentic Offensive Frameworks: Intent IDs"
