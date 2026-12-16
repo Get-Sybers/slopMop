@@ -13,7 +13,7 @@ host the attacker reached.
 A framework such as Cairn runs on the attacker's own machines, which an investigator never
 holds. Of such a run the folder holds what a worker left on a host it reached, a web shell, a
 start-up file of Python, a line of a crontab, and the access log of that host's web server.
-slopmop reads a log by its requests and reads no other log of a host.
+slopmop reads that log by its requests.
 
 ## Build
 
