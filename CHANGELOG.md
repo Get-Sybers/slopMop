@@ -6,6 +6,12 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+### Changed
+
+- `.gitignore` keeps out of the tree what a run saves, `slopmop-*/`; evidence: disk images,
+  memory, captures and folders of cases; secrets and per-user settings; and what
+  `scripts/mitre.py` reads and runs with.
+
 ## [0.6.5] - 2026-11-19
 
 ### Added
