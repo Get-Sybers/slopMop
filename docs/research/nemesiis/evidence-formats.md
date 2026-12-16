@@ -29,15 +29,41 @@ The `cs-uri-stem` field carries the injected path with Unicode line separators (
 encoded as UTF-8. IIS logs the field decoded, so the U+2028 appears as the character
 itself (reported, HoneyLabs), which can break naive line-by-line parsers.
 
-**slopMop coverage.** `formats.json` lists the extensions `.json`, `.xml`, `.html` as
-structured formats (checked: `formats.json` has three entries, none for `.log`).
-`roles.json` lists `.log` as an `output` extension, so it is read as plain text.
-slopMop does not parse IIS W3C access logs as structured data: the `#Fields` header is
-not interpreted, field positions are not decoded, and URL-encoded values in
-`cs-uri-stem` and `cs-uri-query` are not URL-decoded before pattern matching. OffSeq
-emphasises that HTTPERR logs are essential (12 of 19 attempts appeared only in HTTPERR
-in their tests; read in source, OffSeq README); slopMop reads `.log` as plain text but
-does not parse HTTPERR fields either.
+**slopMop coverage.** `internal/weblog` reads the requests of an IIS W3C extended log
+(`docs/03-Architecture.md`, section 10). A text is such a log when it opens with a run of
+directive lines that holds a `#Fields:` directive naming `cs-method` or `cs-uri-stem`
+(`internal/weblog/w3c.go:11-29`). Each line is read by the field names of the latest
+`#Fields:` directive, wherever they stand, and is split at the space alone, so a U+2028
+inside `cs-uri-stem` stays inside its field (`w3c.go:58-116`,
+`internal/weblog/weblog.go:140-150`). `date`, `time`, `c-ip`, `cs-username`, `cs-method`,
+`cs-uri-stem`, `cs-uri-query`, `sc-status`, `cs(User-Agent)` and `cs(Referer)` are read;
+`sc-bytes`, `time-taken`, `sc-substatus`, `sc-win32-status` and every other field are not
+(`w3c.go:87-116`). The path and the query are percent-decoded once, and a control, a line
+or paragraph separator and a format character are then written back as percent-escapes of
+their bytes, so the U+2028 of an exploit path stands in the request as `%E2%80%A8` and
+breaks no line (`weblog.go:184-245`).
+
+`roles.json` lists `.log` as an `output` extension. `internal/trace` reads a file that is
+no script and whose text `weblog` recognises by its requests alone, one line for each,
+`time client method status target`, and not as free text, a structured report or for an
+encoded payload (`internal/trace/trace.go:158-173`). Activities and the user agents of
+known tools are found in those lines. A client one of whose requests shows either is read
+for indicators, and the requests of every other client are read for none
+(`trace.go:327-340`). No activity of `activities.json` and no `agents` text of
+`tools.json` names the NemesIIS exploit request, its WinSxS carrier or the PoC user agent
+`nemesiis-cve-2026-142748-poc`; the `/.../` segments of the exploit path are no `../`
+step, so `PathTraversalRequest` does not read them. Such a request stands in the text of
+the log, and its client and user agent are no indicator unless another request of the
+same client shows something. A log exposes nothing, and its indicators feed neither the
+exposure nor the targets (`docs/03-Architecture.md`, section 13).
+
+OffSeq emphasises that HTTPERR logs are essential (12 of 19 attempts appeared only in
+HTTPERR in their tests; read in source, OffSeq README). slopMop holds no reader made for
+HTTPERR. `weblog` takes the target of a W3C request from `cs-uri-stem` and `cs-uri-query`
+alone and reads no `s-reason`, while the Velociraptor artifact names the URI field of an
+HTTPERR line `cs-uri`, which holds the query (read in source, `Velocidex/velociraptor-docs`
+at `ca9e95f`, `NemesIIS.yaml` line 323). An HTTPERR request that `weblog` reads therefore
+has no path and no reason code.
 
 
 ## 2. URL-encoded and double-encoded query strings
@@ -55,14 +81,16 @@ cs-uri-query: p=1&c=whoami
 
 After one round of URL decoding, the Unicode line separator and quotation mark appear.
 
-**slopMop coverage.** `parse.Decoded` reads base64, encoded PowerShell commands, and
-piped base64. It does not URL-decode (`net/url.QueryUnescape` or equivalent) query
-strings or path segments. No file in `internal/parse` or `internal/structured` performs
-URL decoding (checked: no match for `QueryUnescape`, `URLDecode`, or
-`percent.*encod` in `internal/`).
-
-**What is needed.** URL decoding of values extracted from IIS log fields before
-indicator and activity matching.
+**slopMop coverage.** `internal/weblog` decodes the percent-escapes of the path and of
+the query of a request once; an escape that is not two hexadecimal digits stands as
+written. In the query `+` reads as a space and `%2B` as `+`; in the path `+` stands
+(`internal/weblog/weblog.go:152-168,239-250`). In a W3C log `+` reads as a space in
+`cs-username`, `cs(User-Agent)` and `cs(Referer)` (`internal/weblog/w3c.go:92-104`). A
+value encoded twice is decoded once, so `%2522` stands as `%22`. Activities are matched on
+the decoded request (`docs/03-Architecture.md`, sections 10 and 11). A percent-escape in
+any other file is not decoded: `parse.Decoded` reads Base64 and encoded PowerShell, and no
+file of `internal/parse` or `internal/structured` decodes a percent-escape (checked: no
+match for `QueryUnescape`, `PathUnescape`, `URLDecode` or `percent` there).
 
 
 ## 3. Base64 and ViewState blobs in logged queries or bodies
@@ -78,7 +106,8 @@ commands in query parameters or POST bodies. Forged ViewState payloads are base6
   `ObjectStateFormatter` blob)
 
 **slopMop coverage.** `parse.Decoded` reads base64 from `FromBase64String`,
-`b64decode`, piped `base64 -d`, and `-EncodedCommand`. The `Base64Blob` indicator type
+`b64decode`, `base64 -d` fed by `echo`, `printf` or a here-string, JavaScript `atob`, and
+`-EncodedCommand` (`internal/parse/decode.go:23-33`). The `Base64Blob` indicator type
 in `indicators.json` matches base64 of 64+ characters. `exposure.Decoded` reads JWT
 tokens and base64-encoded text.
 
@@ -87,6 +116,12 @@ architecture (section 9). It does not decode ViewState blobs: ViewState is base6
 .NET binary-serialised object (`ObjectStateFormatter` / `LosFormatter`), not base64 of
 text, so `parse.Decoded` drops it because nearly all of the decoded bytes are not
 printable text.
+
+A web-server log is not read for an encoded payload (`internal/trace/trace.go:166-173`):
+a Base64 value in the query of a logged request, such as `c=d2hvYW1p`, stands as written.
+A request holds its time, client, user, method, path, query, status, user agent and
+referer, and no body (`internal/weblog/weblog.go:31-43`), so a forged ViewState posted in
+the body of a request is in nothing slopMop reads of the log.
 
 **What is needed.** A ViewState decoder that reads the base64, identifies the .NET
 serialisation format, and extracts the type names and string values from the serialised
@@ -143,19 +178,23 @@ in `internal/`).
 
 **slopMop coverage.** `formats.json` lists `.xml` as a structured format. slopMop's XML
 parser reads attribute values and character data as text values, so an XML-exported
-event log is read as structured XML: the `CommandLine` data value is extracted and
+event log is read as structured XML: the `CommandLine` data value is a text value, and is
 searched for activities and indicators.
 
 slopMop does not read the binary `.evtx` format. A `.evtx` file is detected as binary
 by the encoding check (NUL in the first 4,096 bytes) and noted `binary`; its text is
 not kept and no commands are extracted from it.
 
-`command_fields` in `formats.json` includes `commandline` and
-`processcommandline`, which match the `CommandLine` and `ProcessCommandLine` data
-names in Windows Event XML. `parentcommandline` matches `ParentCommandLine`.
+`command_fields` in `formats.json` includes `commandline`, `processcommandline` and
+`parentcommandline`. A command field is matched against the name of an XML element or
+attribute (`internal/structured/xml.go:28-35`), and Windows Event XML writes
+`CommandLine` as the value of the `Name` attribute of a `Data` element, so the data value
+is read as text and not as a command: its tools are not taken, and the activities its
+text shows are found.
 
-**What is needed.** An EVTX parser for the binary format, or a documented expectation
-that the investigator exports to XML first.
+slopMop reads no event log by its design: it follows what a framework leaves behind and
+reaches for no traditional artefact of a host, and a web-server log is the one exception
+(`AGENTS.md`, rule 5).
 
 
 ## 6. `web.config` XML with `machineKey` attributes
@@ -225,24 +264,26 @@ powershell.exe -EncodedCommand dwBoAG8AYQBtAGkA
 UTF-16LE, and parses the result as PowerShell commands. The decoded commands join the
 file's tools, and the text is searched for activities and indicators (architecture,
 section 9). The `EncodedCommand` indicator type in `indicators.json` matches the
-pattern. This is fully covered.
+pattern. A web-server log is not read for an encoded payload: an `-EncodedCommand` in the
+query of a logged request is read for activities as it stands and is not decoded
+(`internal/trace/trace.go:166-173`).
 
 
 ## 8. Summary table
 
 | Format / encoding | Example in this campaign | slopMop reads it now | File checked |
 |---|---|---|---|
-| IIS W3C access logs (`.log`) | `cs-uri-stem` with injected Unicode path | No (read as plain text, not parsed by field) | `formats.json`: no `.log` entry |
-| URL-encoded path/query | `%E2%80%A8` in `cs-uri-stem` | No URL decoding | `internal/parse/`: no `QueryUnescape` |
+| IIS W3C access logs (`.log`) | `cs-uri-stem` with injected Unicode path | Yes, by their requests: the fields `#Fields:` names, path and query decoded once; `sc-bytes`, `time-taken` and the other fields not read | `internal/weblog/w3c.go`, `internal/trace/trace.go` |
+| URL-encoded path/query | `%E2%80%A8` in `cs-uri-stem` | In a web-server log, yes, decoded once; in any other file, no | `internal/weblog/weblog.go`; `internal/parse/`: no `QueryUnescape` |
 | Base64 in scripts | `-EncodedCommand`, `FromBase64String`, piped `base64 -d` | Yes | `internal/parse/decode.go` |
-| ViewState blobs (base64 of .NET serialised objects) | `__VIEWSTATE=/wEPDwUK...` | No (dropped: not printable text) | `internal/parse/decode.go` |
+| ViewState blobs (base64 of .NET serialised objects) | `__VIEWSTATE=/wEPDwUK...` | No (dropped: not printable text; a web-server log is read for no encoded payload, and a request holds no body) | `internal/parse/decode.go`, `internal/trace/trace.go`, `internal/weblog/weblog.go` |
 | .NET binary serialisation (`BinaryFormatter`, `ObjectStateFormatter`) | Gadget type names in deserialised ViewState | No | `formats.json`: no entry |
-| Windows Event XML export | `<EventData><Data Name="CommandLine">...</Data></EventData>` | Yes (`.xml` is a structured format; `commandline` is a command field) | `formats.json` |
+| Windows Event XML export | `<EventData><Data Name="CommandLine">...</Data></EventData>` | Its text values, yes; the `CommandLine` data value is text, not a command, since the name stands in the `Name` attribute | `formats.json`, `internal/structured/xml.go` |
 | Windows Event binary (`.evtx`) | Binary event log | No (detected as binary) | `formats.json`: no `.evtx` entry |
 | `web.config` XML (`.config`) | `<machineKey validationKey="..." />` | Partially: suffixes `machinekey`, `validationkey`, `decryptionkey` match on plain-text lines; `.config` is not parsed as XML | `formats.json` (no `.config`); `exposures.json` (suffixes present) |
 | PowerShell `-EncodedCommand` | `powershell.exe -EncodedCommand <base64>` | Yes | `internal/parse/decode.go` |
-| Sysmon XML (`.xml`) | Process creation events with command lines | Yes (as XML with `commandline` command field) | `formats.json` |
-| HTTPERR logs | Plain text, space-separated | No (read as plain text, not parsed by field) | `formats.json`: no entry |
+| Sysmon XML (`.xml`) | Process creation events with command lines | Its text values, yes; a command only under an element or an attribute whose name is a command field, which the `Data Name="CommandLine"` form is not | `formats.json`, `internal/structured/xml.go` |
+| HTTPERR logs | Plain text, space-separated | No reader made for them: `cs-uri` and `s-reason` are not read | `internal/weblog/w3c.go` |
 | `appcmd` output | Plain text | Yes (read as plain text) | — |
 | gzip-compressed payloads | PowerShell `GZipStream` | Yes (transform detected) | `internal/parse/ps.go` |
 
@@ -250,23 +291,29 @@ pattern. This is fully covered.
 
 | Activity | In `activities.json` | Standing |
 |---|---|---|
-| Web shell drop (`.aspx` file write to web root) | No pattern for `.aspx` file creation or web-shell content | `activities.json` holds no pattern for web-shell drop to a web root (checked: `grep -i 'aspx\|web.shell\|appcmd' activities.json` returns no match) |
+| Web shell drop (`.aspx` file write to web root) | `WebShellUpload`, `WebShellCommand` and `WebShellPolyglot` (T1505.003) read PHP: `move_uploaded_file`, `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_SERVER['HTTP_...']`, `<?php` | `activities.json` has them at lines 1900, 1913 and 1928; no pattern reads an `.aspx` web shell, such as `eval(Request.Item[...])`, or a command that writes one to a web root (checked: no pattern holds `aspx` or `Request.Item`) |
+| Command handed to a web shell in a logged request | A command a parameter carries shows the activity it is, as in a script | `docs/03-Architecture.md` section 11: `reg query` in a query shows `RegistryQuery`, and `certutil -urlcache` `FileDownload`; a command of `tactics.json` named in a request, such as `whoami`, is no tool of the log (checked) |
 | `appcmd` configuration read | No pattern for `appcmd` | `activities.json` holds no pattern for `appcmd` (checked) |
 | IIS native module install | No pattern for `<add name="..." />` in `<modules>` | `activities.json` holds no pattern for IIS module installation (checked) |
-| Machine-key read from registry | `RegistryQuery` activity matches `reg query` commands | `activities.json` has `RegistryQuery` (T1012) at line 493 (checked) |
-| Machine-key read from config file | `CredentialFileRead` matches reads of cloud credential files but not `web.config` or `machine.config` | `activities.json` has `CredentialFileRead` (T1552.001) at line 710; its patterns match `.aws/credentials`, `.config/gcloud/`, `.azure/`, `.kube/config`, `.docker/config.json`, `.netrc`, `.git-credentials`, `.pgpass` — not `web.config` or `machine.config` (checked) |
+| Machine-key read from registry | `RegistryQuery` activity matches `reg query` commands | `activities.json` has `RegistryQuery` (T1012) at line 496 (checked) |
+| Machine-key read from config file | `CredentialFileRead` matches reads of cloud credential files but not `web.config` or `machine.config` | `activities.json` has `CredentialFileRead` (T1552.001) at line 713; its patterns match `.aws/credentials`, `.config/gcloud/`, `.azure/`, `.kube/config`, `.docker/config.json`, `.netrc`, `.git-credentials`, `.pgpass` — not `web.config` or `machine.config` (checked) |
 | `findstr` for machineKey | No pattern for `findstr` in this context | `activities.json` holds no pattern matching `findstr` with `machineKey` arguments (checked) |
 | `aspnet_regiis -pd` | No pattern | `activities.json` holds no pattern for `aspnet_regiis` (checked) |
-| `certutil` download | `FileDownload` activity matches `certutil` with `-urlcache` or `-verifyctl` flags | `activities.json` has `FileDownload` (T1105) at line 258 (checked) |
-| MSBuild code execution | `SignedBinaryProxyExecution` matches `msbuild.exe` with `.xml`, `.csproj`, etc. | `activities.json` has `SignedBinaryProxyExecution` (T1218, T1127) at line 384 (checked) |
-| Scheduled task creation | `ScheduledTaskCreation` matches `schtasks /create` and PowerShell equivalents | `activities.json` has `ScheduledTaskCreation` (T1053.005) at line 420 (checked) |
-| `RuntimeCompilation` | Matches `vbc.exe` or `csc.exe` with `-out:` or `-target:` flags | `activities.json` has `RuntimeCompilation` (T1027.004) at line 343 (checked) — but ASP.NET's internal compilation of injected code does not necessarily use those flags, so this may not match the compilation triggered by exploitation |
+| `certutil` download | `FileDownload` activity matches `certutil` with `-urlcache` or `-verifyctl` flags | `activities.json` has `FileDownload` (T1105) at line 261 (checked) |
+| MSBuild code execution | `SignedBinaryProxyExecution` matches `msbuild.exe` with `.xml`, `.csproj`, etc. | `activities.json` has `SignedBinaryProxyExecution` (T1218, T1127) at line 387 (checked) |
+| Scheduled task creation | `ScheduledTaskCreation` matches `schtasks /create` and PowerShell equivalents | `activities.json` has `ScheduledTaskCreation` (T1053.005) at line 424 (checked) |
+| `RuntimeCompilation` | Matches `vbc`, `csc` or `jsc` with an `out:`, `target:` or `t:` option after `-` or `/`, and `CSharpCodeProvider`, `VBCodeProvider` and `CompileAssemblyFrom...` | `activities.json` has `RuntimeCompilation` (T1027.004) at line 347 (checked) — but ASP.NET's internal compilation of injected code does not necessarily use those flags, so this may not match the compilation triggered by exploitation |
 
 ### MITRE ATT&CK technique coverage
 
-`tactics.json` lists T1190 (Exploit Public-Facing Application) under `InitialAccess`.
-T1505.003 (Web Shell) and T1505.004 (IIS Components) are not in `activities.json` as
-activities with patterns (checked).
+`tactics.json` holds no T1190 (Exploit Public-Facing Application). `activities.json`
+files `PathTraversalRequest` (line 1998) and `SqlInjectionRequest` (line 2013) under
+`InitialAccess` with T1190; both read the requests of a web-server log, and neither reads
+the NemesIIS exploit request. `tactics.json` holds Reconnaissance (`TA0043`), whose
+commands are scanners of the web under T1595.002 and T1595.003, and `WordlistScan`
+(T1595.003, line 1984) reads one client answered 404 at thirty paths or more. T1505.003
+(Web Shell) is in `activities.json` with the three web-shell activities of PHP above;
+T1505.004 (IIS Components) is not (checked).
 
 
 ## Not confirmed
@@ -274,10 +321,15 @@ activities with patterns (checked).
 No claim in this file rests on a source that was not read. All slopMop coverage
 statements are checked against the named files.
 
+- Whether `weblog` recognises an HTTPERR file as a W3C log: it does where the file opens
+  with a `#Fields:` directive naming `cs-method` or `cs-uri-stem`, and no source read
+  prints the directive an HTTPERR log opens with.
+
 
 ## Sources
 
 Coverage of slopMop is stated as present-tense fact checked in the files named. Campaign
 evidence formats are from the vendor reports cited in `vulnerability.md` and
 `campaign.md` (Sophos, Huntress, eSentire, Infrawatch, CSA, Microsoft, OffSeq,
-BLuef0x27 — all read in full).
+BLuef0x27 — all read in full). The HTTPERR field `cs-uri` is from `NemesIIS.yaml` of
+`Velocidex/velociraptor-docs` at `ca9e95f`, recorded in `velociraptor.md`.

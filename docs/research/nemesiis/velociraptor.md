@@ -538,16 +538,19 @@ format, so it is read as plain text.
 reports in `ProcessEvents.CommandLine` and `PowerShellEvents.Text`.
 
 `activities.json` holds no pattern for `appcmd`, `findstr` with `machineKey` arguments,
-`aspnet_regiis -pd`, web-shell file creation, or IIS module installation (checked:
-`evidence-formats.md` section 8 confirms each of these gaps).
+`aspnet_regiis -pd`, an `.aspx` web shell or a command that writes one, or IIS module
+installation; its web-shell activities read PHP (checked: `evidence-formats.md` section 8
+confirms each of these gaps).
 
 `exposures.json` lists `machinekey`, `validationkey` and `decryptionkey` as API-key
 field-name suffixes, so a plain-text line containing `validationKey="AABBCCDD..."` is
 matched (read in source, `internal/exposure/exposures.json`).
 
-slopMop does not parse IIS W3C log files as structured data: the `NemesIISLogs` Line column
-arrives as a text value in the JSON output and is searched as plain text
-(`evidence-formats.md` section 1 confirms this).
+slopMop reads an IIS W3C log file by its requests (`internal/weblog`;
+`docs/03-Architecture.md` section 10; `evidence-formats.md` section 1). The `NemesIISLogs`
+Line column is a text value of a JSON file, which `weblog` does not take for a log
+(`docs/03-Architecture.md` section 10), so it is searched as plain text, as every other
+text value of the collection is.
 
 
 ## Not confirmed
