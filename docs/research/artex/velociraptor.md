@@ -1,6 +1,6 @@
 # ARTEX entries in the Velociraptor Athar Listeners artifact
 
-The Velociraptor artifact exchange file `Generic.Detection.Athar.Listeners.yaml` (commit
+`trace-back.md` is the document to open first. The Velociraptor artifact exchange file `Generic.Detection.Athar.Listeners.yaml` (commit
 `ca9e95f`, `Velocidex/velociraptor-docs`) holds detection rules for internet-facing services.
 Between approximately lines 2155 and 2448, it contains entries that identify ARTEX operator
 consoles as seen from the network. These mark the operator's infrastructure, not a victim

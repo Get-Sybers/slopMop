@@ -1,8 +1,8 @@
 # Exaforce: ARTEX technical teardown and SILENT CLAIMANT
 
-Findings from two Exaforce publications on ARTEX: the technical teardown of the BaaRai/ARTEX
-fork (Bleon Proko, 26 November 2026) and the SILENT CLAIMANT threat-actor report (Devesh
-Mittal, Ariful Huq, 19 November 2026). Both pages were read in full. The teardown reads BaaRai/ARTEX
+Findings from two Exaforce publications on ARTEX. `trace-back.md` is the document to open
+first. The technical teardown (Bleon Proko, 26 November 2026) and the SILENT CLAIMANT
+threat-actor report (Devesh Mittal, Ariful Huq, 19 November 2026) were both read in full. The teardown reads BaaRai/ARTEX
 at commit 8e6acb0 on the main branch, cloned 19 November 2026; the four checkouts in this
 repository (`BaaRai/ARTEX` at e9d4217, `panda0x123/artex-ymh` at 48adc7f,
 `icebergn2026/artex-ld` at f89a374, `bdg9412/artex-ko-plus` at 556495c) are cross-referenced

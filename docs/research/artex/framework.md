@@ -1,10 +1,13 @@
 # ARTEX framework: goals, intents, constraints, networking and quirks
 
-Read from four checkouts as data (nothing run): BaaRai/ARTEX at e9d4217,
-panda0x123/artex-ymh at 48adc7f, icebergn2026/artex-ld at f89a374,
-bdg9412/artex-ko-plus at 556495c. The existing ARTEX records in `docs/artex/`
-document the framework's own log formats and graph vocabulary; this document
-covers the framework as a source of intent and technique.
+How ARTEX decomposes a goal into intents, how workers network to targets,
+and the quirks that identify the framework on a host. `trace-back.md` is
+the document to open first. Read from four checkouts as data (nothing run):
+BaaRai/ARTEX at e9d4217, panda0x123/artex-ymh at 48adc7f,
+icebergn2026/artex-ld at f89a374, bdg9412/artex-ko-plus at 556495c. The
+existing ARTEX records in `docs/artex/` document the framework's own log
+formats and graph vocabulary; this document covers the framework as a source
+of intent and technique.
 
 ---
 

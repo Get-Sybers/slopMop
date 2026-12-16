@@ -1,6 +1,7 @@
 # Dragos: AI supply-chain canary-token study and ARTEX
 
-Findings from Dragos Inc. that bear on ARTEX, drawn from HD Moore's canary-token study
+Findings from Dragos Inc. that bear on ARTEX. `trace-back.md` is the document to open
+first. Drawn from HD Moore's canary-token study
 (19 November 2026) and from the Cloud Security Alliance (CSA) research note that
 synthesises the same study with the provider disclosures it triggered (23 November 2026).
 Both pages were read in full. Two further Dragos blog posts on AI and OT ("AI in the

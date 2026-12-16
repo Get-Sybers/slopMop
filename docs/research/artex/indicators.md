@@ -1,9 +1,9 @@
 # ARTEX indicators from incident reports
 
-Published indicators and fixed strings observed in ARTEX-related intrusions, compiled from the
-sources in `incidents.md`. Organised into what identifies ARTEX as a framework, what the model
-writes at run time, and what identifies one operator's infrastructure. The final section checks
-which of the observed artefacts slopMop's tables read today.
+Published indicators and fixed strings observed in ARTEX-related intrusions, compiled from
+the sources in `incidents.md`. `trace-back.md` is the document to open first. Organised
+into what identifies ARTEX as a framework, what the model writes at run time, and what
+identifies one operator's infrastructure.
 
 ---
 

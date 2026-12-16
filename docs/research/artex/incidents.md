@@ -1,10 +1,10 @@
 # ARTEX in the wild: DFIR and threat-intelligence records
 
-What responders and vendors report seeing on victim hosts when ARTEX, the open-source LLM-driven
-multi-agent penetration-testing framework, is used in real intrusions. Read from the primary
-vendor reports, government advisories and community detection repositories listed in the Sources
-table. The sibling file `indicators.md` holds the published indicators and the slopMop coverage
-check; `docs/artex/findings.md` holds the codebase-side artefact inventory;
+What responders and vendors report seeing on victim hosts when ARTEX is used in real
+intrusions. `trace-back.md` is the document to open first. Read from the primary vendor
+reports, government advisories and community detection repositories listed in the Sources
+table. The sibling file `indicators.md` holds the published indicators;
+`docs/artex/findings.md` holds the codebase-side artefact inventory;
 `docs/research/nemesiis/` holds the NemesIIS campaign in detail.
 
 ---

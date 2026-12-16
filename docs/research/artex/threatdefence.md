@@ -1,9 +1,9 @@
 # ARTEX signals from source code: ThreatDefence
 
 What ThreatDefence found by reading the ARTEX source code and running it in a sandbox,
-and the KQL hunts it publishes from those signals. Read from ThreatDefence's two ARTEX
-advisories and its open-source detection repository, all published between November 16
-and December 9, 2026.
+and the KQL hunts it publishes from those signals. `trace-back.md` is the document to
+open first. Read from ThreatDefence's two ARTEX advisories and its open-source detection
+repository, all published between November 16 and December 9, 2026.
 
 ---
 
@@ -40,7 +40,7 @@ ThreatDefence names `record_fact`, `insert_assets`, `save_task_credential`,
 `steer_work`, next to the `shell_open` and `shell_send` interactive shell tools
 (**reported**, deep hunting page).
 
-Verification across the four checkouts:
+Presence in the four checkouts:
 
 | Tool name | BaaRai e9d4217 | panda0x123 48adc7f | icebergn2026 f89a374 | bdg9412 556495c |
 |---|---|---|---|---|
@@ -333,7 +333,7 @@ new user agent for every password spray burst, and Eye Security found the
 agents labeling their own web shells and test data with markers such as
 `X-ARTX-KEY` and `ARTEX_WRITE_PROBE`. The model writes its own requests and
 files and often names them after the tool, so the names describe particular
-runs and will not carry over to the next one" (**reported**, deep hunting
+runs and do not carry over to the next one" (**reported**, deep hunting
 page).
 
 ThreatDefence agrees with `findings.md` section 4 that the branded user agents
@@ -765,7 +765,7 @@ YARA rules. As of e442c32 the repository has expanded well beyond that scope.
 
 ---
 
-## 11. Source-code signal verification across checkouts
+## 11. Source-code signals across checkouts
 
 | Signal | BaaRai e9d4217 | panda0x123 48adc7f | icebergn2026 f89a374 | bdg9412 556495c | Standing |
 |---|---|---|---|---|---|
