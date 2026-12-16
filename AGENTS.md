@@ -13,6 +13,15 @@ Read this before changing anything. These rules bind every contributor and every
    and tick boxes in `README.md`, `AGENTS.md` and `docs/`.
 4. **Changes are tracked in `CHANGELOG.md` and nowhere else.** Every change adds a line under
    `## [Unreleased]`. No tracking marker in code, no progress note in a document.
+5. **slopMop follows what a framework leaves behind.** It reads the scripts an agent wrote, the
+   outputs they produced and the quirks of the framework that made them, such as an intent
+   identifier. It does not reach for the traditional artefacts of a host: no change adds a reader
+   of an event log, an audit trail or the record of a sensor. A web-server log is the one
+   exception.
+6. **A framework is read from where an investigator stands.** Cairn runs on the attacker's own
+   infrastructure, which an investigator never holds. Of Cairn, only what is visible on the
+   victim's machine is an input: what a worker left there and what the web-server log records.
+   Nothing that exists only on the host that runs Cairn is an input, a fixture or a pattern.
 
 ## Before a commit
 
