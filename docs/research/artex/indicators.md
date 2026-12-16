@@ -27,8 +27,10 @@ supports an ARTEX-execution finding.
 | `127.0.0.1:8788` | MITM recording-proxy endpoint | `cmd/artex/main.go`; bdg9412 indicator CSV | read in source |
 | `mitmproxy-ca-cert.pem` | MITM CA file | `traffic/traffic.go`; bdg9412 indicator CSV (marked weak) | read in source |
 | `Behavior:Win64/ArtexAI` | Microsoft Defender AV detection | Microsoft Nov 25 | reported |
-| `ARTEX — 自主渗透测试控制台` | Console page title | Datadog | reported |
-| `ScopeWeaver — Autonomous Penetration Testing Console` | Console page title | Datadog | reported |
+| `ARTEX — 自主渗透测试控制台` | Console page title | Datadog (read in full) | reported |
+| `ScopeWeaver — Autonomous Penetration Testing Console` | Console page title | Datadog (read in full) | reported |
+| `LUCK — 自主资产控制台` | Console page title | Datadog (read in full) | reported |
+| `观澜SEC渗透测试平台` | Console page title | Datadog (read in full) | reported |
 
 ---
 
@@ -40,23 +42,29 @@ come from builds outside the 12-checkout sample.
 
 | Indicator | Kind | Context (where and how observed) | Source | Standing |
 |---|---|---|---|---|
-| `artex-pentest/1.0` | HTTP user agent | User agent of HTTP requests in Datadog AWS CloudTrail and web logs | Datadog, SentinelOne | reported |
-| `artex-readonly/1.0` | HTTP user agent | User agent of HTTP requests in CloudTrail | Datadog | reported |
-| `artex-audit/1.0` | HTTP user agent | User agent of HTTP requests in CloudTrail | Datadog | reported |
-| `artex-verify/1.0` | HTTP user agent | User agent of HTTP requests in CloudTrail | Datadog | reported |
-| `artex-spawn/1` | HTTP user agent | User agent of HTTP requests in CloudTrail | Datadog | reported |
-| `ARTEX-worker/1.0` | HTTP user agent | Listed in Datadog IOC table; also exists as mock data in `web/src/lib/mock/data.ts` in all 12 checkouts (never sent over the network per a fork's changelog) | Datadog | reported (weak: also mock data) |
-| `artex-i21861-canary` | HTTP user agent / marker | CloudTrail; `i21861` is an ARTEX intent id (`i<N>` from `exploration_nodes.id`) | Datadog | reported |
-| `Mozilla/5.0 ARTeX` | HTTP user agent | Cognito `SignUp` calls in CloudTrail | Datadog | reported |
-| `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ARTeX-authorized-pentest` | HTTP user agent | CloudTrail | Datadog | reported |
-| `Mozilla/5.0 (X11; Linux x86_64) artex-verify/1.0` | HTTP user agent | CloudTrail | Datadog | reported |
+| `artex-pentest/1.0` | HTTP user agent | User agent of HTTP requests in Datadog AWS CloudTrail and web logs | Datadog (read in full), SentinelOne | reported |
+| `artex-readonly/1.0` | HTTP user agent | User agent of HTTP requests in CloudTrail | Datadog (read in full) | reported |
+| `artex-audit/1.0` | HTTP user agent | User agent of HTTP requests in CloudTrail | Datadog (read in full) | reported |
+| `artex-verify/1.0` | HTTP user agent | User agent of HTTP requests in CloudTrail | Datadog (read in full) | reported |
+| `artex-spawn/1` | HTTP user agent | User agent of HTTP requests in CloudTrail | Datadog (read in full) | reported |
+| `ARTEX-worker/1.0` | HTTP user agent | Listed in Datadog IOC table; also exists as mock data in `web/src/lib/mock/data.ts` in all 12 checkouts (never sent over the network per a fork's changelog) | Datadog (read in full) | reported (weak: also mock data) |
+| `artex-i21861-canary` | HTTP user agent / marker | CloudTrail; `i21861` is an ARTEX intent id (`i<N>` from `exploration_nodes.id`) | Datadog (read in full) | reported |
+| `Mozilla/5.0 ARTeX` | HTTP user agent | Cognito `SignUp` calls in CloudTrail | Datadog (read in full) | reported |
+| `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ARTeX-authorized-pentest` | HTTP user agent | CloudTrail | Datadog (read in full) | reported |
+| `Mozilla/5.0 (X11; Linux x86_64) artex-verify/1.0` | HTTP user agent | CloudTrail | Datadog (read in full) | reported |
 | `artex-auth-pentest` | HTTP user agent | FBI PSA I-120526-PSA, 5 Dec 2026 | reported |
-| `ReconProbe/1.0` | HTTP user agent | Password-spraying activity against Entra and Okta sign-in flows; one-second-cadence bursts switching UAs per burst | Wiz (via secondary summaries) | reported (Wiz; host refused, from search summaries) |
+| `ReconProbe/1.0` | HTTP user agent | Password-spraying activity against Entra and Okta sign-in flows; one-second-cadence bursts switching UAs per burst | Originally attributed to Wiz via search summaries | not confirmed (not found in either Wiz page read in full; Storm-0940 Wiz page host-refused; original attribution from search summaries only) |
 | `azure-toolkit/1.0` | HTTP user agent | User agent of sign-ins and Graph API activity through ConnectWise apps, in Entra SPN sign-in logs | Microsoft Oct 21 | reported |
 | `artex-wtest` | GitHub branch name | Not a user agent; S-RM found disposable GitHub branches named `artex-wtest-<number>` with readme files containing the string `probe` | S-RM (via search summaries; host refused) | reported (S-RM; not confirmed from primary) |
 | `artex-probe-*` | File-naming pattern | Probe files with five-digit, somewhat-incremental numbers; similar numeric markers in dropped file names, account names, passwords and email subjects | GTIG (read in full) | reported |
 | `ArtexProbe` | Account-naming pattern | Created accounts include `ArtexProbe` in the name, with plaintext passwords | GTIG (read in full) | reported |
 | `cl1217.jsp`, `f1219a.jsp`, `z1219.jsp` | Web-shell file names | Ephemeral, somewhat-incremental names from one MySQL log-poisoning case; each ran a different command | GTIG (read in full) | reported |
+| `artex-agent` | HTTP user agent | Sent during ARTEX calls against stolen AWS keys in Dragos canary accounts | Dragos (read in full; see `dragos.md`) | reported |
+| `artex-judge-r121` | HTTP user agent | Sent during ARTEX calls against stolen AWS keys in Dragos canary accounts; `r121` suffix may be a run or revision number | Dragos (read in full; see `dragos.md`) | reported |
+| `pentest-probe-i5938/1.0` | HTTP user agent | Scanner UA (12,813 requests) against Bitrise; the `i5938` is an intent id | Bitrise (read in full) | reported |
+| `norma/0.4` | HTTP user agent | Web-fetch client of the norma agent SDK; seen on all three Bitrise source addresses (8 + 5 + 38 requests) | Bitrise (read in full); also read in source (`third_party/norma/tool/webfetch.go`) | reported |
+| `Mozilla/5.0 (compatible; authorized-pentest/<target>-readonly)` | HTTP user agent pattern | Scanner UA pattern embedding the target's name; at Bitrise: `authorized-pentest/bitrise-readonly` (1,074 requests) | Bitrise (read in full) | reported |
+| `bitrise-pentest-probe/1.0 (authorized read-only)` | HTTP user agent | Scanner UA embedding the target's name (159 requests) | Bitrise (read in full) | reported |
 
 ---
 
@@ -137,6 +145,28 @@ These are campaign-specific indicators, not framework fingerprints.
 | Symbol | `github.com/Autumn-27/artex/server.verifyCaptcha` | Injected function (0 hits in upstream source) |
 | Endpoint | `POST /api/auth/login` with `captcha = "!<cmd>"` | Unauthenticated root RCE |
 | Response | `{"captcha": "验证码错误"}` | Decoy response for non-`!` captcha values |
+
+### Wiz ARTEX-Harvester and Black October (Wiz, Nov 2026)
+
+Wiz publishes a large IOC table of IP addresses observed conducting attacks using agentic
+offensive frameworks (over 60 addresses across providers including HostPapa, LIGHT NODE,
+RouterHosting, CTG Server, Tencent Cloud, Oracle Cloud, Alibaba Cloud, China Unicom and
+others). The full CSV is available from the `wiz-research-iocs` repository. Three IPs are
+labelled "ARTEX operator host": `68.68.250[.]114`, `192.238.246[.]157` and
+`104.207.150[.]173` (reported, Wiz, 23 November 2026). Wiz also notes that Censys counted
+more than 1,400 exposed ARTEX consoles in early November (reported, Wiz citing Censys).
+
+### Bitrise incident (Bitrise, Nov 2026)
+
+| Type | Value | Context |
+|---|---|---|
+| IP | `95.40.73[.]129` | Discovery and tests, AWS HK (36,698 requests, Oct 25--27) |
+| IP | `185.197.251[.]16` | Noise generation, Contabo DE (11 probe sign-ups, Oct 30) |
+| IP | `118.100.234[.]120` | Customer phase and return, TM Technology KL (48,084 requests Nov 12; returned Nov 18) |
+| IP | `74.211.97[.]67` | Primary operations host, Cluster Logic LA (Nov 12--14) |
+| IP | `74.82.199[.]230` | One late sign-up, Cluster Logic (linked by hosting provider only) |
+| UA | `norma/0.4` | Web-fetch client of the norma agent SDK |
+| UA | `pentest-probe-i5938/1.0` | Scanner UA (12,813 requests) |
 
 ### eSentire NemesIIS campaign (eSentire, 10 Dec 2026)
 
@@ -261,10 +291,9 @@ Checked against the data tables and parsers at the current commit.
 |---|---|
 | `artex-auth-pentest` (UA) | FBI PSA (ic3.gov refused) |
 | `artex-wtest` (GitHub branch name) | S-RM (host refused); from search summaries |
-| Sophos IP `85.202.161[.]25` | Sophos page not read (HTTP/2 stream errors); IP not found in any search result for the Sophos report; search summaries name `45.249.89[.]172` as the second operator host instead |
+| Sophos IP `85.202.161[.]25` | Sophos page not read (empty replies HTTP/1.1, HTTP/2 stream errors; tried both protocols 16 Dec 2026); IP not found in any search result for the Sophos report; search summaries name `45.249.89[.]172` as the second operator host instead |
 | `congdonglinux/artex` Docker image | From CSA and SocRadar advisories; not confirmed from primary |
-| Datadog user agents (`artex-pentest/1.0`, etc.) | Datadog host later refused; read Oct 2026 |
-| `ReconProbe/1.0` (UA) | Wiz (host refused); from search summaries only |
+| `ReconProbe/1.0` (UA) | Not found in either Wiz page read in full (`wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn` and `wiz.io/blog/agentic-attacks-artex-offensive-ai-frameworks`); not found in the Datadog or Bitrise pages read in full; the Storm-0940 Wiz page (`wiz.io/blog/artex-in-the-wild-storm-0940-...`) is host-refused; original attribution was from search summaries only |
 
 ---
 
@@ -288,5 +317,9 @@ Same as `incidents.md` Sources table, plus:
 | L | slopMop | `internal/exposure/exposures.json` (grepped) | -- |
 | M | slopMop | `internal/parse/bash.go` (grepped) | -- |
 | N | slopMop | `internal/parse/python.go` (grepped) | -- |
-| O | Wiz | Secondary summaries (host refused) | English |
+| O | Wiz (R. McCarthy, H. Ramati) | `https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn` (read in full) | English |
 | P | S-RM | Secondary summaries (host refused) | English |
+| Q | Wiz (R. McCarthy, H. Ramati) | `https://www.wiz.io/blog/agentic-attacks-artex-offensive-ai-frameworks` (read in full) | English |
+| R | Bitrise | `https://bitrise.io/artex-incident-report` (read in full) | English |
+| S | Datadog Security Labs | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` (read in full) | English |
+| T | Dragos Inc. (HD Moore) | `https://www.dragos.com/blog/ai-supply-chain-security-canary-tokens` (read in full; see `dragos.md`) | English |

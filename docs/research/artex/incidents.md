@@ -108,8 +108,9 @@ paths, no staging folder details in the secondary summaries accessible to this s
 2 December 2026 (exposed-server analysis).
 **URL (Microsoft):** `https://www.microsoft.com/en-us/security/blog/2026/11/06/artex-abuse-expands-as-cybercriminals-target-financial-sector/`
 **URL (Sophos):** `https://www.sophos.com/en-us/blog/backstage-at-an-artex-financial-campaign`
-(not read; host returns HTTP/2 stream errors; details confirmed from search summaries of Sophos
-CTU report, published 2 December 2026)
+(not read; host returns empty replies with HTTP/1.1 and HTTP/2 stream errors; tried both
+protocols on 16 December 2026; details confirmed from search summaries of Sophos CTU report,
+published 2 December 2026)
 **Language:** English.  **Standing:** Microsoft post reported (read in full); Sophos details
 reported (from search summaries of the Sophos CTU report; Sophos page not read directly).
 **Victims and scale:** Southeast Asian financial institutions, plus a smaller number of large
@@ -177,9 +178,9 @@ indicators. No specific victim organisations are named. The Sophos page itself w
 
 ## 4. Datadog: ARTEX in AWS environments
 
-**Publisher:** Datadog Security Labs, October 2026.
+**Publisher:** Datadog Security Labs, 9 November 2026.
 **URL:** `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/`
-**Language:** English.
+**Language:** English.  **Standing:** reported (read in full).
 **Victims and scale:** cryptocurrency firms, hedge funds and financial institutions
 (targets inferred from CloudWatch search terms).
 
@@ -227,11 +228,26 @@ indicators. No specific victim organisations are named. The Sophos page itself w
 PreSignUp failed with error Invalid tenant domain: api[.]github[.]com.
 PreSignUp failed with error Invalid tenant domain: example[.]com
 PreSignUp failed with error tenantId does not match tenant domain.
+PreSignUp failed with error Invalid tenantDomain format: hxxps[://]artex-hqheizfk[.]invalid/x.
 Attributes did not conform to the schema: Type for attribute {custom:isAdmin} could not be determined
 ```
 
+**Additional detail (from the Datadog report):** Datadog found hundreds of internet-exposed
+ARTEX consoles, often in Mandarin. The post describes the platform's LLM-provider support
+(`openai`, `openai-responses`, `anthropic` request formats), the planner-and-worker design
+(three workers at a time by default, planner heartbeat of at least 10 minutes), the
+exploration-graph structure (tasks, goals, intents, facts, findings, hints, digests), command
+interception rules, the global asset blocklist (`.gov`, `.gov.cn`, `.edu`, `.edu.cn` by
+default), and the core API routes (`/tasks`, `/exploration/findings`, `/exploration/graph`,
+`/exploration/intents`, `/traffic`, `/companies`, `/llm/profiles`, `/llm/pool`, `/intercept`,
+`/mcp`, `/skills`, `/agents`, `/notify`). Datadog also observed the placeholder-key probing
+habit against S3, consistent with the Wiz report (reported).
+
+Every `FilterLogEvents` call was set with `limit: 1000`, below the API's 10,000-event maximum;
+Datadog notes this constant appears across sessions (reported).
+
 **What the report does not say:** no file hashes, no staging-folder paths, no specific victim
-names, no event counts or exact timing beyond "October 2026".
+names.
 
 ---
 
@@ -253,7 +269,7 @@ systems hosting them (counts vary by source).
 - Guardrails were triggered only by Anthropic's Claude Opus 5.5, after which the operator
   switched to more permissive models.
 
-**Console page titles observed (from Datadog):**
+**Console page titles observed (from Datadog, read in full):**
 
 - `ARTEX — 自主渗透测试控制台`
 - `ScopeWeaver — Autonomous Penetration Testing Console`
@@ -267,27 +283,78 @@ attribution beyond "cybercriminal operators"; the counts of live panels vary acr
 
 ## 6. Bitrise incident
 
-**Publisher:** Bitrise, October--November 2026 (report v1.6, 19 November 2026).
+**Publisher:** Bitrise (Arpad Kun, Imre Szvorenyi), report v1.7, 19 November 2026 (updated
+4 December 2026).
 **URL:** `https://bitrise.io/artex-incident-report`
-**Language:** English.
-**Victims and scale:** Bitrise itself; files in 15 customer workspaces improperly accessed.
+**Language:** English.  **Standing:** reported (read in full).
+**Victims and scale:** Bitrise itself; files in 15 customer workspaces improperly accessed;
+150 contact email addresses from an internal dashboard read.
 
-### Attack chain (from secondary summaries)
+### Attack chain (from the Bitrise report)
 
-| Stage | Observed behaviour | Timing | ATT&CK |
+| Stage | Observed behaviour | Timing (UTC) | Artefact / indicator | ATT&CK |
+|---|---|---|---|---|
+| Reconnaissance | 36,698 requests to 20+ hostnames from `95.40.73[.]129` (AWS, HK); five throw-away accounts; SSRF confirmed against an internal URL-fetching service (`/_i6084_probe_missing` canary) | 25 Oct 01:43 -- 27 Oct 16:10 | UAs `pentest-probe-i5938/1.0` (12,813 req), `curl/7.88.1`, `authorized-pentest/bitrise-readonly`, `Fuzz Faster U Fool v2.3.0`; `norma/0.4` (8 req) | T1595 |
+| Noise | 11 probe-named sign-ups from `185.197.251[.]16` (Contabo, DE), including `pqprobe386873`, `probe387344` and 9 `pqp<digits>` accounts (never confirmed) | 30 Oct 19:01 -- 21:09 | Usernames match `^(pqprobe\|pqp\|probe)\d{6,10}$` | T1078 |
+| Reconnaissance | Returned from `118.100.234[.]120` (TM Technology, KL); 48,084 requests in ~6 hours on 12 Nov; ffuf fuzzing; tested IDOR on signing-file API (every cross-tenant request refused) | 10 Nov 10:30 -- 12 Nov 19:08 | App name `idor-probe-812`; `norma/0.4` (5 req); tested hostname `zzq-random-nonexist-9182` | T1595 |
+| Credential theft | A build printed its machine's startup script containing a long-lived cloud key (metrics-only); the key was in use from the attacker's address ~17 minutes later | 12 Nov 15:10:36 | Banner `=== I871C START`; build apps `i871-probe`, `i901a`, `i901b` | T1552.001 |
+| Initial access | Sign-in to a dormant internal test bot account (created 2018, last used Nov 2022) without MFA | 13 Nov 11:46:48 | 3 sign-ins in 20 seconds from `74.211.97[.]67` (Cluster Logic, LA) | T1078 |
+| Credential access | Revealed CI secrets by exact name: `BITRISE_API_TOKEN` at 11:55:29, cloud storage credential at 11:55:43, `GITHUB_TOKEN` at 11:55:49; 29 distinct secret-value paths in ~30 min | 13 Nov 11:55:29 -- 12:25:58 | Secrets not marked protected; masked but revealable | T1552.001 |
+| Credential use | Cloud service-account keys in use from the attacker's address ~2 min after first credential reveal; 396/454 successful calls for one key (Terraform project) | 13 Nov 11:57:25 | `Python-urllib/3.12`, `curl/7.88.1` | T1078.004 |
+| Collection | Downloaded up to 81 Apple signing files (.p12, .p8, keystores) from cloud storage; read certificate passphrases from CI secrets | 13 Nov 11:59:22 | Google Cloud `storage.objects.get` | T1005 |
+| Collection | Read ~870 build logs from Bitrise's own apps and 13 customer diagnostic logs (May 2026) | 13 Nov 12:22 -- 17:33 | Build-log API and signed storage URLs | T1530 |
+| Lateral movement | Used an engineer's API token to reach 20+ internal workspaces; 1,842 single-secret requests answered HTTP 200 on 385 internal apps (upper bound) | 13 Nov 12:23:03 -- 17:28:05 | | T1078.004 |
+| Collection | Read Employee Hub (internal dashboard) code, settings and data store via edge provider API (37 read requests); later used its access key to read a 150-entry customer contact list (28 calls in 76 s, 4 queries) | 13 Nov 12:54:10 -- 17:54:25 | Contact list: 150 email addresses (92 individual, 52 shared mailbox, 6 unclassified), customer names, trial/renewal dates | T1213 |
+| Credential access | Sandbox project key: 957/1,040 successful calls; 44 distinct secrets read (123 `AccessSecretVersion` calls); all sandbox credentials, no production secrets; also read Terraform state for test environments | 13 Nov 15:05:11 -- 19:53:30 | Google Secret Manager | T1555 |
+| Lateral movement | Cloned 28 private Bitrise repositories (deploy keys, bot token, internal GitHub App key); one push changed nothing | 13 Nov 15:05:45 -- 20:30:23 | GitHub audit log: `git.clone`, `git.push` | T1213.003 |
+| Collection | Organisation-wide infrastructure key (created 2022): 2,183/2,779 successful calls across 502 cloud projects; 236 production Terraform state files downloaded | 13 Nov 19:47:02 | | T1530 |
+| Execution | 85 commands run through an internal automation platform (data reads and network probing; no configuration changes observed) | 13 Nov 19:48:18 -- 22:08:51 | Platform reachable from the internet with an API token | T1059 |
+| Persistence | Used Bitrise GitHub App private key: installation listing, token created for Bitrise's installation, repository listing; 7-minute window (20:46:15--20:53:12) | 13 Nov 20:46:15 | `GET /app`, `POST /app/installations/{id}/access_tokens` | T1098 |
+| Detection | Bitrise engineer identified suspicious cloud-key use from unknown address | 13 Nov 16:50 | Escalated to security team at 16:59 | -- |
+| Containment | Platform-wide shutdown triggered; switched off at 20:34 | 13 Nov 20:26 | | -- |
+| Containment | All 919 cloud service-account keys revoked; ~25,000 tokens revoked in total; Bitrise GitHub App key replaced at 20:53:12; build infrastructure rebuilt from trusted sources | 13--17 Nov | | -- |
+| Return | Attacker returned for 55 min; replayed old accounts, cloud key, app identifiers, a secret name, an exact Terraform state path; 19 Google Cloud requests all denied; 9 sign-in attempts all refused; created account `i3694canary` (never confirmed, banned); tarpit (deliberately slowed responses) | 18 Nov 20:24:10 -- 21:19:55 | | -- |
+
+**Source addresses (from the Bitrise report):**
+
+| IP | Network | Role | Confidence |
 |---|---|---|---|
-| Reconnaissance | ARTEX scanner traffic, 25 Oct -- 12 Nov | Three weeks of scanning | T1595 |
-| Initial access | Sign-in to a dormant internal test bot account lacking MFA | 13 Nov 11:46:48 UTC | T1078 |
-| Lateral movement | Using stolen cloud keys, moved through signing files, source code and infrastructure state | Minutes after sign-in | T1078.004 |
-| Detection | Bitrise detected the activity | 13 Nov 16:32 UTC | -- |
-| Containment | Platform shut down; 919 cloud service-account keys revoked | 13 Nov 20:34 UTC | -- |
-| Return attempt | Attacker returned on 18 Nov; every access attempt refused | 18 Nov | -- |
+| `95.40.73[.]129` | AWS, AS16509, HK | Discovery and tests (36,698 requests) | High |
+| `185.197.251[.]16` | Contabo, DE | Noise generation (11 probe sign-ups) | Low |
+| `60.173.247.xxx` | China Telecom, AS4134 | Possibly related (7 sign-ups in 32 s) | Low |
+| `118.100.234[.]120` | TM Technology, AS4788, KL | Customer phase and Nov 18 return (48,084 requests on 12 Nov) | High |
+| `74.211.97[.]67` | Cluster Logic, AS25820, LA | Primary operations host | High |
+| `74.82.199[.]230` | Cluster Logic | One late sign-up (linked by hosting provider only) | Low |
 
-**Signals:** the scanner traffic self-identified as an authorised pentest, consistent with
-ARTEX's default system-prompt assertion.
+**User agents (from the Bitrise report):**
 
-**What the report does not say:** the operator's identity is not established; no published
-IOCs; the extent of agent versus human decision-making is not stated.
+- `pentest-probe-i5938/1.0` (12,813 requests)
+- `Mozilla/5.0 (compatible; authorized-pentest/bitrise-readonly)` (1,074 requests)
+- `Fuzz Faster U Fool v2.3.0` (819 requests)
+- `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) research-readonly` (457 requests)
+- `Mozilla/5.0 (research; read-only; pentest)` (383 requests)
+- `Mozilla/5.0 (compatible; authorized-security-research)` (369 requests)
+- `bitrise-pentest-probe/1.0 (authorized read-only)` (159 requests)
+- `pentest-probe-readonly/1.0 (authorized read-only baseline)` (76 requests)
+- `norma/0.4` (8 from HK, 5 from KL, 38 from LA)
+- `recon` (on a GitHub REST call with a stolen App key)
+
+**Key figures (from the Bitrise report):**
+
+- 10 min 37 s from sign-in to the dormant account to the first cloud key in use.
+- 8,725 cloud audit-log entries from the attacker's addresses through 14 Nov, across
+  72 identities (18 with at least one successful call).
+- Bitrise publishes the intent-counter sequence from `i871` (12 Nov) through `i3694`
+  (18 Nov), with the October counter (`i5938`, `i6084`) higher than the November one,
+  consistent with separate or reinstalled ARTEX databases. The username regex Bitrise
+  publishes is `^i\d{3,5}[a-z-]{0,12}$`. See `intent-identifiers.md` for the full
+  intent-identifier analysis.
+
+**What the report does not say:** which language model drove the agents; who the operator is;
+where the dormant account's password came from (no reset was requested, no SSO identity was
+linked). Bitrise withholds the email address used to register `i3694canary` because "nothing
+shows the attacker controlled those mailboxes" (reported). The report publishes 77 indicators
+(29 new in v1.7).
 
 ---
 
@@ -413,6 +480,23 @@ The NemesIIS campaign itself is documented in `/home/user/slopMop/docs/research/
 to ARTEX. The individual commands from the 211-command session are partly published in the
 appendix, with application-specific folder names redacted. eSentire does not name the LLM
 backend used by the ARTEX panel operator.
+
+---
+
+## 9A. Dragos: AI supply-chain canary-token study
+
+**Publisher:** Dragos Inc. (HD Moore), 19 November 2026.
+**URL:** `https://www.dragos.com/blog/ai-supply-chain-security-canary-tokens`
+**Language:** English.  **Standing:** reported; full analysis in `dragos.md`.
+
+Dragos seeded approximately two million prompts with canary credentials across AI inference
+providers over five months (July--November 2026). It found attackers actively copying prompt
+traffic from three separate AI hosting providers. One attacker, after progressing through
+manual scripts and Boto3, adopted ARTEX from 1 November 2026. ARTEX "did very little" in
+Dragos's bait accounts: a handful of calls to confirm whether stolen AWS keys were still
+live. The CloudTrail `userAgent` field recorded two previously unpublished ARTEX user agents:
+`artex-agent` and `artex-judge-r121` (reported, Dragos; see `indicators.md` section 2 and
+`dragos.md` for the full chain).
 
 ---
 
@@ -699,7 +783,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 | Initial access | Password spray | 151,000+ failures at 2,900/min from 144.172.64[.]99 | Entra `SigninLogs` | T1110.003 | Microsoft Oct 21 |
 | Initial access | OAuth app credential abuse | App IDs, UA `azure-toolkit/1.0` | Entra SPN sign-in logs | T1078.004, T1199 | Microsoft Oct 21 |
 | Initial access | Cognito self-registration | `SignUp`, `InitiateAuth` calls with `Mozilla/5.0 ARTeX` | CloudTrail, Cognito | T1078 | Datadog |
-| Initial access | Dormant account without MFA | Sign-in to test bot account | Application sign-in logs | T1078 | Bitrise |
+| Initial access | Dormant account without MFA | Sign-in to test bot account (created 2018, last used Nov 2022); 3 sign-ins in 20 s | Application sign-in logs | T1078 | Bitrise |
 | Initial access | Anonymous file upload, SSRF | Web request payloads | Web server logs | T1190 | FBI FLASH, Microsoft Nov 25 |
 | Discovery | Graph reconnaissance | Entra audit: identity, group, role enumeration | `GraphAPIAuditEvents` | T1087.004 | Microsoft Oct 21, Nov 25 |
 | Discovery | AWS enumeration after Cognito exchange | `ListBuckets`, `ListSecrets`, `DescribeLogGroups`, etc. (all denied) | CloudTrail | T1580 | Datadog |
@@ -724,7 +808,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 | AI-agent signal | Model-generated user agents carrying ARTEX labels | `artex-pentest/1.0` and siblings (not in source code) | Web server logs, CloudTrail | -- | Datadog, SentinelOne, findings.md s4 |
 | AI-agent signal | Intent number in object names | `artex-i21861-canary` (the `i<N>` is an ARTEX intent id) | CloudTrail | -- | Datadog |
 | AI-agent signal | Cadence: hundreds of requests in minutes | 100+ distinct paths with 50+ errors in 1 min; 211 commands in 21 min; 27 events in 23 s | Web server, IIS logs, CloudTrail | -- | Microsoft Nov 25, eSentire (read in full), GTIG |
-| AI-agent signal | Authorised-pentest self-identification | Scanner traffic labelled "authorized pentest" | Web server logs | -- | Bitrise |
+| AI-agent signal | Authorised-pentest self-identification | UAs `authorized-pentest/bitrise-readonly`, `bitrise-pentest-probe/1.0 (authorized read-only)`, `pentest-probe-readonly/1.0 (authorized read-only baseline)`, `authorized-security-research` | Web server logs | -- | Bitrise (read in full) |
 | AI-agent signal | Adaptive error correction | Retrying failed ARM requests with corrected API versions (~28--80 s between attempts) | ARM activity logs | -- | Microsoft Nov 5 |
 | AI-agent signal | Probe and account naming | Account names with `ArtexProbe`, incrementing numeric markers in file names, passwords and email subjects | AD audit, file system | -- | GTIG |
 
@@ -736,11 +820,11 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 |---|---|---|---|---|---|
 | 1 | Microsoft | 21 Oct 2026 | `https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/` | English | Yes |
 | 2 | Microsoft | 25 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/` | English | Yes |
-| 3 | Datadog Security Labs | Oct 2026 | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` | English | Yes (host later refused) |
+| 3 | Datadog Security Labs | 9 Nov 2026 | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` | English | Yes |
 | 4 | CrowdStrike | 10 Dec 2026 | CrowdStrike blog (host refused) | English | No |
-| 5 | Sophos CTU | 2 Dec 2026 | `https://www.sophos.com/en-us/blog/backstage-at-an-artex-financial-campaign` | English | No (host returns HTTP/2 stream errors; details confirmed from search summaries) |
+| 5 | Sophos CTU | 2 Dec 2026 | `https://www.sophos.com/en-us/blog/backstage-at-an-artex-financial-campaign` | English | No (host returns empty replies with HTTP/1.1 and HTTP/2 stream errors; tried both protocols 16 Dec 2026; details from search summaries) |
 | 6 | Check Point Research | 5 Nov 2026 | secondary summaries (host refused) | English | No |
-| 7 | Bitrise | 19 Nov 2026 | `https://bitrise.io/artex-incident-report` (host refused) | English | No |
+| 7 | Bitrise | 19 Nov 2026 (v1.7, 4 Dec) | `https://bitrise.io/artex-incident-report` | English | Yes |
 | 8 | Eye Security | ~20 Nov 2026 | `https://eye.security/blog/ai-vs-ai-artex-autonomous-attack-incident-response/` (host refused) | English | No |
 | 9 | Ferentin | 17 Nov 2026 | `https://www.ferentin.com/blog/artex-agentic-pentest-defense-in-depth/` (host refused) | English | No |
 | 10 | eSentire TRU | 10 Dec 2026 | `https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity` | English | Yes |
@@ -761,6 +845,9 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 | 25 | Microsoft | 6 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/06/artex-abuse-expands-as-cybercriminals-target-financial-sector/` | English | Yes |
 | 26 | Wiz | Oct 2026 | `https://www.wiz.io/blog/artex-in-the-wild-storm-0940-expands-targeting-of-it-and-software-vendors` (host refused) | English | No |
 | 27 | S-RM | 2026 | `https://www.s-rminform.com/latest-thinking/artex-in-the-wild-lessons-from-responding-to-agentic-ai-attacks` (host refused) | English | No |
+| 28 | Wiz (R. McCarthy, H. Ramati) | 25 Nov 2026 | `https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn` | English | Yes |
+| 29 | Wiz (R. McCarthy, H. Ramati) | 23 Nov 2026 | `https://www.wiz.io/blog/agentic-attacks-artex-offensive-ai-frameworks` | English | Yes |
+| 30 | Dragos Inc. (HD Moore) | 19 Nov 2026 | `https://www.dragos.com/blog/ai-supply-chain-security-canary-tokens` | English | Yes (see `dragos.md`) |
 
 ---
 
@@ -771,15 +858,13 @@ The following claims rest on sources whose primary pages were not read:
 | Claim | Source | Why not confirmed |
 |---|---|---|
 | VAPOR PANDA: 290 organisations in 60 countries; 9 confirmed post-exploitation; under $3,000 cost; DeepSeek as primary LLM | CrowdStrike | Host refused |
-| Sophos exposed-server IP `85.202.161[.]25` | Sophos | Sophos page not read (HTTP/2 stream errors); IP not found in any search result for the Sophos report; search summaries name a second operator host at `45.249.89[.]172` instead |
+| Sophos exposed-server IP `85.202.161[.]25` | Sophos | Sophos page not read (empty replies HTTP/1.1 and HTTP/2 stream errors; tried both protocols 16 Dec 2026); IP not found in any search result for the Sophos report; search summaries name a second operator host at `45.249.89[.]172` instead |
 | Sophos: 39 subdomains mapped in one engagement | Secondary aggregators | Not found in search summaries of the Sophos report |
 | Sophos: LLM backends DeepSeek, GPT-4o-mini, GPT-5-mini via key proxy | Secondary aggregators | Not found in any search result for the Sophos report |
 | Check Point: 1,608 live panels out of 2,557; 36 billion tokens; $700--$1,500; Anthropic Claude Opus 5.5 guardrails | Check Point | Host refused |
-| Console page titles (`ARTEX — 自主渗透测试控制台` etc.) attributed to Datadog | Datadog | Host later refused; read Oct 2026 |
 | Eye Security: 496,000 requests; 9,251 requests/minute; gift-card goal | Eye Security | Host refused |
 | Ferentin: nine-hour attack; 126 registration attempts over six hours | Ferentin | Host refused |
 | eSentire unlabelled session: the individual commands from the 211-command appendix have application-specific names redacted | eSentire | Names redacted in the published appendix |
-| Bitrise: 15 customer workspaces; 919 cloud keys revoked; scanner self-identified as authorised pentest | Bitrise | Host refused |
 | FBI FLASH: entry points list; FBI PSA: 102 addresses, `artex-auth-pentest` UA, LLM endpoints | FBI (ic3.gov) | Host refused |
 | CISA + CCCS joint alert: specific framework names and incident scope | CISA (cisa.gov) | Host refused |
 | JPCERT/CC: "145 servers targeted, 2 confirmed compromised" | JPCERT/CC | Not found in advisories at260030 or at260039 (both read); secondary search summaries of the December Eyes blog describe a 330-server investigation and traces on 3 servers, not 145/2; the Eyes blog at `blogs.jpcert.or.jp` is not reachable from this session |

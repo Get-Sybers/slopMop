@@ -65,12 +65,14 @@ id in "callbacks, DTD files, webshells, and test accounts" (reported, Wiz, 25 No
 |---|---|---|---|---|
 | `i3694canary` | Account name (username) at registration | Bitrise application log; `account created` event | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
 | `i3694canary` registered "with a new personal Gmail address" | Account-plus-email: the account carries an email address whose local part is not published | Bitrise sign-up endpoint | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
-| `artex-i21861-canary` | User-Agent string | Cognito `SignUp` and subsequent API calls; CloudTrail `userAgent` field | ARTEX | Datadog Security Labs, Oct 2026 (reported, read in full) |
+| `artex-i21861-canary` | User-Agent string | Cognito `SignUp` and subsequent API calls; CloudTrail `userAgent` field | ARTEX | Datadog Security Labs, 9 Nov 2026 (reported, read in full) |
 | `i871-probe` | CI-app name created on Bitrise | Bitrise application log | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
 | `i901a`, `i901b` | CI-app names created on Bitrise | Bitrise application log | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
 | `i1040probe` | Workflow name created on Bitrise | Bitrise application log | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
 | `i1170certs`, `i1170den` | Workflow names created on Bitrise | Bitrise application log | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
 | `i1222`, `i1246net`, `i1294probe`, `i1655nodeopt` | Workflow names created on Bitrise | Bitrise application log | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
+| `pentest-probe-i5938/1.0` | User-Agent string, 12,813 requests from `95.40.73.129` | Bitrise edge request log | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
+| `/_i6084_probe_missing` | Request path fetched by Bitrise's own service in a confirmed server-side request forgery, received from its own egress address with `Go-http-client/2.0` | Bitrise edge request log | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
 | `i19ghci.yml` | GitHub Actions workflow filename | Barracuda disclosure | ARTEX | Wiz, 25 Nov 2026 (reported, read in full) |
 | `artex-i37257` | Attacker artifact name | Chainstack disclosure | ARTEX | Wiz, 25 Nov 2026 (reported, read in full) |
 | `i63c2d.py` | Persistence poller filename | Ardor disclosure | ARTEX | Wiz, 25 Nov 2026 (reported, read in full) |
@@ -124,7 +126,7 @@ intent number `21861` and the suffix `canary`. Datadog's `PreSignUp` Lambda erro
 iterating tenant-domain values, including `hxxps[://]artex-hqheizfk[.]invalid/x`. The value
 `artex-i21861-canary` is a user-agent string, not an email address; Datadog does not publish
 the email address or username used in the Cognito `SignUp` calls (reported, Datadog Security
-Labs, October 2026).
+Labs, 9 November 2026).
 
 ### The Unit 42 canary addresses and S3 key
 
@@ -307,7 +309,7 @@ one.
 | 1 | Wiz (R. McCarthy, H. Ramati) | 25 Nov 2026 | `https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn` | Yes |
 | 2 | Wiz (R. McCarthy, H. Ramati) | 23 Nov 2026 | `https://www.wiz.io/blog/agentic-attacks-artex-offensive-ai-frameworks` | Yes |
 | 3 | Bitrise | 19 Nov 2026 | `https://bitrise.io/artex-incident-report` | Yes |
-| 4 | Datadog Security Labs | Oct 2026 | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` | Yes |
+| 4 | Datadog Security Labs | 9 Nov 2026 | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` | Yes |
 | 5 | Cloud Security Alliance | 27 Nov 2026 | `https://labs.cloudsecurityalliance.org/research/csa-research-note-agentic-framework-fingerprints-detection-2/` | Yes |
 | 6 | Unit 42 (B. Magee, W. Cates) | 30 Oct 2026 | `https://raw.githubusercontent.com/PaloAltoNetworks/Unit42-timely-threat-intel/main/2026-10-30-activity-using-ARTEX-agentic-AI.txt` | Yes |
 | 7 | Huntress (M. O'Halloran, L. O'Donnell-Welch) | 7 Dec 2026 | `https://www.huntress.com/blog/detecting-artex-intrusions` | Yes |
