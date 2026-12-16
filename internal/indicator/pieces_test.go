@@ -96,6 +96,7 @@ func TestEveryPatternNamesItsPlaces(t *testing.T) {
 		"AWSKey": "kia sia", "PrivateKey": "-----begin ", "EncodedCommand": "-enc",
 		"Email": "shape", "IPv4": "shape", "Domain": "shape", "GUID": "shape", "MD5": "shape",
 		"SHA1": "shape", "SHA256": "shape", "Base64Blob": "shape",
+		"UserAgent": "shape",
 	} {
 		if got[typ] != want {
 			t.Errorf("%s is found by %q, want %q", typ, got[typ], want)

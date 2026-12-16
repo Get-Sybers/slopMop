@@ -35,6 +35,8 @@ All notable changes to this project are recorded in this file. The format follow
   Source: the same article.
 - `tools.json` names bbot (Black Lantern Security), chisel (grey), Frida (grey) and sqlmap by
   the addresses that sign their files. Source: each project's public repository.
+- `indicators.json` extracts `UserAgent` product tokens (name/version). Source: ARTEX and
+  ThreatDefence user-agent feeds.
 - The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
 - Research under `docs/research/`, read from the repositories of the frameworks and from the
   reports of incident responders, each claim with its source and its standing. `cairn`, `artex`
