@@ -2,10 +2,10 @@
 
 
 
-2026-09-08T03:12:44Z 203.0.113.77 GET /admin 404 Example Scanner/1.0 (test)
-2026-09-08T03:12:45Z 203.0.113.77 POST /login.aspx?user=a%20b&next=/home 302 Example Scanner/1.0
-2026-09-08T03:12:46Z 203.0.113.78 GET /path%E2%80%A8inject.aspx 500 -
+2026-09-08T03:12:44Z 203.0.113.77 GET 404 /admin
+2026-09-08T03:12:45Z 203.0.113.77 POST 302 /login.aspx?user=a b&next=/home
+2026-09-08T03:12:46Z 203.0.113.78 GET 500 /path%E2%80%A8inject.aspx
 
 
-2026-09-08T03:13:00Z 2001:db8::7 GET /files/../notes%0D%0ASet:x.txt 200 -
-2026-09-08T03:13:01Z 198.51.100.4 HEAD /%zz%4 - -
+2026-09-08T03:13:00Z 2001:db8::7 GET 200 /files/../notes%0D%0ASet:x.txt
+2026-09-08T03:13:01Z 198.51.100.4 HEAD - /%zz%4

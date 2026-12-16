@@ -99,7 +99,7 @@ func w3cRequest(n int, names, values []string) Request {
 		User:    header("cs-username"),
 		Method:  kept(field["cs-method"], '\\'),
 		Path:    kept(percentDecoded(field["cs-uri-stem"]), '%'),
-		Query:   kept(percentDecoded(field["cs-uri-query"]), '%'),
+		Query:   kept(queryDecoded(field["cs-uri-query"]), '%'),
 		Agent:   header("cs(user-agent)"),
 		Referer: header("cs(referer)"),
 	}

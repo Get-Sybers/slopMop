@@ -169,7 +169,7 @@ func (p pipeline) listFindings(a analysis) []finding {
 			}
 			f.files = append(f.files, path)
 			f.seen(at)
-			for _, line := range signedLines(path, s.Signed, tool) {
+			for _, line := range signedLines(path, s.Signed, s.Sent, tool) {
 				if len(f.evidence) < maxCited {
 					f.evidence = append(f.evidence, dated{cited: line, at: at})
 				}
@@ -226,8 +226,9 @@ func (p pipeline) toolFinding(tool tooling.Tool) *finding {
 }
 
 // signedLines quotes each line of a file that holds an address that signs a
-// tool, and where the text of the file is not read, the addresses it holds.
-func signedLines(path string, signed []trace.Signature, tool tooling.Tool) []cited {
+// tool, and where the text of the file is not read, the addresses it holds;
+// then each request of a log that the tool sent.
+func signedLines(path string, signed []trace.Signature, sent []trace.Sent, tool tooling.Tool) []cited {
 	var lines []cited
 	var bare []string
 	for _, sig := range signed {
@@ -242,6 +243,11 @@ func signedLines(path string, signed []trace.Signature, tool tooling.Tool) []cit
 	if len(bare) > 0 {
 		text := strings.Join(bare, ", ")
 		lines = append(lines, cited{cite: cite{path, 0}, text: text, command: text})
+	}
+	for _, r := range sent {
+		if r.Tool == tool.Name {
+			lines = append(lines, cited{cite: cite{path, r.Line}, text: r.Text, command: r.Text})
+		}
 	}
 	return lines
 }

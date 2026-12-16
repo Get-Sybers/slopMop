@@ -563,6 +563,9 @@ func corpus() []string {
 	for _, c := range victimCases {
 		lines = append(lines, c.line)
 	}
+	for _, c := range requestCases {
+		lines = append(lines, c.line)
+	}
 	return lines
 }
 
@@ -766,8 +769,15 @@ func TestShown(t *testing.T) {
 		return `{"contexts":{},"labels":` + labels + `,"activities":[{"name":"A","tactics":["Discovery"],"attack":["T1087"],"patterns":["abc"],` +
 			`"subjects":[{"label":"task","pattern":"(abc)"},{"label":"runs","pattern":"(abc)"}]}]}`
 	}
-	if _, err := decode([]byte(one(`{"task":{"column":"task name","beside":["runs"]},"runs":{"column":"command","after":true}}`))); err != nil {
+	if _, err = decode([]byte(one(`{"task":{"column":"task name","beside":["runs"]},"runs":{"column":"command","after":true}}`))); err != nil {
 		t.Fatalf("a table with labels: %v", err)
+	}
+	actor, err := decode([]byte(one(`{"runs":{"actor":true}}`)))
+	if err != nil {
+		t.Fatalf("a table with an actor: %v", err)
+	}
+	if e := actor.Detect("abc")[0].Evidence[0]; !slices.Equal(e.Subjects, []Subject{{"task", "abc"}}) || !slices.Equal(e.By, []Subject{{"runs", "abc"}}) {
+		t.Errorf("an actor's subject: subjects %q by %q, want it by itself", e.Subjects, e.By)
 	}
 	for name, labels := range map[string]string{
 		"a label of no subject":         `{"job":{"column":"job"}}`,
@@ -775,6 +785,8 @@ func TestShown(t *testing.T) {
 		"a label that is only after":    `{"task":{"after":true}}`,
 		"a label beside itself":         `{"task":{"column":"task name","beside":["task"]}}`,
 		"a label beside one of nothing": `{"task":{"column":"task name","beside":["host"]}}`,
+		"an actor with a column":        `{"runs":{"actor":true,"column":"command"}}`,
+		"an actor beside another":       `{"runs":{"actor":true,"beside":["task"]}}`,
 	} {
 		if _, err := decode([]byte(one(labels))); err == nil {
 			t.Errorf("%s: decode gave no error", name)

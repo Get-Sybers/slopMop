@@ -1,6 +1,6 @@
 // Package tooling names the known attack tooling and grey tooling by the
-// addresses that sign their files, and holds the names a protocol writes as
-// addresses; no I/O.
+// addresses that sign their files and by the user agents they send, and
+// holds the names a protocol writes as addresses; no I/O.
 package tooling
 
 import (
@@ -28,7 +28,8 @@ type toolEntry struct {
 	Software  string   `json:"software,omitempty"`
 	Grey      bool     `json:"grey,omitempty"`
 	Command   string   `json:"command,omitempty"`
-	Addresses []string `json:"addresses"`
+	Addresses []string `json:"addresses,omitempty"`
+	Agents    []string `json:"agents,omitempty"`
 }
 
 type protocolEntry struct {
@@ -47,6 +48,9 @@ type Tool struct {
 	Command string
 	// Addresses sign the files of the tool, in lower case.
 	Addresses []string
+	// Agents are texts in lower case, each of which a user agent the tool
+	// sends by default holds.
+	Agents []string
 }
 
 // Table holds the known tools and the names that read as addresses.
@@ -79,15 +83,21 @@ func decode(data []byte) (Table, error) {
 		return Table{}, errors.New("tools.json: no tools")
 	}
 	t := Table{signs: map[string][]int{}, named: map[string]bool{}}
-	names, ids, commands := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	names, ids, commands, agents := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for i, e := range doc.Tools {
 		if err := checkTool(e, names, ids, commands); err != nil {
+			return Table{}, err
+		}
+		if err := checkAgents(e, agents); err != nil {
 			return Table{}, err
 		}
 		for _, a := range e.Addresses {
 			t.signs[a] = append(t.signs[a], i)
 		}
-		t.tools = append(t.tools, Tool{Name: e.Name, Software: e.Software, Grey: e.Grey, Command: e.Command, Addresses: slices.Clone(e.Addresses)})
+		t.tools = append(t.tools, Tool{
+			Name: e.Name, Software: e.Software, Grey: e.Grey, Command: e.Command,
+			Addresses: slices.Clone(e.Addresses), Agents: slices.Clone(e.Agents),
+		})
 	}
 	protocols := map[string]bool{}
 	for _, p := range doc.Protocols {
@@ -129,8 +139,8 @@ func checkTool(e toolEntry, names, ids, commands map[string]bool) error {
 		}
 		commands[e.Command] = true
 	}
-	if len(e.Addresses) == 0 {
-		return fmt.Errorf("tools.json: %s has no addresses", e.Name)
+	if len(e.Addresses)+len(e.Agents) == 0 {
+		return fmt.Errorf("tools.json: %s has no addresses and no agents: one of the two names a tool", e.Name)
 	}
 	for j, a := range e.Addresses {
 		if !address.MatchString(a) || slices.Contains(e.Addresses[:j], a) {
@@ -138,6 +148,37 @@ func checkTool(e toolEntry, names, ids, commands map[string]bool) error {
 		}
 	}
 	return nil
+}
+
+// maxAgent is the longest text of a user agent the table holds.
+const maxAgent = 64
+
+// checkAgents validates the texts of the user agents of a tool: each in
+// lower case, on one line, given once in the table.
+func checkAgents(e toolEntry, seen map[string]bool) error {
+	for _, a := range e.Agents {
+		if a == "" || len(a) > maxAgent || a != strings.ToLower(a) || strings.TrimSpace(a) != a || strings.ContainsAny(a, "\n\r") || seen[a] {
+			return fmt.Errorf("tools.json: %s gives the agent %q, which is empty, too long, not in lower case or given twice", e.Name, a)
+		}
+		seen[a] = true
+	}
+	return nil
+}
+
+// OfAgent returns the tools a user agent shows, in the order of the table:
+// those one of whose agents it holds, whatever its case.
+func (t Table) OfAgent(agent string) []Tool {
+	if agent == "" {
+		return nil
+	}
+	lower := strings.ToLower(agent)
+	var tools []Tool
+	for _, tool := range t.tools {
+		if slices.ContainsFunc(tool.Agents, func(a string) bool { return strings.Contains(lower, a) }) {
+			tools = append(tools, tool)
+		}
+	}
+	return tools
 }
 
 // Tools returns every tool, in the order of the table.

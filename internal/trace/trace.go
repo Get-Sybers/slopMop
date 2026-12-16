@@ -17,6 +17,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/structured"
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/tooling"
+	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
 // Step is one file placed in the timeline.
@@ -37,6 +38,19 @@ type Step struct {
 	// Known the tools they show.
 	Signed []Signature
 	Known  []tooling.Tool
+	// Log is the format of the web-server log the file is, read by its
+	// requests; it is empty for any other file. Sent holds the requests of
+	// a log whose user agent is the default of a known tool.
+	Log  string
+	Sent []Sent
+}
+
+// Sent is a request whose user agent is the default of a known tool: the
+// tool, the line of the request and the request as its line.
+type Sent struct {
+	Tool string
+	Line int
+	Text string
 }
 
 // Signature is an address that signs a known tool, the first time a file
@@ -137,10 +151,26 @@ type reading struct {
 	text   string
 	// asRead is how many bytes of the text are the file as it stands, where a line has its number.
 	asRead int
+	// log holds the requests of a web-server log, whose text is a line for each.
+	log *weblog.Log
+}
+
+// IsWebLog reports whether a file is read as the requests of a web-server
+// log: a file that is no script and whose text the reader of logs recognises.
+func IsWebLog(f evidence.File, text string) bool {
+	return f.Role != evidence.Script && text != "" && weblog.Detect(text)
 }
 
 func readFile(f evidence.File, text string, script *parse.Script, formats structured.Table) reading {
 	r := reading{parsed: script, text: text, asRead: len(text)}
+	// A log is read by its requests alone: not as free text, a record of a sensor or a report.
+	if IsWebLog(f, text) {
+		if log, ok := weblog.Read(text); ok {
+			r.text, r.log = log.Text(), &log
+			r.asRead = len(r.text)
+			return r
+		}
+	}
 	if p, decoded, ok := parseReport(f, text, formats); ok {
 		r.parsed, r.text, r.asRead = &p, decoded, 0
 	}
@@ -188,12 +218,19 @@ func (s *Step) fill(r reading, tables Tables) {
 	for _, a := range s.File.Addresses {
 		s.Signed = append(s.Signed, Signature{Address: a})
 	}
-	defer s.know(tables, r.text)
+	var sent []tooling.Tool
+	shown := map[int]bool{}
+	if r.log != nil {
+		s.Log = r.log.Format
+		sent = s.send(r.log, tables.Tooling, shown)
+	}
+	defer s.know(tables, r.text, sent)
 	if r.text == "" {
 		return
 	}
 	// An activity adds its tactics to those of the commands that ran.
-	s.Activities = tables.Activities.DetectFile(s.File.Path, r.text)
+	var lines []int
+	s.Activities, lines = tables.Activities.DetectLines(s.File.Path, r.text)
 	numberLines(r.text, r.asRead, s.Activities, nil)
 	for _, a := range s.Activities {
 		for _, name := range a.Tactics {
@@ -202,9 +239,20 @@ func (s *Step) fill(r reading, tables Tables) {
 			}
 		}
 	}
-	matches := tables.Patterns.Extract(r.text)
-	numberLines(r.text, r.asRead, nil, matches)
-	matches = s.sign(r.text, matches, tables.Tooling)
+	text, known := r.text, r.asRead
+	if r.log != nil {
+		for _, n := range lines {
+			shown[n] = true
+		}
+		text = readable(r.log, shown)
+		known = len(text)
+	}
+	matches := tables.Patterns.Extract(text)
+	numberLines(text, known, nil, matches)
+	if r.log != nil {
+		matches = agents(r.log, text, matches)
+	}
+	matches = s.sign(text, matches, tables.Tooling)
 	s.Indicators = len(matches)
 	s.Matches = matches
 	if tables.Watchlist != nil {
@@ -244,11 +292,92 @@ func (s *Step) sign(text string, matches []indicator.Match, t tooling.Table) []i
 	})
 }
 
-// know names the tools the signatures show, telling two an address shares apart
-// by the names the text holds. An output a tool printed records its run, so the
+// maxSent is how many requests of a log a known tool keeps as evidence.
+const maxSent = 24
+
+// send reads the user agent of every request of a log. A request whose user
+// agent is the default of a known tool records that the tool ran against the
+// server, and shows its line. It returns the tools in the order it meets them.
+func (s *Step) send(log *weblog.Log, t tooling.Table, shown map[int]bool) []tooling.Tool {
+	of := map[string][]tooling.Tool{}
+	kept := map[string]int{}
+	var tools []tooling.Tool
+	for _, r := range log.Requests {
+		found, read := of[r.Agent]
+		if !read {
+			found = t.OfAgent(r.Agent)
+			of[r.Agent] = found
+		}
+		if len(found) > 0 {
+			shown[r.Line] = true
+		}
+		for _, tool := range found {
+			if kept[tool.Name] == 0 {
+				tools = append(tools, tool)
+			}
+			if kept[tool.Name] < maxSent {
+				s.Sent = append(s.Sent, Sent{Tool: tool.Name, Line: r.Line, Text: shortened(r.String())})
+			}
+			kept[tool.Name]++
+		}
+	}
+	return tools
+}
+
+// readable is the text of a log that is read for indicators: every request of
+// a client one of whose requests shows something. The requests of any other
+// client are those of visitors, and are read for none.
+func readable(log *weblog.Log, shown map[int]bool) string {
+	clients := map[string]bool{}
+	for _, r := range log.Requests {
+		if shown[r.Line] && r.Client != "" {
+			clients[r.Client] = true
+		}
+	}
+	return log.TextOf(func(r weblog.Request) bool {
+		return shown[r.Line] || r.Client != "" && clients[r.Client]
+	})
+}
+
+// agents adds to the indicators of a log the user agent of each request its
+// text holds, whole: what a client says of itself is read for nothing else.
+func agents(log *weblog.Log, text string, matches []indicator.Match) []indicator.Match {
+	ends := map[int]int{}
+	for line, at := 1, 0; at < len(text); line++ {
+		n := strings.IndexByte(text[at:], '\n')
+		if n < 0 {
+			n = len(text) - at
+		}
+		if n > 0 {
+			ends[line] = at + n
+		}
+		at += n + 1
+	}
+	seen := map[string]bool{}
+	for _, m := range matches {
+		seen[m.Value] = true
+	}
+	for _, r := range log.Requests {
+		end, read := ends[r.Line]
+		if !read || r.Agent == "" || seen[r.Agent] {
+			continue
+		}
+		seen[r.Agent] = true
+		matches = append(matches, indicator.Match{Type: UserAgent, Value: r.Agent, Start: end, Line: r.Line})
+	}
+	sort.SliceStable(matches, func(i, j int) bool { return matches[i].Start < matches[j].Start })
+	return matches
+}
+
+// UserAgent is the type of indicator a user agent of a log is; it is a
+// name of indicators.json, and command checks that it stays one.
+const UserAgent = "UserAgent"
+
+// know names the tools the signatures and the user agents of a log show. An
+// output a tool printed records its run, as a log of its requests does: the
 // command of the tool joins those of the file, with the line that shows it.
-func (s *Step) know(tables Tables, text string) {
-	if len(s.Signed) == 0 {
+func (s *Step) know(tables Tables, text string, sent []tooling.Tool) {
+	if len(s.Signed) == 0 && len(sent) == 0 {
 		return
 	}
 	addresses := make([]string, len(s.Signed))
@@ -262,8 +391,8 @@ func (s *Step) know(tables Tables, text string) {
 		}
 		return text != "" && strings.Contains(lower, strings.ToLower(tool))
 	}
-	s.Known = tables.Tooling.Of(addresses, names)
-	if s.File.Role != evidence.Output || s.File.Note != "" {
+	s.Known = inOrder(tables.Tooling, tables.Tooling.Of(addresses, names), sent)
+	if (s.File.Role != evidence.Output && s.Log == "") || s.File.Note != "" {
 		return
 	}
 	for _, tool := range s.Known {
@@ -276,13 +405,46 @@ func (s *Step) know(tables Tables, text string) {
 				s.Tactics = append(s.Tactics, name)
 			}
 		}
-		for _, sig := range s.Signed {
-			if slices.Contains(tool.Addresses, sig.Address) {
-				s.Commands = append(s.Commands, parse.Command{Tool: tool.Command, Line: sig.Line, Text: sig.Text})
-				break
-			}
+		if c, ok := s.shows(tool); ok {
+			s.Commands = append(s.Commands, c)
 		}
 	}
+}
+
+// shows returns the first line that shows a known tool: one that holds an
+// address that signs it, or else a request it sent.
+func (s *Step) shows(tool tooling.Tool) (parse.Command, bool) {
+	for _, sig := range s.Signed {
+		if slices.Contains(tool.Addresses, sig.Address) {
+			return parse.Command{Tool: tool.Command, Line: sig.Line, Text: sig.Text}, true
+		}
+	}
+	for _, r := range s.Sent {
+		if r.Tool == tool.Name {
+			return parse.Command{Tool: tool.Command, Line: r.Line, Text: r.Text}, true
+		}
+	}
+	return parse.Command{}, false
+}
+
+// inOrder joins the tools of the addresses and of the user agents, each
+// once, in the order of the table.
+func inOrder(t tooling.Table, signed, sent []tooling.Tool) []tooling.Tool {
+	if len(sent) == 0 {
+		return signed
+	}
+	known := slices.Clone(signed)
+	for _, tool := range sent {
+		if !slices.ContainsFunc(known, func(k tooling.Tool) bool { return k.Name == tool.Name }) {
+			known = append(known, tool)
+		}
+	}
+	order := map[string]int{}
+	for i, tool := range t.Tools() {
+		order[tool.Name] = i
+	}
+	slices.SortStableFunc(known, func(a, b tooling.Tool) int { return order[a.Name] - order[b.Name] })
+	return known
 }
 
 // maxLine is how many bytes of a line a signature keeps.
@@ -301,7 +463,11 @@ func lineBounds(text string, at int) (start, end int) {
 // maxLine bytes, never inside a rune.
 func lineAt(text string, at int) string {
 	start, end := lineBounds(text, at)
-	line := strings.TrimSpace(text[start:end])
+	return shortened(strings.TrimSpace(text[start:end]))
+}
+
+// shortened cuts a line to maxLine bytes, never inside a rune.
+func shortened(line string) string {
 	if len(line) <= maxLine {
 		return line
 	}

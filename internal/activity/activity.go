@@ -51,6 +51,9 @@ type Listing struct {
 	Beside []string `json:"beside,omitempty"`
 	// After lists a subject after the activities that acted on it, not before.
 	After bool `json:"after,omitempty"`
+	// Actor marks a label whose subject did the act and was not acted on:
+	// the client that asked a request. Such a subject is no target.
+	Actor bool `json:"actor,omitempty"`
 }
 
 type entry struct {
@@ -109,6 +112,8 @@ type Evidence struct {
 	// Text is the line without the space around it, cut to a fixed length.
 	Text     string
 	Subjects []Subject
+	// By holds the subjects of an actor's label: what did the act.
+	By []Subject
 }
 
 // Subject is what a line acts on, and what kind of thing it is.
@@ -143,6 +148,7 @@ type compiled struct {
 type subject struct {
 	label string
 	rx    *regexp.Regexp
+	actor bool
 }
 
 // pattern is a compiled expression and the literals one of which every
@@ -196,7 +202,7 @@ func decode(data []byte) (Table, error) {
 			return Table{}, fmt.Errorf("activities.json[%d] %s: no tactics", i, e.Name)
 		case len(e.Attack) == 0:
 			return Table{}, fmt.Errorf("activities.json[%d] %s: no ATT&CK technique", i, e.Name)
-		case len(e.Patterns)+len(e.Paths) == 0:
+		case len(e.Patterns)+len(e.Paths) == 0 && e.Spread == nil:
 			return Table{}, fmt.Errorf("activities.json[%d] %s: no patterns", i, e.Name)
 		case e.Context != "" && e.File != "":
 			return Table{}, fmt.Errorf("activities.json[%d] %s: a context and a file do not go together", i, e.Name)
@@ -271,7 +277,9 @@ func (t *Table) label(entries map[string]Listing) error {
 		switch {
 		case !used[name]:
 			return fmt.Errorf("%q is the label of no subject", name)
-		case e.Column == "":
+		case e.Actor && (e.Column != "" || len(e.Beside) > 0 || e.After):
+			return fmt.Errorf("%q is an actor, which is listed among no targets and takes no column", name)
+		case e.Column == "" && !e.Actor:
 			return fmt.Errorf("%q has no column", name)
 		}
 		for _, beside := range e.Beside {
@@ -281,6 +289,11 @@ func (t *Table) label(entries map[string]Listing) error {
 		}
 	}
 	t.labels = entries
+	for _, a := range t.activities {
+		for i := range a.subjects {
+			a.subjects[i].actor = entries[a.subjects[i].label].Actor
+		}
+	}
 	return nil
 }
 
@@ -415,6 +428,17 @@ func (t Table) Detect(text string) []Hit {
 // does. The paths of an entry that names a file count where the path of the
 // file, slash separated, matches it; an empty path matches none.
 func (t Table) DetectFile(path, text string) []Hit {
+	hits, _ := t.detect(path, text, false)
+	return hits
+}
+
+// DetectLines returns what DetectFile returns, and the number of every line
+// of the text, from 1 and in order, that shows an activity.
+func (t Table) DetectLines(path, text string) ([]Hit, []int) {
+	return t.detect(path, text, true)
+}
+
+func (t Table) detect(path, text string, every bool) ([]Hit, []int) {
 	joined := text
 	if strings.Contains(text, "\\\n") || strings.Contains(text, "\\\r") || strings.Contains(text, "`\n") || strings.Contains(text, "`\r") {
 		joined = continued.Replace(text)
@@ -470,6 +494,10 @@ func (t Table) DetectFile(path, text string) []Hit {
 	}
 	var hits []Hit
 	var variables vars.Set
+	var shown []int
+	if every {
+		shown = numbered(text, found)
+	}
 	for i, a := range t.activities {
 		lines := found[i]
 		if len(lines) == 0 {
@@ -482,7 +510,28 @@ func (t Table) DetectFile(path, text string) []Hit {
 		hit.Evidence = a.evidence(text, joined, lines, variables)
 		hits = append(hits, hit)
 	}
-	return hits
+	return hits, shown
+}
+
+// numbered returns the number of each line that starts at an offset some
+// activity found, from 1 and in order.
+func numbered(text string, found []map[int]bool) []int {
+	var starts []int
+	for _, lines := range found {
+		for start := range lines {
+			starts = append(starts, start)
+		}
+	}
+	slices.Sort(starts)
+	starts = slices.Compact(starts)
+	numbers := make([]int, len(starts))
+	number, counted := 1, 0
+	for i, start := range starts {
+		number += strings.Count(text[counted:start], "\n")
+		counted = start
+		numbers[i] = number
+	}
+	return numbers
 }
 
 // evidence returns the first lines of an activity. The line number is
@@ -512,7 +561,12 @@ func (a compiled) evidence(text, joined string, lines map[int]bool, variables va
 			if m == nil {
 				continue
 			}
-			if value := resolve(strings.Trim(m[1], "\"'`;,()"), variables); value != "" {
+			value := resolve(strings.Trim(m[1], "\"'`;,()"), variables)
+			switch {
+			case value == "":
+			case sub.actor:
+				e.By = append(e.By, Subject{Label: sub.label, Value: cut(value)})
+			default:
 				e.Subjects = append(e.Subjects, Subject{Label: sub.label, Value: cut(value)})
 			}
 		}

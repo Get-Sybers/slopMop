@@ -131,7 +131,7 @@
         {"header": "REGISTRY", "key": "registry", "wide": true}
       ],
       "entities": [
-        {"column": "ip", "kinds": ["ip"], "indicators": ["IPv4"]},
+        {"column": "ip", "labels": ["asked by"], "kinds": ["ip"], "indicators": ["IPv4"]},
         {"column": "host", "labels": ["host"], "kinds": ["device"], "indicators": ["Domain"]},
         {"column": "port", "labels": ["port"]},
         {"column": "url", "labels": ["url"], "indicators": ["URL", "GraphEndpoint", "AzureManagementEndpoint", "EntraLoginEndpoint", "KeyVaultEndpoint"]},

@@ -82,6 +82,21 @@ func TestClassify(t *testing.T) {
 		{"Start-ComplianceSearch", "Collection"},
 		{"New-ComplianceSearchAction", "Collection"},
 
+		// what a scanner of the web is by its name
+		{"gobuster", "Reconnaissance"},
+		{"dirb", "Reconnaissance"},
+		{"ffuf", "Reconnaissance"},
+		{"feroxbuster", "Reconnaissance"},
+		{"wfuzz", "Reconnaissance"},
+		{"dirsearch", "Reconnaissance"},
+		{"kiterunner", "Reconnaissance"},
+		{"nikto", "Reconnaissance"},
+		{"nuclei", "Reconnaissance"},
+		{"wpscan", "Reconnaissance"},
+		{"dalfox", "Reconnaissance"},
+		{"whatweb", "Discovery"},
+		{"sqlmap", "Execution"},
+
 		// case insensitive
 		{"Nmap", "Discovery"},
 		{"MIMIKATZ", "CredentialAccess"},
@@ -312,10 +327,13 @@ func TestHas(t *testing.T) {
 	if tab.Attack("Stealth") != "TA0005" || tab.Atlas("CommandAndControl") != "AML.TA0014" || tab.Attack("NoSuchTactic") != "" {
 		t.Error("a tactic's identifier is wrong")
 	}
-	if names := tab.Names(); len(names) != 13 || names[0] != "InitialAccess" || names[12] != "Impact" {
-		t.Errorf("Names() = %q, want the 13 tactics in file order", names)
+	if names := tab.Names(); len(names) != 14 || names[0] != "Reconnaissance" || names[13] != "Impact" {
+		t.Errorf("Names() = %q, want the 14 tactics in file order", names)
 	}
-	for _, name := range []string{"Discovery", "InitialAccess", "PrivilegeEscalation"} {
+	if tab.Attack("Reconnaissance") != "TA0043" || tab.Atlas("Reconnaissance") != "AML.TA0002" || tab.Severity("Reconnaissance") != Low {
+		t.Error("Reconnaissance is not TA0043 and AML.TA0002 of low severity")
+	}
+	for _, name := range []string{"Reconnaissance", "Discovery", "InitialAccess", "PrivilegeEscalation"} {
 		if !tab.Has(name) {
 			t.Errorf("Has(%q) = false, want true", name)
 		}
@@ -325,5 +343,25 @@ func TestHas(t *testing.T) {
 	}
 	if tab.Has("NoSuchTactic") || tab.Has("") {
 		t.Error("Has reports a tactic the table lacks")
+	}
+}
+
+// A scanner of the web is filed under the technique its name says: a tool
+// that asks for the paths of a wordlist, or one that looks for weaknesses.
+func TestReconnaissanceTechniques(t *testing.T) {
+	tab, err := LoadTactics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		command, technique string
+	}{
+		{"gobuster", "T1595.003"}, {"dirb", "T1595.003"}, {"ffuf", "T1595.003"}, {"feroxbuster", "T1595.003"},
+		{"wfuzz", "T1595.003"}, {"dirsearch", "T1595.003"}, {"kiterunner", "T1595.003"},
+		{"nikto", "T1595.002"}, {"nuclei", "T1595.002"}, {"wpscan", "T1595.002"}, {"dalfox", "T1595.002"},
+	} {
+		if got := tab.Classify(tt.command); !slices.Equal(got, []Place{{"Reconnaissance", tt.technique}}) {
+			t.Errorf("Classify(%q) = %v, want Reconnaissance under %s", tt.command, got, tt.technique)
+		}
 	}
 }

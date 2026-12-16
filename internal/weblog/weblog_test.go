@@ -197,6 +197,9 @@ func TestRecognition(t *testing.T) {
 		if ok != (c.format != "") || log.Format != c.format {
 			t.Errorf("%s: Read = %q %v, want %q", c.name, log.Format, ok, c.format)
 		}
+		if Detect(c.text) != ok {
+			t.Errorf("%s: Detect = %v, Read %v", c.name, !ok, ok)
+		}
 	}
 }
 
@@ -206,7 +209,8 @@ func TestDecoding(t *testing.T) {
 		{"empty query", "/a?", "/a", ""},
 		{"escapes once", "/a%2520b?x=%2541", "/a%20b", "x=%41"},
 		{"space", "/a%20b?q=one%20two", "/a b", "q=one two"},
-		{"plus stands", "/a+b?q=1+2", "/a+b", "q=1+2"},
+		{"plus is a space in the query alone", "/a+b?q=1+2", "/a+b", "q=1 2"},
+		{"an escaped plus is a plus", "/a%2Bb?q=1%2B2+3", "/a+b", "q=1+2 3"},
 		{"lower case digits", "/%2f%2e", "//.", ""},
 		{"not valid", "/%zz/%4/%", "/%zz/%4/%", ""},
 		{"line feed", "/a%0Ab", "/a%0Ab", ""},
@@ -242,15 +246,16 @@ func TestString(t *testing.T) {
 	}{
 		{"full", Request{Time: at, Client: "203.0.113.77", Method: "GET", Path: "/admin", Status: 404,
 			Agent: "Example Scanner v2.1.0-dev"},
-			"2026-09-08T03:12:44Z 203.0.113.77 GET /admin 404 Example Scanner v2.1.0-dev"},
-		{"absent values", Request{}, "- - - - - -"},
+			"2026-09-08T03:12:44Z 203.0.113.77 GET 404 /admin"},
+		{"absent values", Request{}, "- - - - -"},
 		{"query", Request{Time: at, Client: "192.0.2.1", Method: "GET", Path: "/s", Query: "q=a b&r=1", Status: 200},
-			"2026-09-08T03:12:44Z 192.0.2.1 GET /s?q=a%20b&r=1 200 -"},
+			"2026-09-08T03:12:44Z 192.0.2.1 GET 200 /s?q=a b&r=1"},
 		{"zone given in UTC", Request{Time: at.In(time.FixedZone("x", 3600)), Method: "GET", Path: "/"},
-			"2026-09-08T03:12:44Z - GET / - -"},
-		{"other white space", Request{Path: "/a\u00a0b\tc\u3000d"}, "- - - /a%C2%A0b%09c%E3%80%80d - -"},
-		{"user and referer left out", Request{User: "alice", Referer: "https://www.example.com/", Path: "/"},
-			"- - - / - -"},
+			"2026-09-08T03:12:44Z - GET - /"},
+		{"white space of the target stands", Request{Path: "/a\u00a0b c\u3000d"}, "- - - - /a\u00a0b c\u3000d"},
+		{"white space of another field is escaped", Request{Client: "a b", Method: "G\u00a0T", Path: "/"}, "- a%20b G%C2%A0T - /"},
+		{"user, referer and user agent left out", Request{User: "alice", Referer: "https://www.example.com/", Agent: "Example Client/1.0", Path: "/"},
+			"- - - - /"},
 	}
 	for _, c := range cases {
 		if got := c.r.String(); got != c.want {
@@ -268,13 +273,13 @@ func TestText(t *testing.T) {
 		want       string
 	}{
 		{"line break at the end", line("a") + "\n\n" + line("b") + "\n", 3,
-			"2026-09-08T03:12:44Z 192.0.2.1 GET /a 200 -\n\n2026-09-08T03:12:44Z 192.0.2.1 GET /b 200 -\n"},
+			"2026-09-08T03:12:44Z 192.0.2.1 GET 200 /a\n\n2026-09-08T03:12:44Z 192.0.2.1 GET 200 /b\n"},
 		{"none at the end", line("a") + "\n\n" + line("b"), 3,
-			"2026-09-08T03:12:44Z 192.0.2.1 GET /a 200 -\n\n2026-09-08T03:12:44Z 192.0.2.1 GET /b 200 -\n"},
+			"2026-09-08T03:12:44Z 192.0.2.1 GET 200 /a\n\n2026-09-08T03:12:44Z 192.0.2.1 GET 200 /b\n"},
 		{"carriage returns", line("a") + "\r\n\r\n" + line("b") + "\r\n", 3,
-			"2026-09-08T03:12:44Z 192.0.2.1 GET /a 200 -\n\n2026-09-08T03:12:44Z 192.0.2.1 GET /b 200 -\n"},
+			"2026-09-08T03:12:44Z 192.0.2.1 GET 200 /a\n\n2026-09-08T03:12:44Z 192.0.2.1 GET 200 /b\n"},
 		{"line separator stays in its line", "#Fields: cs-method cs-uri-stem\nGET /a\u2028b\n", 2,
-			"\n- - GET /a%E2%80%A8b - -\n"},
+			"\n- - GET - /a%E2%80%A8b\n"},
 	}
 	for _, c := range cases {
 		log, ok := Read(c.text)
@@ -284,6 +289,28 @@ func TestText(t *testing.T) {
 		}
 		if got := log.Text(); got != c.want {
 			t.Errorf("%s: Text = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// TextOf leaves empty the line of each request keep does not take.
+func TestTextOf(t *testing.T) {
+	log, ok := Read(combinedLog)
+	if !ok {
+		t.Fatal("the combined log is no log")
+	}
+	cases := []struct {
+		name string
+		keep func(Request) bool
+		want string
+	}{
+		{"every request", nil, log.Text()},
+		{"one client", func(r Request) bool { return r.Client == "203.0.113.77" }, "2026-09-08T03:12:44Z 203.0.113.77 GET 404 /admin\n\n\n\n"},
+		{"none", func(Request) bool { return false }, "\n\n\n\n"},
+	}
+	for _, c := range cases {
+		if got := log.TextOf(c.keep); got != c.want {
+			t.Errorf("%s: TextOf = %q, want %q", c.name, got, c.want)
 		}
 	}
 }

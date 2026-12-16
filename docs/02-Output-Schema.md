@@ -88,7 +88,7 @@ Impact
 | Summary | a count and its breakdown, `tools` with the names of the known tools; with a window of time, the row `left out`: the files outside it and what the window left out; with an image, the row `volumes`: the volumes that were read, and each volume of the image with its file system or with why it was not read | none |
 | Tactics | tactic, its ATT&CK and ATLAS identifiers, the files that show it | `intents`: the intents of those files, every one, in the order of the timeline |
 | Timeline | a block for each intent, or for each period where no file names an intent: the intent and the frameworks whose form its identifier has, or the tactics of the period, and when it ran | a row for each ATT&CK technique of its files, which an activity or a command shows: the technique, the tactic it is of and the ATLAS technique it infers, each by its identifier and its name; a row for the tools of a tactic that no technique is named for; that no technique was identified, where none was; `watchlist`: the matches of its files |
-| Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, and the addresses a binary holds |
+| Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it or the logs whose requests carry its user agent, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, the addresses a binary holds and the requests it sent |
 | Targeted, a group per kind | the value, for an address whether it is private or public, whether it is prior or discovered, the places in the scripts | `from`: the output that held a discovered value first; `what`: the script lines that name it |
 | Targeted, a group per thing the activities acted on | the thing, such as a task, an archive or a file, and the activities that acted on it; a task also with what it runs; a resource after the activities that acted on it | `what`: the lines that act on it |
 | Exposure, a group per kind, then one per service that has a group of its own | the value; where the evidence says so, what the value is, whose it is and what it is for; whether it was collected or used; the places. A password or another secret is listed by what it is first: what, collected or used, the value, the places | none |
@@ -427,7 +427,7 @@ One row per file, sorted by name in byte order.
 | `sha256` | SHA-256 of the raw bytes; empty when the file is unreadable |
 | `name_time` | the timestamp exactly as it stands in the file name; empty when there is none |
 | `note` | `binary`, `oversize`, `unreadable`, or empty; a file of an NTFS volume that its folder names and whose record cannot be read is `unreadable`, with its record and no time |
-| `known` | the known tools whose addresses the file holds, by name; empty when it holds none |
+| `known` | the known tools whose addresses the file holds, or whose user agent the requests of a log carry, by name; empty when there are none |
 | `image` | the whole path of the image the file was read from; empty for a file of a folder |
 | `volume` | the place of its volume in the image: `p1`, `vg/lv`, `p2/apfs1`, `disk`, or `[root]` and `uac` of a collection |
 | `record` | its inode, or its record of the master file table of NTFS; empty where the volume keeps none |
@@ -450,7 +450,7 @@ of an image that was made on its volume after it was last modified has the time 
 | `role` | `script`, `output` or `other` |
 | `time` | the file-name timestamp read as UTC, or else the modified time, or the creation time of a file that was brought to a volume of an image, as one ISO-8601 instant to the second; the file name's own token stays in the `file` class `name_time` |
 | `intent` | the intent the file belongs to, such as `i1042`; `null` when its path names none |
-| `tools` | the commands the file runs or records; an output that holds the addresses that sign a known tool records that the tool ran, and holds its command |
+| `tools` | the commands the file runs or records; an output that holds the addresses that sign a known tool records that the tool ran, and holds its command, and so does a log whose requests carry the user agent of one |
 | `tactics` | the tactics of those tools and of the activities |
 | `transforms` | encodings and ciphers applied |
 | `activities` | the activities the file shows, in the order of `activities.json` |
@@ -476,10 +476,10 @@ One row per activity, per distinct indicator, per tactic and per known tool.
 | `last` | the time of the latest file that shows it; `null` when none of its files has a time |
 | `attack` | on an activity, its MITRE ATT&CK techniques; on a tactic, its ATT&CK tactic; on a known tool, its identifier among the software of ATT&CK, where ATT&CK lists it; `null` on an indicator |
 | `atlas` | on an activity, its MITRE ATLAS techniques; on a tactic, its ATLAS tactic; `null` on an indicator |
-| `evidence` | on an activity, the first 24 lines that show it, in the order of the timeline; on a known tool, the first 24 lines that hold its addresses, and for a file whose text is not read the addresses it holds, with no line; `null` otherwise |
+| `evidence` | on an activity, the first 24 lines that show it, in the order of the timeline; on a known tool, the first 24 lines that hold its addresses, and for a file whose text is not read the addresses it holds, with no line, then the requests of a log it sent; `null` otherwise |
 | `what` | on an activity or a known tool, those lines as the report writes them under `what`, each with its place and every one of them; `null` otherwise |
-| `targets` | on an activity, what those lines act on, each with its kind, as the `targets` of the `report` class: `account svc; unit sync.service`; `null` otherwise |
-| `ip` | the IP addresses the lines name; on an `IPv4` indicator, its value |
+| `targets` | on an activity, what those lines act on, each with its kind, and not the client that asked a request, as the `targets` of the `report` class: `account svc; unit sync.service`; `null` otherwise |
+| `ip` | the IP addresses the lines name, and the client a request of a log was `asked by`, which is no target; on an `IPv4` indicator, its value |
 | `host` | the hosts the lines act on or name: a device, and a domain that a script names; on a `Domain` indicator, its value |
 | `port` | the ports the lines act on |
 | `url` | the URLs the lines act on or name; on an indicator that is a URL or an endpoint, its value |
@@ -508,7 +508,7 @@ Each line of `evidence` is an object.
 | `time` | the time of the file that holds the line, as the `trace` class gives it; `null` when the file has none |
 | `file` | the path of that file below the input folder |
 | `line` | the number of the line in the file; `null` in a structured output, where a record has no line |
-| `text` | the line, as it stands |
+| `text` | the line, as it stands; a request of a web-server log as `weblog.Request.String` writes it: its time in UTC, the client, the method, the status and the decoded target, which stands last with its white space; the user agent is no part of it |
 
 Sort: severity from `high` to `low`, then activities, indicators and tactics, each by name.
 
@@ -539,6 +539,11 @@ Sort: severity from `high` to `low`, then activities, indicators and tactics, ea
 - A record of a structured output has no line, so what is quoted of it is read: its first 200
   bytes, without the word the cut ended in.
 
+- A web-server log is read for indicators only in the requests of a client that shows
+  something: one of its requests carries the user agent of a known tool or shows an activity.
+  The client is an indicator of each such request, and its user agent a `UserAgent` indicator,
+  whole; what the user agent names beside, such as the site of a tool, is none. The requests of
+  every other client are those of visitors and give no indicator.
 - An `IPv4` indicator is four numbers from 0 to 255, none with a leading zero, and may end in a
   prefix length. One that begins with `0.` is none, apart from `0.0.0.0`.
 - A version number is no address. Four such numbers are left out when a fifth stands before or
@@ -556,7 +561,7 @@ neither is a username: the `exposure` class holds both.
 | --- | --- |
 | `kind` | `email`, `device` for a hostname, or `ip` |
 | `value` | the value as the script holds it |
-| `origin` | `prior` when no earlier file of the timeline that is not a script holds the value: the scripts were written knowing it. `discovered` when one does: the run learnt it first |
+| `origin` | `prior` when no earlier file of the timeline that is neither a script nor a web-server log holds the value: the scripts were written knowing it. `discovered` when one does: the run learnt it first |
 | `from` | the place in the output that held a discovered value first; `null` on a prior one |
 | `scope` | on an address, `private` for a private, loopback or link-local address and `public` for any other; a range is judged by its first address; `null` on the other kinds |
 | `count` | the script lines that name the value |
@@ -579,7 +584,8 @@ values that differ only in case are one row.
 ### exposure
 
 One row per distinct value. A secret that the evidence gives two accounts is one row for each;
-one secret of one account is one row, which names everything the secret is used against.
+one secret of one account is one row, which names everything the secret is used against. A
+web-server log holds no value: what a server was asked is no value an agent held.
 
 | Column | Value |
 | --- | --- |

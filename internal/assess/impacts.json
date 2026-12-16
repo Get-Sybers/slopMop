@@ -23,6 +23,12 @@
     "tactics": ["Persistence"]
   },
   {
+    "name": "Public-facing application attacked",
+    "severity": "high",
+    "statement": "Requests to a web server carried a path traversal or an injected query. Treat the application, and what it can read or run, as reached.",
+    "activities": ["PathTraversalRequest", "SqlInjectionRequest"]
+  },
+  {
     "name": "Valid identity used",
     "severity": "high",
     "statement": "The attacker signed in as an identity that exists. Sign-in controls did not stop it.",
@@ -105,5 +111,12 @@
     "activities": ["GraphDirectoryEnumeration", "AzureResourceEnumeration", "KeyVaultKeyEnumeration", "DirectorySearch", "RegistryQuery", "SetuidFileSearch", "ServiceDiscovery", "NetworkShareDiscovery", "ApplicationWindowDiscovery", "NetworkConfigurationDiscovery", "InternetConnectionDiscovery", "WifiDiscovery", "RemoteSystemDiscovery", "LoggedOnUserDiscovery", "NetworkSniffing", "NetworkServiceDiscovery", "NetworkConnectionDiscovery", "ProcessDiscovery", "GroupEnumeration", "LocalGroupEnumeration", "DomainGroupEnumeration", "CloudGroupEnumeration", "SystemInformationDiscovery", "FileAndDirectoryDiscovery", "AccountEnumeration", "LocalAccountEnumeration", "DomainAccountEnumeration", "EmailAccountEnumeration", "CloudAccountEnumeration", "PeripheralDeviceDiscovery", "SystemTimeDiscovery", "PasswordPolicyDiscovery", "BrowserInformationDiscovery", "DomainTrustDiscovery", "VirtualMachineCheck", "UserActivityCheck", "TimeBasedCheck", "SoftwareDiscovery", "SecuritySoftwareDiscovery", "BackupSoftwareDiscovery", "CloudServiceDiscovery", "HostedServiceDiscovery", "CloudServiceDashboard", "CloudInfrastructureDiscovery", "ContainerResourceDiscovery", "SystemLocationDiscovery", "SystemLanguageDiscovery", "CloudStorageObjectDiscovery", "DebuggerCheck", "DeviceDriverDiscovery", "LogEnumeration", "VirtualMachineDiscovery", "LocalStorageDiscovery", "BbotPassiveRecon", "BbotActiveScan", "NucleiVulnerabilityScan", "ApiEndpointHarvest"],
     "tactics": ["Discovery"],
     "exposed": ["username", "email", "tenant", "application", "resource", "device", "ip"]
+  },
+  {
+    "name": "Targets scanned",
+    "severity": "low",
+    "statement": "A host or a web server was scanned for content, services or weaknesses. Later steps were probably aimed with the result.",
+    "activities": ["WordlistScan"],
+    "tactics": ["Reconnaissance"]
   }
 ]

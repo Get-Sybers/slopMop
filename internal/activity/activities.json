@@ -8,7 +8,8 @@
   },
   "labels": {
     "task": {"column": "task name", "beside": ["runs"]},
-    "resource": {"column": "resource", "after": true}
+    "resource": {"column": "resource", "after": true},
+    "asked by": {"actor": true}
   },
   "activities": [
     {
@@ -1185,12 +1186,14 @@
         "(?i)\\bconnection to \\S+ (?:port )?\\d+ (?:port )?\\[?(?:tcp|udp)/\\S*\\]? succeeded",
         "\\bET SCAN\\b",
         "(?i)\\((?:portscan|spp_portscan\\d?)\\)|\\bsfportscan\\b|\\bScan::(?:Port|Address)_Scan\\b",
-        "(?i)\\bport[ -]?(?:scan(?:s|ning|ner)?|sweep)\\b"
+        "(?i)\\bport[ -]?(?:scan(?:s|ning|ner)?|sweep)\\b",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) /nice ports,/Trinity\\.txt\\.bak$"
       ],
       "unless": "(?i)[\\s\"'/@](?:8\\.8\\.8\\.8|8\\.8\\.4\\.4|1\\.1\\.1\\.1|1\\.0\\.0\\.1|9\\.9\\.9\\.9|208\\.67\\.222\\.222|(?:www\\.)?(?:google|bing|microsoft|cloudflare|amazon|apple|yahoo|baidu)\\.com)(?:[\"'\\s|>&;)/:]|$)",
       "subjects": [
         {"label": "host", "pattern": "(?i)\\s-ComputerName\\s+[\"']?([^\\s\"',;|)]+)"},
-        {"label": "port", "pattern": "(?i)\\s-Port\\s+(\\d+)"}
+        {"label": "port", "pattern": "(?i)\\s-Port\\s+(\\d+)"},
+        {"label": "asked by", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (\\S+) \\S+ (?:\\d{3}|-) "}
       ],
       "spread": {
         "least": 10,
@@ -1898,12 +1901,12 @@
       "tactics": ["Persistence"],
       "attack": ["T1505.003"],
       "patterns": [
-        "(?i:move_uploaded_file)\\s*\\(\\s*\\$_FILES\\s*\\[[^,]*,\\s*\\$_(?:GET|POST|REQUEST|COOKIE|FILES)\\b"
+        "(?i:move_uploaded_file)\\s*\\(\\s*\\$_FILES\\s*\\[[^,]*,[^;]*\\$_(?:GET|POST|REQUEST|COOKIE|FILES)\\b"
       ],
       "unless": "^\\s*(?://|#|/?\\*)",
       "subjects": [
-        {"label": "file", "pattern": "\\$_FILES\\s*\\[\\s*[\"']?([\\w-]+)"},
-        {"label": "saved as", "pattern": "(?i:move_uploaded_file)\\s*\\([^,]*,\\s*(\\$_\\w+\\s*\\[[^\\]]*\\](?:\\s*\\[[^\\]]*\\])?)"}
+        {"label": "file", "pattern": "\\$_FILES\\s*\\[\\s*[\"']?(\\$?[\\w-]+)"},
+        {"label": "saved as", "pattern": "(?i:move_uploaded_file)\\s*\\([^,]*,\\s*([^;]*?)\\s*\\)\\s*(?:;|\\)|$)"}
       ]
     },
     {
@@ -1942,12 +1945,14 @@
       ],
       "file": "(?:^|/)(?:site|user)customize\\.py$|(?:^|/)[^/.][^/]*\\.pth$",
       "paths": [
-        "^import[ \\t]"
+        "^import[ \\t]",
+        "^from[ \\t]+[\\w.]+[ \\t]+import[ \\t]"
       ],
       "subjects": [
         {"label": "file", "pattern": "([^\\s\"'(=>]*(?:site|user)customize\\.py)"},
         {"label": "file", "pattern": "([^\\s\"'(=>]*(?:site|dist)-packages/[^\\s\"',)]*\\.pth)"},
-        {"label": "module", "pattern": "^import[ \\t]+([\\w.]+)"}
+        {"label": "module", "pattern": "^import[ \\t]+([\\w.]+)"},
+        {"label": "module", "pattern": "^from[ \\t]+([\\w.]+)[ \\t]+import[ \\t]"}
       ]
     },
     {
@@ -1973,6 +1978,51 @@
       ],
       "subjects": [
         {"label": "runs", "pattern": "^-?(?:@\\w+|(?:\\S+ ){4}\\S+) (.+)$"}
+      ]
+    },
+    {
+      "name": "WordlistScan",
+      "tactics": ["Reconnaissance"],
+      "attack": ["T1595.003"],
+      "subjects": [
+        {"label": "asked by", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (\\S+) \\S+ (?:\\d{3}|-) "}
+      ],
+      "spread": {
+        "least": 30,
+        "patterns": [
+          "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (?P<to>[^\\s-]\\S*) \\S+ 404 (?P<at>[^?]*)"
+        ]
+      }
+    },
+    {
+      "name": "PathTraversalRequest",
+      "tactics": ["InitialAccess"],
+      "attack": ["T1190"],
+      "patterns": [
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\./",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\.\\\\",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\.(?i:%2f|%5c)",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?(?i:%2e%2e(?:[/\\\\]|%2f|%5c))"
+      ],
+      "subjects": [
+        {"label": "asked by", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (\\S+) \\S+ (?:\\d{3}|-) "},
+        {"label": "file", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*?[/\\\\=?&;,:\\s])?(?:(?:\\.\\.|%2[Ee]%2[Ee])(?:[/\\\\]|%2[Ff]|%5[Cc]))+([^\\s&;?]+)"}
+      ]
+    },
+    {
+      "name": "SqlInjectionRequest",
+      "tactics": ["InitialAccess"],
+      "attack": ["T1190"],
+      "patterns": [
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:union(?:\\s|/\\*\\*/)+(?:all(?:\\s|/\\*\\*/)+)?select(?:\\s|/\\*\\*/|\\())",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:(?: and | or |/\\*\\*/and/\\*\\*/|/\\*\\*/or/\\*\\*/)(?:not(?:\\s|/\\*\\*/)+)?\\d+=\\d+)",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:(?:and|or|rlike|select|from)(?:\\s|/\\*\\*/|\\()+!?(?:pg_)?sleep\\(\\d+\\))",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:benchmark\\(\\d+,)",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:waitfor(?:\\s|/\\*\\*/)+delay(?:\\s|/\\*\\*/)+')",
+        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:(?:extractvalue|updatexml)\\(\\d+,concat\\()"
+      ],
+      "subjects": [
+        {"label": "asked by", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (\\S+) \\S+ (?:\\d{3}|-) "}
       ]
     }
   ]

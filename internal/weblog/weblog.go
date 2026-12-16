@@ -50,6 +50,11 @@ type Log struct {
 	Truncated bool // the text holds more than MaxRequests requests, and those past it are not read
 }
 
+// Detect reports whether a text is a web-server log, by its first lines alone.
+func Detect(text string) bool {
+	return isW3C(text) || isNCSA(text)
+}
+
 // Read returns the requests of a text that is a web-server log, and false for any other text.
 func Read(text string) (Log, bool) {
 	var log Log
@@ -68,7 +73,9 @@ func Read(text string) (Log, bool) {
 	return log, true
 }
 
-// String is the request on one line, in a fixed order.
+// String is the request on one line: the time, the client, the method, the
+// status and the target, which alone holds spaces and stands last. The user
+// agent is no part of it: what a client says of itself is read apart.
 func (r Request) String() string {
 	stamp := ""
 	if !r.Time.IsZero() {
@@ -82,21 +89,32 @@ func (r Request) String() string {
 	if r.Status != 0 {
 		status = strconv.Itoa(r.Status)
 	}
-	fields := []string{stamp, r.Client, r.Method, target, status}
+	fields := []string{stamp, r.Client, r.Method, status}
 	for i, f := range fields {
 		fields[i] = orDash(spaceless(f))
 	}
-	return strings.Join(fields, " ") + " " + orDash(r.Agent)
+	return strings.Join(fields, " ") + " " + orDash(target)
 }
 
 // Text is the log with each request as its line and every other line empty,
 // so that a line of it has the number it has in the file.
 func (l Log) Text() string {
+	return l.text(nil)
+}
+
+// TextOf is Text with the requests keep does not take left empty too.
+func (l Log) TextOf(keep func(Request) bool) string {
+	return l.text(keep)
+}
+
+func (l Log) text(keep func(Request) bool) string {
 	var b strings.Builder
 	next := 0
 	for n := 1; n <= l.Lines; n++ {
 		if next < len(l.Requests) && l.Requests[next].Line == n {
-			b.WriteString(l.Requests[next].String())
+			if r := l.Requests[next]; keep == nil || keep(r) {
+				b.WriteString(r.String())
+			}
 			next++
 		}
 		b.WriteByte('\n')
@@ -223,5 +241,10 @@ func spaceless(s string) string {
 func (r *Request) target(t string) {
 	path, query, _ := strings.Cut(t, "?")
 	r.Path = kept(percentDecoded(path), '%')
-	r.Query = kept(percentDecoded(query), '%')
+	r.Query = kept(queryDecoded(query), '%')
+}
+
+// queryDecoded decodes a query as a form does: + is a space, and %2B a +.
+func queryDecoded(q string) string {
+	return percentDecoded(strings.ReplaceAll(q, "+", " "))
 }

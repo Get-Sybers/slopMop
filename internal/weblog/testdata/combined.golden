@@ -1,4 +1,4 @@
-2026-09-08T03:12:44Z 203.0.113.77 GET /admin 404 Example Scanner/1.0
-2026-09-08T03:12:45Z 198.51.100.4 GET /search?q=<b>+x&lang=en 200 Example Browser/2.0 (X11)
+2026-09-08T03:12:44Z 203.0.113.77 GET 404 /admin
+2026-09-08T03:12:45Z 198.51.100.4 GET 200 /search?q=<b> x&lang=en
 
-2026-09-08T03:12:46Z 2001:db8::5 POST /upload.php 200 -
+2026-09-08T03:12:46Z 2001:db8::5 POST 200 /upload.php

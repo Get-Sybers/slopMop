@@ -80,6 +80,9 @@ func loadPipeline() (pipeline, error) {
 	if err != nil {
 		return pipeline{}, err
 	}
+	if err = checkTraced(patterns); err != nil {
+		return pipeline{}, err
+	}
 	formats, err := structured.LoadFormats()
 	if err != nil {
 		return pipeline{}, err
@@ -112,6 +115,15 @@ func loadPipeline() (pipeline, error) {
 		assessment: assessment, catalogue: catalogue, exposures: exposures, intents: intents,
 		tooling: tools,
 	}, nil
+}
+
+// checkTraced checks that the indicator types the trace gives itself are
+// types of indicators.json.
+func checkTraced(patterns indicator.Table) error {
+	if !patterns.Has(trace.UserAgent) {
+		return fmt.Errorf("the trace gives a user agent the indicator type %q, which indicators.json lacks", trace.UserAgent)
+	}
+	return nil
 }
 
 // loadTooling checks that the command of each known tool is one tactics.json files.
@@ -343,7 +355,10 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 	reading.Go(func() {
 		parallel.Each(len(res.Files), func(i int) {
 			defer meter.Begin(res.Files[i].Path)()
-			items[i] = p.untooled(p.exposures.Extract(res.Texts[res.Files[i].Path]))
+			// What a server was asked is no value an agent held: a log exposes nothing.
+			if text := res.Texts[res.Files[i].Path]; !trace.IsWebLog(res.Files[i], text) {
+				items[i] = p.untooled(p.exposures.Extract(text))
+			}
 		})
 	})
 	timeline := trace.BuildWatched(res.Files, res.Texts, tables, meter.Begin)
