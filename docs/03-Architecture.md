@@ -15,7 +15,7 @@ table is a data file validated at load.**
 | `internal/inventory` | walks the input directory, or the folders of an image that a pattern names, and builds one record per file; owns all evidence I/O |
 | `internal/volume` | opens a disk image or a collection through gomount, read-only and in this process, resolves the volumes it holds and reads each as folders and files; `inventory` alone reads through it |
 | `internal/evidence` | the file record, where a file of an image lies in it, and its vocabularies (role, note); no I/O |
-| `internal/nametime` | detects the timestamp written into a file name; no I/O |
+| `internal/nametime` | reads the timestamp written into a file name; no I/O |
 | `internal/parse` | extracts commands, variables and file references from bash, PowerShell, Python and batch scripts, decodes the payloads a file carries encoded, and reads the commands an audit log of Linux or a trace of system calls records |
 | `internal/structured` | decodes JSON, XML and HTML reports into their text values and recorded commands using `formats.json` |
 | `internal/weblog` | reads the requests a web-server log records: the W3C extended format of IIS and the common and combined formats of Apache httpd and nginx; no I/O |
@@ -33,7 +33,7 @@ table is a data file validated at load.**
 | `internal/sift` | reads an expression when it is loaded and says where in a text it is worth running: the texts every match holds and the bytes a match is made of; turns round an expression that is read from the end of a text; no I/O |
 | `internal/mitre` | holds the identifiers, names and mitigation links of MITRE ATT&CK and MITRE ATLAS in `catalogue.json`, and gives an ATT&CK technique its tactics and its ATLAS techniques |
 | `internal/intel` | matches extracted indicators against an operator-supplied watchlist: a JSON array or a STIX 2.1 bundle; an entry that is an address range matches every address inside it |
-| `internal/trace` | reconstructs the timeline from scripts and outputs: ordering, tool extraction, tactic classification, activity detection, indicator counting, output linking; reads a web-server log by its requests, dates what they show by the time of each, and ties a request to the files it uses |
+| `internal/trace` | reconstructs the timeline from scripts and outputs: ordering, tool extraction, tactic classification, the activities each file shows, indicator counting, output linking; reads a web-server log by its requests, dates what they show by the time of each, and ties a request to the files it uses |
 | `internal/evidencetest` | embeds the fixtures and copies one into a temporary folder for a test |
 | `internal/golden` | compares test output with a golden file; owns the `-update` flag |
 

@@ -28,8 +28,8 @@ const (
 	toolGrey   = "grey"
 )
 
-// finding is one detection: an activity, a distinct indicator value, a
-// tactic cluster, or a known tool.
+// finding is one thing the trace shows: an activity, a distinct indicator
+// value, a tactic cluster, or a known tool.
 type finding struct {
 	kind         string
 	label        string

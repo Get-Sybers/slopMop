@@ -129,7 +129,7 @@ All notable changes to this project are recorded in this file. The format follow
   the `userAgent` field of CloudTrail records. A `value_group` field on an indicator entry
   selects a capture group as the value, so the pattern includes context for sift and the
   value holds the product token alone. Source: ARTEX and ThreatDefence user-agent feeds.
-- `activities.json` detects `BbotPassiveRecon` (T1018), `BbotActiveScan` (T1046),
+- `activities.json` names `BbotPassiveRecon` (T1018), `BbotActiveScan` (T1046),
   `NucleiVulnerabilityScan` (T1046) and `ApiEndpointHarvest` (T1046). Each extracts the
   target, scan name and preset or severity from the command line. Source: ARTEX skill
   definitions for bbot-recon, nuclei-scan and api-recon.
@@ -1090,7 +1090,7 @@ All notable changes to this project are recorded in this file. The format follow
 
 ### Added
 
-- Activity detection: `internal/activity` and its data file `activities.json` name what a line of
+- Activities: `internal/activity` and its data file `activities.json` name what a line of
   evidence does, whichever command carried it: `GlobalAdministratorAssignment`, `RoleAssignment`,
   `AppRoleAssignment`, `AppCredentialAddition`, `TokenRequest`, `GraphDirectoryEnumeration`,
   `MailboxAccess`, `TeamsMessageAccess`, `SharePointEnumeration`, `KeyVaultSecretRead`,
@@ -1181,7 +1181,7 @@ All notable changes to this project are recorded in this file. The format follow
   (11 indicator patterns), embedded and validated at load.
 - Packages `internal/parse` (bash and PowerShell script parsing), `internal/tactic` (command
   classification), `internal/indicator` (IoC extraction) and `internal/trace` (timeline builder).
-- Transform detection in `trace list`: Base64, GZip, Deflate, AES and other .NET cryptography,
+- Transforms in `trace list`: Base64, GZip, Deflate, AES and other .NET cryptography,
   XOR, hex encoding, string manipulation, `-EncodedCommand` and `SecureString` in PowerShell;
   base64, xxd, gzip, openssl and related tools in bash. TRANSFORMS column in trace output.
 - Staging file extensions `.b64`, `.gz`, `.bin`, `.cmd`, `.ses`, `.enc`, `.dat` and `.raw` recognised
@@ -1199,7 +1199,7 @@ All notable changes to this project are recorded in this file. The format follow
 - PowerShell cmdlet matching is now case-insensitive.
 - Transform labels are consistent across parsers (`GZip`, `Deflate` instead of `gzipstream`,
   `deflatestream`).
-- `-e` and `-ec` abbreviations for `-EncodedCommand` are now detected.
+- `-e` and `-ec` abbreviations for `-EncodedCommand` are now read.
 - IPv4 indicator pattern has word boundaries and rejects trailing octets (`1.2.3.4.5`).
 - Domain indicator pattern rejects .NET namespaces (`System.IO`, `$obj.Count`).
 - `trace list` output linking compares by base name, so directory-prefixed writes match.

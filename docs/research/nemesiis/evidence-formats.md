@@ -181,7 +181,7 @@ parser reads attribute values and character data as text values, so an XML-expor
 event log is read as structured XML: the `CommandLine` data value is a text value, and is
 searched for activities and indicators.
 
-slopMop does not read the binary `.evtx` format. A `.evtx` file is detected as binary
+slopMop does not read the binary `.evtx` format. A `.evtx` file is read as a binary
 by the encoding check (NUL in the first 4,096 bytes) and noted `binary`; its text is
 not kept and no commands are extracted from it.
 
@@ -236,7 +236,7 @@ This pattern matches `<add key="ClientSecret" value="..." />` but does not match
 directly, not `<add>` with a `key` attribute.
 
 The suffix `machinekey` in the API-key kind matches a field name ending in `machinekey`,
-so a line `machineKey: AABBCCDD...` or `machineKey = AABBCCDD...` is detected. But the
+so a line `machineKey: AABBCCDD...` or `machineKey = AABBCCDD...` is found. But the
 XML attribute form `validationKey="AABBCCDD..."` requires the suffix `validationkey`,
 which is also listed, so a plain-text line containing `validationKey="AABBCCDD..."` is
 matched by the suffix.
@@ -279,13 +279,13 @@ query of a logged request is read for activities as it stands and is not decoded
 | ViewState blobs (base64 of .NET serialised objects) | `__VIEWSTATE=/wEPDwUK...` | No (dropped: not printable text; a web-server log is read for no encoded payload, and a request holds no body) | `internal/parse/decode.go`, `internal/trace/trace.go`, `internal/weblog/weblog.go` |
 | .NET binary serialisation (`BinaryFormatter`, `ObjectStateFormatter`) | Gadget type names in deserialised ViewState | No | `formats.json`: no entry |
 | Windows Event XML export | `<EventData><Data Name="CommandLine">...</Data></EventData>` | Its text values, yes; the `CommandLine` data value is text, not a command, since the name stands in the `Name` attribute | `formats.json`, `internal/structured/xml.go` |
-| Windows Event binary (`.evtx`) | Binary event log | No (detected as binary) | `formats.json`: no `.evtx` entry |
+| Windows Event binary (`.evtx`) | Binary event log | No (read as a binary) | `formats.json`: no `.evtx` entry |
 | `web.config` XML (`.config`) | `<machineKey validationKey="..." />` | Partially: suffixes `machinekey`, `validationkey`, `decryptionkey` match on plain-text lines; `.config` is not parsed as XML | `formats.json` (no `.config`); `exposures.json` (suffixes present) |
 | PowerShell `-EncodedCommand` | `powershell.exe -EncodedCommand <base64>` | Yes | `internal/parse/decode.go` |
 | Sysmon XML (`.xml`) | Process creation events with command lines | Its text values, yes; a command only under an element or an attribute whose name is a command field, which the `Data Name="CommandLine"` form is not | `formats.json`, `internal/structured/xml.go` |
 | HTTPERR logs | Plain text, space-separated | No reader made for them: `cs-uri` and `s-reason` are not read | `internal/weblog/w3c.go` |
 | `appcmd` output | Plain text | Yes (read as plain text) | — |
-| gzip-compressed payloads | PowerShell `GZipStream` | Yes (transform detected) | `internal/parse/ps.go` |
+| gzip-compressed payloads | PowerShell `GZipStream` | Yes (the transform is named) | `internal/parse/ps.go` |
 
 ### Activities relevant to this campaign
 

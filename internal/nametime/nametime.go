@@ -1,4 +1,4 @@
-// Package nametime detects the timestamp written into a file name.
+// Package nametime reads the timestamp written into a file name.
 package nametime
 
 import (
