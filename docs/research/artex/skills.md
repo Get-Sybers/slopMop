@@ -1,8 +1,8 @@
 # ARTEX skills across the four checkouts
 
-Read from four checkouts as data (nothing run). Each section covers one skill: its goal,
-the technique it teaches, the tools and commands it prescribes (quoted with path and line),
-and what running those against or on a target leaves there.
+What each skill in ARTEX teaches, the tools it prescribes, and what running it leaves on
+the target. `trace-back.md` is the document to open first. Read from four checkouts as
+data (nothing run).
 
 ---
 

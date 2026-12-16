@@ -1,8 +1,9 @@
 # ARTEX tools: shipped, prescribed and built-in
 
-Read from four checkouts as data (nothing run) and tool documentation. Each entry gives
-the tool's purpose in ARTEX, arguments as written in the repository, what the tool's own
-documentation says they do, the default user agent, output names, and on-host/in-log traces.
+What each tool that ARTEX ships or prescribes does, with arguments as written in the
+repository, the default user agent from the tool's own source, and what it leaves on
+the target. `trace-back.md` is the document to open first. Read from four checkouts as
+data (nothing run) and tool repositories on GitHub.
 
 ---
 
@@ -151,9 +152,10 @@ installs httpx and verifies it at build time (read in source: `Dockerfile:232`, 
 **Tool documentation**: httpx is a fast HTTP toolkit that probes URLs and reports status
 codes, titles, technologies, and other metadata.
 
-**Default user agent**: **not confirmed** from the httpx repository source. The current
-httpx source imports `projectdiscovery/useragent`, which randomises browser UA strings.
-The version deployed in ARTEX was not determined from the checkouts.
+**Default user agent**: httpx picks a random real browser user agent from the
+`projectdiscovery/useragent` package, the same mechanism as nuclei (**read in source**,
+`projectdiscovery/httpx`; the import is in the current source). The specific version
+deployed in the ARTEX image was not confirmed from the checkouts.
 
 **On-host traces**: Single HTTP request per URL.
 
@@ -369,9 +371,10 @@ techniques when their command names appear in scripts.
 
 ## Not confirmed
 
-- **httpx default UA**: The current httpx imports `projectdiscovery/useragent` for
-  randomised browser UAs, but the specific version deployed in ARTEX was not
-  determined from the checkouts.
+- **httpx default UA at the pinned version**: httpx imports
+  `projectdiscovery/useragent` for randomised browser UAs in current source, but
+  the exact version deployed in the ARTEX image was not confirmed from the
+  checkouts.
 - **bbot default UA**: Not confirmed from the bbot source.
 - **Frida protocol port 27042**: Cited from documentation, not confirmed in the frida
   source.

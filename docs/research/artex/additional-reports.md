@@ -1,8 +1,8 @@
 # ARTEX: additional publisher reports
 
-Reports from Huntress, Google Threat Intelligence Group (GTIG), Mandiant, and
-Google Cloud Security on ARTEX in the wild. Read from the publisher pages listed in
-the sources table; The DFIR Report has published no full case study on ARTEX as of
+Reports from Huntress, Google Threat Intelligence Group (GTIG), Mandiant and
+Google Cloud Security on ARTEX in the wild. `trace-back.md` is the document to
+open first. Read from the publisher pages listed in the sources table; The DFIR Report has published no full case study on ARTEX as of
 2026-12-16 and is noted separately.
 
 

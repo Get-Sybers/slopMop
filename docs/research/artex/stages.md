@@ -1,8 +1,8 @@
 # ARTEX stages: discovery through clean-up
 
-Read from four checkouts as data (nothing run) and tool documentation. Each row states
-what the prompts and skills instruct, the tool and arguments as written in the repository,
-what the result feeds, and what is left on the target host.
+What each stage of an ARTEX intrusion does, the tools and arguments it prescribes, and
+what it leaves on the target. `trace-back.md` is the document to open first. Read from
+four checkouts as data (nothing run) and tool repositories on GitHub.
 
 ---
 

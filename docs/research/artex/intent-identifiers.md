@@ -1,8 +1,8 @@
 # Intent identifiers in account names, email addresses and object names
 
 Where ARTEX and Cairn intent identifiers come from, how they reach the model, and every
-published case of an identifier appearing in a value that a victim host records as an account
-name, a username, an email address, an email subject or an object name. Read from the ARTEX and
+published case of an identifier appearing in a victim-side value. `trace-back.md` is the
+document to open first. Read from the ARTEX and
 Cairn source code, the incident reports of Bitrise, Datadog, Wiz, Google GTIG and Huntress, the
 Cloud Security Alliance research note, the Unit 42 threat-intelligence file, and slopMop's own
 tables and code. The sibling file `incidents.md` holds the full incident records; this file

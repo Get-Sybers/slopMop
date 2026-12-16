@@ -1,6 +1,7 @@
 # Exaforce teardown: source record
 
-The record of one published page that the ARTEX research rests on. The page is Exaforce's and
+The record of one published page that the ARTEX research rests on. `trace-back.md`
+is the document to open first. The page is Exaforce's and
 carries the notice "© 2026 Exaforce Inc. All Rights Reserved", so its text is not kept in this
 repository: this file says where it is and how to tell that a copy is the one that was read.
 `exaforce.md` in this folder holds what the page reports.
