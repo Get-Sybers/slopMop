@@ -43,6 +43,9 @@ type Scope struct {
 	From, Until time.Time
 	// Watch, when set, is told of each file as it is read.
 	Watch Watch
+	// Addresses are looked for in the bytes of a file whose text is not
+	// read, whatever their case; evidence.File.Addresses holds those found.
+	Addresses []string
 }
 
 // Read lists the regular files in folder, sorted by path, walking depth levels
@@ -77,7 +80,7 @@ func readAll(folder string, limit int64, scope Scope, keepText bool) (Result, er
 		return Result{}, fmt.Errorf("%w: %w", ErrNotFolder, err)
 	}
 	defer root.Close()
-	r := reader{root: root, limit: limit, depth: scope.Depth, roles: newClassifier(roles)}
+	r := reader{root: root, limit: limit, depth: scope.Depth, roles: newClassifier(roles), addresses: indexAddresses(scope.Addresses)}
 	if err := r.walk(".", 0); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrNotFolder, err)
 	}
@@ -107,12 +110,13 @@ func readAll(folder string, limit int64, scope Scope, keepText bool) (Result, er
 }
 
 type reader struct {
-	root    *os.Root
-	limit   int64
-	depth   int
-	roles   classifier
-	found   []found
-	skipped []string
+	root      *os.Root
+	limit     int64
+	depth     int
+	roles     classifier
+	addresses addresses
+	found     []found
+	skipped   []string
 }
 
 // found is a regular file the walk listed, read in the second pass.
@@ -199,19 +203,20 @@ func (r *reader) fileWithText(p, name string) (evidence.File, string) {
 
 	sum := sha256.New()
 	kept := &capped{limit: r.limit}
-	size, err := io.Copy(io.MultiWriter(sum, kept), h)
+	look := r.addresses.scan()
+	size, err := io.Copy(io.MultiWriter(sum, kept, look), h)
 	f.Size = size
 	if err != nil {
 		return f, ""
 	}
 	f.SHA256 = hex.EncodeToString(sum.Sum(nil))
 	if kept.over {
-		f.Note = evidence.Oversize
+		f.Note, f.Addresses = evidence.Oversize, look.held()
 		return f, ""
 	}
 	text, ok := decode(kept.data)
 	if !ok {
-		f.Note = evidence.Binary
+		f.Note, f.Addresses = evidence.Binary, look.held()
 		return f, ""
 	}
 	f.Note = ""

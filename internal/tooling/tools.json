@@ -1,0 +1,78 @@
+{
+  "tools": [
+    {"name": "AdFind", "software": "S0552", "grey": true, "addresses": ["support@joeware.net"]},
+    {"name": "aiosmb", "addresses": ["info@skelsecprojects.com"]},
+    {"name": "BloodHound.py", "command": "bloodhound-python", "addresses": ["dirkjan@dirkjanm.io", "edwin.vanvliet@fox-it.com", "matthijs.gielen@fox-it.com", "srt@fox-it.com"]},
+    {"name": "Coercer", "addresses": ["podalirius@protonmail.com"]},
+    {"name": "CrackMapExec", "software": "S0488", "command": "crackmapexec", "addresses": ["byt3bl33d3r@pm.com", "mpgn@protonmail.com"]},
+    {"name": "enum4linux", "command": "enum4linux", "addresses": ["mrl@portcullis-security.com"]},
+    {"name": "Evil-WinRM", "command": "evil-winrm", "addresses": ["oscar.alfonso.diaz@gmail.com"]},
+    {"name": "Hydra", "command": "hydra", "addresses": ["david.maciejak@gmail.com", "vh@thc.org"]},
+    {"name": "Impacket", "software": "S0357", "addresses": ["beto@coresecurity.com", "cat@vv.carleton.ca", "jmk@foofus.net", "michaelteo@bigfoot.com", "mohemiv@gmail.com", "talha.tariq@gmail.com"]},
+    {"name": "iodine", "grey": true, "addresses": ["flex@kryo.se", "yarrick@kryo.se"]},
+    {"name": "kekeo", "command": "kekeo", "addresses": ["benjamin@gentilkiwi.com"]},
+    {"name": "ldapdomaindump", "command": "ldapdomaindump", "addresses": ["dirkjan@sanoweb.nl"]},
+    {"name": "lsassy", "addresses": ["hackndo@gmail.com", "pixis@hackndo.com"]},
+    {"name": "Medusa", "command": "medusa", "addresses": ["jmk@foofus.net"]},
+    {"name": "mimikatz", "software": "S0002", "command": "mimikatz", "addresses": ["benjamin@gentilkiwi.com", "vincent.letoux@gmail.com"]},
+    {"name": "minikerberos", "addresses": ["info@skelsec.com", "skelsecprojects@gmail.com"]},
+    {"name": "mitm6", "addresses": ["dirkjan.mollema@fox-it.com"]},
+    {"name": "msldap", "addresses": ["info@skelsecprojects.com"]},
+    {"name": "NetExec", "command": "netexec", "addresses": ["alex99.neff@gmx.de", "marshall.hallenbeck@gmail.com", "seigneuret.thomas@pm.me"]},
+    {
+      "name": "Nmap", "grey": true, "command": "nmap",
+      "addresses": [
+        "antispam@insecure.org", "dev@nmap.org", "fyodor@insecure.org", "fyodor@nmap.org", "relaytest@insecure.org",
+        "sales@insecure.com",
+        "alessandro.zanni@bt.com", "andrew@andreworr.ca", "aos.paul@gmail.com", "batrick@batbytes.com",
+        "berny1@users.sourceforge.net", "bertrand@cryptosense.com", "bmenrigh@ucsd.edu", "calderon@websec.mx",
+        "charl@sensepost.com", "claudiu.perta@gmail.com", "dschneider@ernw.de", "duarte.silva@serializing.me",
+        "ejlbell@gmail.com", "emiticci@gmail.com", "glenn@sensepost.com", "gmazzurco89@gmail.com",
+        "jah@zadkiel.plus.com", "joao@livewire.com.br", "kost@linux.hr", "majek04+nse@gmail.com",
+        "mak@kolybabi.com", "martin@swende.se", "n@rikiji.de", "nschiess@adversec.com", "nschiess@ernw.de",
+        "patrik@cqure.net", "paulino@calderonpale.com", "pierre@droids-corp.org", "ra.fuentess.sam+nmap@gmail.com",
+        "ron@skullsecurity.net", "schierlm@gmx.de", "sven@c3d2.de", "tbuchanan@thecompassgrp.net",
+        "tiago.dionizio@gmail.com", "velorien@gmail.com"
+      ]
+    },
+    {"name": "OpenLDAP", "grey": true, "command": "ldapsearch", "addresses": ["pkg-openldap-devel@lists.alioth.debian.org"]},
+    {"name": "PingCastle", "grey": true, "addresses": ["contact@pingcastle.com"]},
+    {"name": "pypykatz", "addresses": ["info@skelsec.com", "info@skelsecprojects.com"]},
+    {"name": "pywerview", "addresses": ["yannick@meheut.org"]},
+    {"name": "Responder", "software": "S0174", "command": "responder", "addresses": ["laurent.gaffie@gmail.com", "lgaffie@secorizon.com"]},
+    {"name": "ROADtools", "software": "S0684", "command": "roadrecon", "addresses": ["dirkjan@dirkjanm.io"]},
+    {"name": "SMBMap", "command": "smbmap", "addresses": ["shawndevans@gmail.com"]},
+    {"name": "theHarvester", "addresses": ["cmartorella@edge-security.com"]},
+    {"name": "Wget", "grey": true, "command": "wget", "addresses": ["bug-wget@gnu.org", "hniksic@xemacs.org"]}
+  ],
+  "protocols": [
+    {
+      "name": "SSH",
+      "names": [
+        "aes128-gcm@openssh.com", "aes256-gcm@openssh.com", "associated-certs-v00@openssh.com",
+        "auth-agent-req@openssh.com", "auth-agent@openssh.com", "cancel-streamlocal-forward@openssh.com",
+        "chacha20-poly1305@openssh.com", "curve25519-sha256@libssh.org", "direct-streamlocal@openssh.com",
+        "ecdsa-sha2-nistp256-cert-v01@openssh.com", "ecdsa-sha2-nistp384-cert-v01@openssh.com",
+        "ecdsa-sha2-nistp521-cert-v01@openssh.com", "eow@openssh.com", "expand-path@openssh.com",
+        "ext-info-in-auth@openssh.com", "forwarded-streamlocal@openssh.com", "fstatvfs@openssh.com",
+        "fsync@openssh.com", "hardlink@openssh.com", "hmac-md5-96-etm@openssh.com", "hmac-md5-etm@openssh.com",
+        "hmac-ripemd160-etm@openssh.com", "hmac-ripemd160@openssh.com", "hmac-sha1-96-etm@openssh.com",
+        "hmac-sha1-etm@openssh.com", "hmac-sha2-256-etm@openssh.com", "hmac-sha2-512-etm@openssh.com",
+        "hostkeys-00@openssh.com", "hostkeys-prove-00@openssh.com", "keepalive@openssh.com",
+        "kex-strict-c-v00@openssh.com", "kex-strict-s-v00@openssh.com", "limits@openssh.com",
+        "lsetstat@openssh.com", "no-more-sessions@openssh.com", "ping@openssh.com", "posix-rename@openssh.com",
+        "publickey-hostbound-v00@openssh.com", "publickey-hostbound@openssh.com",
+        "restrict-destination-v00@openssh.com", "rijndael-cbc@lysator.liu.se", "rsa-sha2-256-cert-v01@openssh.com",
+        "rsa-sha2-512-cert-v01@openssh.com", "session-bind@openssh.com", "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",
+        "sk-ecdsa-sha2-nistp256@openssh.com", "sk-provider@openssh.com", "sk-ssh-ed25519-cert-v01@openssh.com",
+        "sk-ssh-ed25519@openssh.com", "sntrup4591761x25519-sha512@tinyssh.org", "sntrup761x25519-sha512@openssh.com",
+        "ssh-dss-cert-v00@openssh.com", "ssh-dss-cert-v01@openssh.com", "ssh-ed25519-cert-v01@openssh.com",
+        "ssh-rsa-cert-v00@openssh.com", "ssh-rsa-cert-v01@openssh.com", "ssh-xmss-cert-v01@openssh.com",
+        "ssh-xmss@openssh.com", "statvfs@openssh.com", "streamlocal-forward@openssh.com", "tun@openssh.com",
+        "umac-128-etm@openssh.com", "umac-128@openssh.com", "umac-64-etm@openssh.com", "umac-64@openssh.com",
+        "users-groups-by-id@openssh.com", "webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",
+        "webauthn-sk-ecdsa-sha2-nistp256@openssh.com", "zlib@openssh.com"
+      ]
+    }
+  ]
+}

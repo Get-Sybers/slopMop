@@ -1,0 +1,10 @@
+kind,value,decoded,account,form,service,seen,severity,count,files
+username,alice.ward,,,,,collected,medium,2,"ad_20261105_090020.txt:8, responder_20261105_091500.log:10"
+username,svc_print,,,,,collected,medium,3,"out_20261105_090010.txt:15, out_20261105_090010.txt:20, ad_20261105_090020.txt:12"
+username,backup,,,,,used,medium,2,"20261105_091000_step02_pivot.sh:5, ssh_20261105_092000.txt:9"
+email,alice.ward@corp.example,,,,,collected,medium,2,ad_20261105_090020.txt:9
+email,helpdesk@corp.example,,,,,used,medium,1,20261105_090000_step01_stage.ps1:3
+ip,192.0.2.41,,,,,collected,low,1,responder_20261105_091500.log:8
+ip,3.1.5.0,,,,,collected,low,1,responder_20261105_091500.log:2
+ip,192.0.2.30,,,,,used,low,2,"20261105_091000_step02_pivot.sh:5, ssh_20261105_092000.txt:2"
+ip,198.51.100.20,,,,,used,low,1,20261105_090000_step01_stage.ps1:4

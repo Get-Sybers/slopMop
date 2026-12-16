@@ -158,10 +158,10 @@
         "get-azkeyvaultkey", "backup-azkeyvaultsecret",
         "backup-azkeyvaultkey", "backup-azkeyvaultcertificate"
       ],
-      "T1557.001": ["ntlmrelayx.py", "impacket-ntlmrelayx"],
+      "T1557.001": ["ntlmrelayx.py", "impacket-ntlmrelayx", "responder"],
       "T1558": [
         "gettgtpkinit.py", "getnthash.py", "rubeus.exe", "rubeus",
-        "invoke-rubeus"
+        "invoke-rubeus", "kekeo"
       ],
       "T1558.003": ["getuserspns.py", "invoke-kerberoast"],
       "T1558.004": ["getnpusers.py"],

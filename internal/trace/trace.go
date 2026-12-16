@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/evidence"
@@ -15,6 +16,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/parse"
 	"github.com/get-sybers/slopmop/internal/structured"
 	"github.com/get-sybers/slopmop/internal/tactic"
+	"github.com/get-sybers/slopmop/internal/tooling"
 )
 
 // Step is one file placed in the timeline.
@@ -31,6 +33,19 @@ type Step struct {
 	Indicators int
 	Matches    []indicator.Match
 	IntelHits  []intel.Hit
+	// Signed holds the addresses the file holds that sign known tools, and
+	// Known the tools they show.
+	Signed []Signature
+	Known  []tooling.Tool
+}
+
+// Signature is an address that signs a known tool, the first time a file
+// holds it: its line and the text of the line, or neither where the text of
+// the file is not read.
+type Signature struct {
+	Address string
+	Line    int
+	Text    string
 }
 
 // Timeline holds the ordered steps and any reconstruction gaps.
@@ -46,6 +61,7 @@ type Tables struct {
 	Patterns   indicator.Table
 	Formats    structured.Table
 	Watchlist  *intel.Watchlist
+	Tooling    tooling.Table
 }
 
 // Build reads the inventory result and produces a trace timeline. Each file
@@ -169,6 +185,10 @@ func (s *Step) fill(r reading, tables Tables) {
 		s.Tactics = classifyTools(s.Tools, tables.Tactics)
 		s.Transforms = uniqueMethods(r.parsed.Transforms)
 	}
+	for _, a := range s.File.Addresses {
+		s.Signed = append(s.Signed, Signature{Address: a})
+	}
+	defer s.know(tables, r.text)
 	if r.text == "" {
 		return
 	}
@@ -184,11 +204,112 @@ func (s *Step) fill(r reading, tables Tables) {
 	}
 	matches := tables.Patterns.Extract(r.text)
 	numberLines(r.text, r.asRead, nil, matches)
+	matches = s.sign(r.text, matches, tables.Tooling)
 	s.Indicators = len(matches)
 	s.Matches = matches
 	if tables.Watchlist != nil {
 		s.IntelHits = tables.Watchlist.Match(matches)
 	}
+}
+
+// sign takes out of the matches the names a protocol writes as addresses and the
+// addresses that sign known tools, keeping each address once, with the line it
+// first stands on; what else a signing line of maxLine bytes or fewer names goes too.
+func (s *Step) sign(text string, matches []indicator.Match, t tooling.Table) []indicator.Match {
+	first := slices.Clone(matches)
+	sort.SliceStable(first, func(i, j int) bool { return first[i].Start < first[j].Start })
+	type span struct{ start, end int }
+	var taken []span
+	for _, m := range first {
+		switch {
+		case t.Named(m.Value):
+			taken = append(taken, span{m.Start, m.Start + len(m.Value)})
+			continue
+		case !t.Signs(m.Value):
+			continue
+		}
+		start, end := lineBounds(text, m.Start)
+		if end-start > maxLine {
+			start, end = m.Start, m.Start+len(m.Value)
+		}
+		taken = append(taken, span{start, end})
+		address := strings.ToLower(m.Value)
+		if slices.ContainsFunc(s.Signed, func(sig Signature) bool { return sig.Address == address }) {
+			continue
+		}
+		s.Signed = append(s.Signed, Signature{Address: address, Line: m.Line, Text: lineAt(text, m.Start)})
+	}
+	return slices.DeleteFunc(matches, func(m indicator.Match) bool {
+		return slices.ContainsFunc(taken, func(sp span) bool { return sp.start <= m.Start && m.Start+len(m.Value) <= sp.end })
+	})
+}
+
+// know names the tools the signatures show, telling two an address shares apart
+// by the names the text holds. An output a tool printed records its run, so the
+// command of the tool joins those of the file, with the line that shows it.
+func (s *Step) know(tables Tables, text string) {
+	if len(s.Signed) == 0 {
+		return
+	}
+	addresses := make([]string, len(s.Signed))
+	for i, sig := range s.Signed {
+		addresses[i] = sig.Address
+	}
+	var lower string
+	names := func(tool string) bool {
+		if lower == "" {
+			lower = strings.ToLower(text)
+		}
+		return text != "" && strings.Contains(lower, strings.ToLower(tool))
+	}
+	s.Known = tables.Tooling.Of(addresses, names)
+	if s.File.Role != evidence.Output || s.File.Note != "" {
+		return
+	}
+	for _, tool := range s.Known {
+		if tool.Command == "" || slices.Contains(s.Tools, tool.Command) {
+			continue
+		}
+		s.Tools = append(s.Tools, tool.Command)
+		for _, name := range tables.Tactics.Tactics(tool.Command) {
+			if !slices.Contains(s.Tactics, name) {
+				s.Tactics = append(s.Tactics, name)
+			}
+		}
+		for _, sig := range s.Signed {
+			if slices.Contains(tool.Addresses, sig.Address) {
+				s.Commands = append(s.Commands, parse.Command{Tool: tool.Command, Line: sig.Line, Text: sig.Text})
+				break
+			}
+		}
+	}
+}
+
+// maxLine is how many bytes of a line a signature keeps.
+const maxLine = 200
+
+// lineBounds returns where the line of a text that holds an offset begins and ends.
+func lineBounds(text string, at int) (start, end int) {
+	start, end = strings.LastIndexByte(text[:at], '\n')+1, len(text)
+	if i := strings.IndexByte(text[at:], '\n'); i >= 0 {
+		end = at + i
+	}
+	return start, end
+}
+
+// lineAt returns the line of a text that holds an offset, trimmed and cut to
+// maxLine bytes, never inside a rune.
+func lineAt(text string, at int) string {
+	start, end := lineBounds(text, at)
+	line := strings.TrimSpace(text[start:end])
+	if len(line) <= maxLine {
+		return line
+	}
+	cut := maxLine - len("...")
+	for cut > 0 && !utf8.RuneStart(line[cut]) {
+		cut--
+	}
+	return line[:cut] + "..."
 }
 
 // numberLines keeps a line number only where it is a line of the file: the

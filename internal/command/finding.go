@@ -10,6 +10,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/indicator"
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/tactic"
+	"github.com/get-sybers/slopmop/internal/tooling"
 	"github.com/get-sybers/slopmop/internal/trace"
 )
 
@@ -17,10 +18,18 @@ const (
 	kindActivity  = "activity"
 	kindIndicator = "indicator"
 	kindTactic    = "tactic"
+	kindTool      = "tool"
 )
 
-// finding is one detection: an activity, a distinct indicator value, or a
-// tactic cluster.
+// What a known tool is: made to attack, or grey, made for administrators and
+// users and used by attackers too.
+const (
+	toolAttack = "attack"
+	toolGrey   = "grey"
+)
+
+// finding is one detection: an activity, a distinct indicator value, a
+// tactic cluster, or a known tool.
 type finding struct {
 	kind         string
 	label        string
@@ -29,6 +38,8 @@ type finding struct {
 	indicator    string
 	files        []string
 	attributions []string
+	// tool says what a known tool is, attack or grey; it is empty on any other finding.
+	tool string
 	// attack and atlas are technique identifiers on an activity and tactic
 	// identifiers on a tactic.
 	attack []string
@@ -92,6 +103,7 @@ func (p pipeline) listFindings(a analysis) []finding {
 	byActivity := map[string]*finding{}
 	byIndicator := map[string]*finding{}
 	byTactic := map[string]*finding{}
+	byTool := map[string]*finding{}
 	var order []*finding
 	files := seenFiles{}
 	for _, s := range a.timeline.Steps {
@@ -148,6 +160,21 @@ func (p pipeline) listFindings(a analysis) []finding {
 			f.tactics = appendUnique(f.tactics, s.Tactics...)
 			f.tactics = appendUnique(f.tactics, inherited[path]...)
 		}
+		for _, tool := range s.Known {
+			f, ok := byTool[tool.Name]
+			if !ok {
+				f = p.toolFinding(tool)
+				byTool[tool.Name] = f
+				order = append(order, f)
+			}
+			f.files = append(f.files, path)
+			f.seen(at)
+			for _, line := range signedLines(path, s.Signed, tool) {
+				if len(f.evidence) < maxCited {
+					f.evidence = append(f.evidence, dated{cited: line, at: at})
+				}
+			}
+		}
 	}
 	kept(a.timeline.Steps, func(s trace.Step, hit activity.Hit, n int) {
 		f, line := byActivity[hit.Name], a.cited(s.File.Path, hit.Evidence[n])
@@ -182,13 +209,53 @@ func (p pipeline) listFindings(a analysis) []finding {
 	return findings
 }
 
+// toolFinding is the finding of a known tool, before any file shows it: the
+// tactics its command is filed under, and its identifier among the software of ATT&CK.
+func (p pipeline) toolFinding(tool tooling.Tool) *finding {
+	f := &finding{kind: kindTool, label: tool.Name, tool: toolAttack}
+	if tool.Grey {
+		f.tool = toolGrey
+	}
+	if tool.Command != "" {
+		f.tactics = p.tactics.Tactics(tool.Command)
+	}
+	if tool.Software != "" {
+		f.attack = []string{tool.Software}
+	}
+	return f
+}
+
+// signedLines quotes each line of a file that holds an address that signs a
+// tool, and where the text of the file is not read, the addresses it holds.
+func signedLines(path string, signed []trace.Signature, tool tooling.Tool) []cited {
+	var lines []cited
+	var bare []string
+	for _, sig := range signed {
+		switch {
+		case !slices.Contains(tool.Addresses, sig.Address):
+		case sig.Text == "":
+			bare = append(bare, sig.Address)
+		default:
+			lines = append(lines, cited{cite: cite{path, sig.Line}, text: sig.Text, command: sig.Text})
+		}
+	}
+	if len(bare) > 0 {
+		text := strings.Join(bare, ", ")
+		lines = append(lines, cited{cite: cite{path, 0}, text: text, command: text})
+	}
+	return lines
+}
+
 // severityOf is the highest severity among a finding's tactics. A watchlist
-// match is high whatever the tactic.
+// match is high whatever the tactic, and a tool made to attack is medium at least.
 func severityOf(f finding, tactics tactic.Table) tactic.Severity {
 	if len(f.attributions) > 0 {
 		return tactic.High
 	}
 	severity := tactic.Low
+	if f.tool == toolAttack {
+		severity = tactic.Medium
+	}
 	for _, name := range f.tactics {
 		if s := tactics.Severity(name); s.Rank() > severity.Rank() {
 			severity = s
@@ -253,6 +320,7 @@ func findingRow(f finding, named entities, columns []render.Column) ([]render.Va
 		"severity":    render.Text(string(f.severity)),
 		"tactic":      list(f.tactics),
 		"indicator":   render.NotApplicable(),
+		"tool":        render.NotApplicable(),
 		"files":       list(f.files),
 		"attribution": list(f.attributions),
 		"first":       when(f.first),
@@ -293,6 +361,9 @@ func findingRow(f finding, named entities, columns []render.Column) ([]render.Va
 	}
 	if f.indicator != "" {
 		cells["indicator"] = render.Text(f.indicator)
+	}
+	if f.tool != "" {
+		cells["tool"] = render.Text(f.tool)
 	}
 	return orderCells("finding", cells, columns)
 }

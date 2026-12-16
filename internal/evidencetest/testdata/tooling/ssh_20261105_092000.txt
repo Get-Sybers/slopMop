@@ -1,0 +1,9 @@
+OpenSSH_10.0p2 Debian-7, OpenSSL 3.5.1 1 Jul 2025
+debug1: Connecting to 192.0.2.30 [192.0.2.30] port 22.
+debug1: Connection established.
+debug1: kex: algorithm: sntrup761x25519-sha512@openssh.com
+debug1: kex: host key algorithm: ssh-ed25519
+debug1: kex: server->client cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none
+debug1: kex: client->server cipher: chacha20-poly1305@openssh.com MAC: <implicit> compression: none
+debug1: Authenticated to 192.0.2.30 ([192.0.2.30]:22) using "publickey".
+uid=34(backup) gid=34(backup) groups=34(backup)

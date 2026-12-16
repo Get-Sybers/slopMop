@@ -38,6 +38,9 @@ type File struct {
 	Stamped bool
 	SHA256  string
 	Note    Note
+	// Addresses are those the read looked for that the bytes of a file whose
+	// text is not read hold: a binary, or a file over the limit of a text.
+	Addresses []string
 }
 
 // Time is when a file is placed in the timeline: the time in its name, or

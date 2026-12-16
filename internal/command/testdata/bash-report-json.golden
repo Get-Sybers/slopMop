@@ -247,6 +247,19 @@
     "exposed": null
   },
   {
+    "item": "tools",
+    "section": "summary",
+    "value": 0,
+    "detail": null,
+    "basis": null,
+    "files": null,
+    "attack": null,
+    "atlas": null,
+    "targets": null,
+    "evidence": null,
+    "exposed": null
+  },
+  {
     "item": "targeted",
     "section": "summary",
     "value": 9,

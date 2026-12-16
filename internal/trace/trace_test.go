@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"unicode/utf16"
@@ -16,8 +17,10 @@ import (
 	"github.com/get-sybers/slopmop/internal/indicator"
 	"github.com/get-sybers/slopmop/internal/intel"
 	"github.com/get-sybers/slopmop/internal/inventory"
+	"github.com/get-sybers/slopmop/internal/parse"
 	"github.com/get-sybers/slopmop/internal/structured"
 	"github.com/get-sybers/slopmop/internal/tactic"
+	"github.com/get-sybers/slopmop/internal/tooling"
 )
 
 func loadTables(t *testing.T) Tables {
@@ -39,6 +42,116 @@ func loadTables(t *testing.T) Tables {
 		t.Fatal(err)
 	}
 	return Tables{Tactics: tac, Activities: acts, Patterns: ind, Formats: formats}
+}
+
+// A file that holds an address that signs a known tool is of that tool; the
+// address is no indicator, and an output a tool printed records that it ran.
+func TestBuildKnowsTools(t *testing.T) {
+	tables := loadTables(t)
+	var err error
+	if tables.Tooling, err = tooling.Load(); err != nil {
+		t.Fatal(err)
+	}
+	banner := "  .#####.   mimikatz 2.2.0 (x64)\n" +
+		" ## / \\ ##  /*** Benjamin DELPY `gentilkiwi` ( benjamin@gentilkiwi.com )\n" +
+		" '## v ##'       Vincent LE TOUX             ( vincent.letoux@gmail.com )\n" +
+		"benjamin@gentilkiwi.com\nmail to alice@corp.example\n"
+	long := "vh@thc.org " + strings.Repeat("ab ", 70) + "192.0.2.7"
+	for _, tt := range []struct {
+		name    string
+		file    evidence.File
+		text    string
+		known   []string
+		signed  []Signature
+		matches []string
+		tools   []string
+		tactics []string
+	}{
+		{
+			"an output a tool printed",
+			evidence.File{Path: "dump.txt", Role: evidence.Output},
+			banner,
+			[]string{"mimikatz"},
+			[]Signature{
+				{"benjamin@gentilkiwi.com", 2, "## / \\ ##  /*** Benjamin DELPY `gentilkiwi` ( benjamin@gentilkiwi.com )"},
+				{"vincent.letoux@gmail.com", 3, "'## v ##'       Vincent LE TOUX             ( vincent.letoux@gmail.com )"},
+			},
+			[]string{"alice@corp.example", "corp.example"},
+			[]string{"mimikatz"},
+			[]string{"CredentialAccess"},
+		},
+		{
+			"the source of a tool, which records no run",
+			evidence.File{Path: "Responder.py", Role: evidence.Script},
+			"#!/usr/bin/env python\n# email: laurent.gaffie@gmail.com\nimport os\n",
+			[]string{"Responder"},
+			[]Signature{{"laurent.gaffie@gmail.com", 2, "# email: laurent.gaffie@gmail.com"}},
+			nil, nil, nil,
+		},
+		{
+			"a binary, by the addresses its bytes hold",
+			evidence.File{Path: "m.exe", Role: evidence.Other, Note: evidence.Binary, Addresses: []string{"benjamin@gentilkiwi.com"}},
+			"",
+			[]string{"kekeo", "mimikatz"},
+			[]Signature{{Address: "benjamin@gentilkiwi.com"}},
+			nil, nil, nil,
+		},
+		{
+			"a script a tool is, which names it and its maker on the line that signs it",
+			evidence.File{Path: "Invoke-Mimikatz.ps1", Role: evidence.Script},
+			"function Invoke-Mimikatz {\n<#\nMimikatz Author: Benjamin DELPY. Blog: http://blog.gentilkiwi.com. Email: benjamin@gentilkiwi.com\n" +
+				"Fetched from http://198.51.100.20/u/m.ps1\n#>\n}\n",
+			[]string{"mimikatz"},
+			[]Signature{{"benjamin@gentilkiwi.com", 3, "Mimikatz Author: Benjamin DELPY. Blog: http://blog.gentilkiwi.com. Email: benjamin@gentilkiwi.com"}},
+			[]string{"198.51.100.20", "http://198.51.100.20/u/m.ps1"},
+			nil, nil,
+		},
+		{
+			"a line too long to be a signature keeps what else it holds",
+			evidence.File{Path: "flat.log", Role: evidence.Output},
+			long + "\n",
+			[]string{"Hydra"},
+			[]Signature{{"vh@thc.org", 1, long[:197] + "..."}},
+			[]string{"192.0.2.7"},
+			[]string{"hydra"},
+			[]string{"CredentialAccess"},
+		},
+		{
+			"a name of a protocol, which is no address",
+			evidence.File{Path: "ssh.log", Role: evidence.Output},
+			"debug1: kex: algorithm: sntrup761x25519-sha512@openssh.com\ndebug1: cipher: chacha20-poly1305@openssh.com\n",
+			nil, nil, nil, nil, nil,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := Step{File: tt.file}
+			var script *parse.Script
+			if tt.file.Role == evidence.Script {
+				p := parseScript(tt.file, tt.text)
+				script = &p
+			}
+			s.fill(readFile(tt.file, tt.text, script, tables.Formats), tables)
+			var known, matches []string
+			for _, tool := range s.Known {
+				known = append(known, tool.Name)
+			}
+			for _, m := range s.Matches {
+				matches = append(matches, m.Value)
+			}
+			slices.Sort(matches)
+			if !slices.Equal(known, tt.known) || !reflect.DeepEqual(s.Signed, tt.signed) || !slices.Equal(matches, tt.matches) {
+				t.Errorf("known %q signed %+v matches %q, want %q %+v %q", known, s.Signed, matches, tt.known, tt.signed, tt.matches)
+			}
+			if tools := slices.DeleteFunc(slices.Clone(s.Tools), func(tool string) bool { return !slices.Contains(tt.tools, tool) }); !slices.Equal(tools, tt.tools) {
+				t.Errorf("tools %q, want %q among them", s.Tools, tt.tools)
+			}
+			for _, name := range tt.tactics {
+				if !slices.Contains(s.Tactics, name) {
+					t.Errorf("tactics %q, want %s among them", s.Tactics, name)
+				}
+			}
+		})
+	}
 }
 
 func TestBuildBash(t *testing.T) {

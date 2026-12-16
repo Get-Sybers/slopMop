@@ -30,6 +30,7 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | what an activity acts on | the `subjects` of the activity in `internal/activity/activities.json` |
 | what a column of the findings lists | the `entities` of the `finding` class in `internal/command/commands.json` |
 | a kind of exposure or a rule that finds one | `internal/exposure/exposures.json` |
+| a known tool, the addresses that sign it, or a name a protocol writes as an address | `internal/tooling/tools.json` |
 | a role, its extensions or shebang patterns | `internal/inventory/roles.json` |
 | the grammar or an error message | `internal/cli` and [docs/01-Command-Grammar.md](docs/01-Command-Grammar.md) |
 | how a value prints | `internal/render` and [docs/02-Output-Schema.md](docs/02-Output-Schema.md) |

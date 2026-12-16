@@ -7,6 +7,7 @@ Summary
   indicators  13  1 Base64Blob, 4 Domain, 1 EncodedCommand, 1 GUID, 3 IPv4, 3 SHA1
   activities  2
   tactics     4
+  tools       0
   targeted    6   Hostnames 3, IP addresses 3
   exposed     10  Usernames 2, Tenants 2, Devices 3, IP addresses 3
 

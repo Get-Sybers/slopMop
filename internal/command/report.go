@@ -503,9 +503,13 @@ func listMetrics(a analysis) []metric {
 	tactics := map[string]bool{}
 	hits := map[string]bool{}
 	activities := map[string]int{}
+	known := map[string]int{}
 	total := 0
 	for _, s := range a.timeline.Steps {
 		roles[s.File.Role]++
+		for _, tool := range s.Known {
+			known[tool.Name]++
+		}
 		for _, hit := range s.Activities {
 			activities[hit.Name] += hit.Lines
 		}
@@ -553,6 +557,16 @@ func listMetrics(a analysis) []metric {
 		metrics = append(metrics, metric{name: "activities " + name, value: activities[name]})
 	}
 	metrics = append(metrics, metric{name: "tactics", value: len(tactics)})
+	// A known tool counts the files that hold the addresses that sign it.
+	metrics = append(metrics, metric{name: "tools", value: len(known)})
+	tools := make([]string, 0, len(known))
+	for name := range known {
+		tools = append(tools, name)
+	}
+	slices.SortFunc(tools, func(x, y string) int { return strings.Compare(strings.ToLower(x), strings.ToLower(y)) })
+	for _, name := range tools {
+		metrics = append(metrics, metric{name: "tools " + name, value: known[name]})
+	}
 	aimed := make([]string, len(a.targeted))
 	for i, t := range a.targeted {
 		aimed[i] = t.kind.Name

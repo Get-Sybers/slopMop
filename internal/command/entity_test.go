@@ -336,7 +336,7 @@ func TestLoadEntitiesRejects(t *testing.T) {
 			doc.Classes[finding].Entities[0].Patterns = []shapeSpec{{Pattern: "(?P<host>a)", Value: "share"}}
 		}, `writes "share", which names no group of its pattern`},
 		{"entities of another class", func(doc *commandsDoc) { doc.Classes[0].Entities = doc.Classes[finding].Entities }, "the class file names entities"},
-		{"a column no entity fills", func(doc *commandsDoc) { doc.Classes[finding].Entities = doc.Classes[finding].Entities[1:] }, "the class finding declares 34 columns and fills 33"},
+		{"a column no entity fills", func(doc *commandsDoc) { doc.Classes[finding].Entities = doc.Classes[finding].Entities[1:] }, "the class finding declares 35 columns and fills 34"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -142,6 +142,82 @@ func TestReadOversize(t *testing.T) {
 	}
 }
 
+func wide(s string) []byte {
+	out := make([]byte, 0, 2*len(s))
+	for i := range len(s) {
+		out = append(out, s[i], 0)
+	}
+	return out
+}
+
+func TestReadFindsAddressesInBytes(t *testing.T) {
+	looked := []string{"benjamin@gentilkiwi.com", "vincent.letoux@gmail.com"}
+	binary := func(parts ...[]byte) []byte {
+		return slices.Concat(append([][]byte{[]byte("MZ\x90\x00\x03\x00")}, parts...)...)
+	}
+	cases := []struct {
+		name string
+		file string
+		data []byte
+		want []string
+	}{
+		{"ASCII in a binary", "a.exe", binary([]byte("( benjamin@gentilkiwi.com )\x00")), []string{"benjamin@gentilkiwi.com"}},
+		{"UTF-16 in a binary, in any case", "b.dll", binary(wide("( BENJAMIN@GentilKiwi.com )"), wide("Vincent.LeToux@gmail.com")), looked},
+		{"an address run into other text", "c.exe", binary([]byte("vincent.letoux@gmail.comhttps")), []string{"vincent.letoux@gmail.com"}},
+		{"an address not looked for", "d.exe", binary([]byte("alice@corp.example\x00")), nil},
+		{"part of an address", "e.exe", binary([]byte("benjamin@gentilkiwi.co\x00"), wide("@gentilkiwi.com")), nil},
+		{"a text, which the trace reads", "f.txt", []byte("Benjamin DELPY ( benjamin@gentilkiwi.com )\n"), nil},
+	}
+	folder := t.TempDir()
+	for _, c := range cases {
+		if err := os.WriteFile(filepath.Join(folder, c.file), c.data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := Scope{Addresses: looked}.ReadAll(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range cases {
+		if got := res.Files[i].Addresses; !slices.Equal(got, c.want) {
+			t.Errorf("%s: %s holds %q, want %q", c.name, res.Files[i].Path, got, c.want)
+		}
+	}
+	over := filepath.Join(t.TempDir(), "big.log")
+	if err = os.WriteFile(over, []byte("line\nvincent.letoux@gmail.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err = readAll(filepath.Dir(over), 8, Scope{Addresses: looked}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := res.Files[0]; f.Note != evidence.Oversize || !slices.Equal(f.Addresses, []string{"vincent.letoux@gmail.com"}) {
+		t.Errorf("over the limit: note %q addresses %q", f.Note, f.Addresses)
+	}
+}
+
+// An address is found wherever the pieces of a file split it.
+func TestScanFindsAnAddressAcrossPieces(t *testing.T) {
+	index := indexAddresses([]string{"benjamin@gentilkiwi.com"})
+	for _, written := range [][]byte{wide("benjamin@gentilkiwi.com"), []byte("benjamin@gentilkiwi.com")} {
+		data := slices.Concat(bytes.Repeat([]byte{0}, 100), written, []byte{0})
+		for size := 1; size <= len(data); size++ {
+			s := index.scan()
+			for start := 0; start < len(data); start += size {
+				if _, err := s.Write(data[start:min(start+size, len(data))]); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := s.held(); !slices.Equal(got, []string{"benjamin@gentilkiwi.com"}) {
+				t.Fatalf("%q in pieces of %d bytes: %q", written, size, got)
+			}
+		}
+	}
+	if got := indexAddresses(nil).scan().held(); got != nil {
+		t.Errorf("nothing looked for: %q", got)
+	}
+}
+
 func TestReadSkipsWhatIsNotARegularFile(t *testing.T) {
 	folder := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "outside.txt")

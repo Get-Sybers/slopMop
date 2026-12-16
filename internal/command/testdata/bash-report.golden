@@ -7,6 +7,7 @@ Summary
   indicators  22  9 Domain, 3 Email, 4 IPv4, 2 MD5, 1 SHA1, 3 URL
   activities  7
   tactics     4
+  tools       0
   targeted    9   Email addresses 1, Hostnames 4, IP addresses 4
   exposed     24  Passwords and secrets 5, Usernames 6, Email addresses 2, Tenants 1, Devices 6, IP addresses 4
 

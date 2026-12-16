@@ -252,7 +252,7 @@ func sectionEmpty(s render.Section) bool {
 // their breakdown, and each activity carries its own count in the findings.
 func (w reportRun) summary() []render.Group {
 	g := render.Group{Columns: []string{"item", "count", "of which"}}
-	var roles, types, kinds, aims []string
+	var roles, types, kinds, aims, tools []string
 	for _, r := range w.rows {
 		if r.section != sectionSummary {
 			continue
@@ -268,6 +268,8 @@ func (w reportRun) summary() []render.Group {
 		case nested && parent == "targeted":
 			aims = append(aims, w.kindTitle(part, true)+" "+strconv.Itoa(r.count))
 		case nested && parent == "activities":
+		case nested && parent == "tools":
+			tools = append(tools, part)
 		case r.detail != "":
 			g.Entries = append(g.Entries, render.Entry{Cells: []string{r.item, strconv.Itoa(r.count), r.detail}})
 		default:
@@ -285,6 +287,8 @@ func (w reportRun) summary() []render.Group {
 			*cells = append(*cells, strings.Join(kinds, ", "))
 		case "targeted":
 			*cells = append(*cells, strings.Join(aims, ", "))
+		case "tools":
+			*cells = append(*cells, strings.Join(tools, ", "))
 		}
 	}
 	return []render.Group{g}
@@ -316,7 +320,8 @@ func (w reportRun) kindTitle(name string, targeted bool) string {
 }
 
 // findings lists the activities, most severe first, each with how many
-// lines show it and the first of them.
+// lines show it and the first of them, and then the known tools, each with
+// the files that hold the addresses that sign it and the first lines that do.
 func (w reportRun) findings() []render.Group {
 	lines := map[string]int{}
 	for _, r := range w.rows {
@@ -335,7 +340,18 @@ func (w reportRun) findings() []render.Group {
 			Detail: lined("what", f.lines(), fewFindingLines, "the saved findings"),
 		})
 	}
-	return []render.Group{g}
+	known := render.Group{Title: "tools", Columns: []string{"tool", "seen", "kind", "tactics", "software"}}
+	for _, f := range w.found {
+		if f.kind != kindTool {
+			continue
+		}
+		known.Entries = append(known.Entries, render.Entry{
+			Level:  string(f.severity),
+			Cells:  []string{f.label, plural(len(f.files), "file"), f.tool, strings.Join(f.tactics, ", "), f.mitre()},
+			Detail: lined("what", f.lines(), fewFindingLines, "the saved findings"),
+		})
+	}
+	return []render.Group{g, known}
 }
 
 // tactics lists each tactic the files show, most severe first, with its

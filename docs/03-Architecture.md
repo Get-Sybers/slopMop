@@ -22,6 +22,7 @@ about evidence touch no file, and every static table is a data file validated at
 | `internal/assess` | turns what a run found into its impacts and the remediation they call for, using `impacts.json` and `actions.json` |
 | `internal/exposure` | names what the evidence holds that an attacker can use: usernames, email addresses, passwords and other secrets, tenants, SSH keys, API keys, applications, cloud resources, devices and IP addresses, with whose a secret is and what it is for; decodes a token and what base64 holds; says which hosts are a vendor's; no I/O |
 | `internal/intent` | names the ARTEX intent of a path, by the name of the file, its run folder or its session name; no I/O |
+| `internal/tooling` | names the known attack tooling and grey tooling by the addresses that sign their files, and holds the names a protocol writes as addresses, using `tools.json`; no I/O |
 | `internal/device` | reads how many processors and how much memory the machine has, on Linux, Windows and macOS; changes nothing |
 | `internal/parallel` | runs independent pieces of work on every processor; no I/O |
 | `internal/progress` | says on the error stream what a run is doing: the stage, how far through it is and the file it has been at for longest |
@@ -38,9 +39,10 @@ Imports run one way:
 ```text
 cmd/slopmop -> cli, command, render
 command     -> cli, render, inventory, trace, assess, exposure, mitre, activity,
-               indicator, intel, intent, structured, tactic, evidence, parallel, device,
-               progress
-trace       -> parse, structured, tactic, activity, indicator, intel, evidence, parallel
+               indicator, intel, intent, structured, tactic, tooling, evidence, parallel,
+               device, progress
+trace       -> parse, structured, tactic, activity, indicator, intel, tooling, evidence,
+               parallel
 inventory   -> evidence -> nametime
 activity    -> vars, parallel, sift
 exposure    -> vars, sift
@@ -51,8 +53,8 @@ parse       -> parallel, sift
 progress    -> render
 ```
 
-`cli`, `render`, `structured`, `tactic`, `intent`, `mitre`, `nametime`, `parallel`, `device`,
-`vars` and `sift` import no other internal package. `evidencetest` and `golden` are imported by tests only.
+`cli`, `render`, `structured`, `tactic`, `intent`, `tooling`, `mitre`, `nametime`, `parallel`,
+`device`, `vars` and `sift` import no other internal package. `evidencetest` and `golden` are imported by tests only.
 
 ## 2. Data files
 
@@ -65,6 +67,7 @@ progress    -> render
 | `internal/assess/impacts.json` | each impact's name, severity and statement, what triggers it, the indicator types to list as affected and the kinds of exposure it concerns | names are present and unique; a statement and a severity of `low`, `medium` or `high`; something triggers each; `command` rejects an activity, a tactic, an indicator type or a kind of exposure the other tables lack |
 | `internal/assess/actions.json` | each remediation's name, priority and text, and what triggers it | as for an impact |
 | `internal/exposure/exposures.json` | the services a value can be of, with their hosts; the hosts of vendors that are no target; the claims of a JSON web token that are read; under `placeholder`, what stands where a secret would and is none; and each kind of exposure: its title, its severity, whether it is a secret, an account or a credential, the field names and endings that hold it and the names that end so and do not, the indicator types that are of it, what a value must and must not look like, its patterns, and the order of the columns of its group in the report; under `accounts`, what collecting an account shows by its shape: an activity and its ATT&CK technique for how an account stands on a line, for the account itself, or for an account of a service; and, under `identifiers`, what an identifier that an output holds shows: an activity and its technique for a security identifier of an authority and a relative identifier, or for a name beside its relative identifier, and whether the identifier is of a group | names, titles and severities present and unique; a kind is an account or a credential, not both; a field name is lower-case letters and digits and in one kind; an ending has three characters or more; an indicator type is in one kind and `command` rejects one that `indicators.json` lacks; every expression compiles; a pattern has a group named `value` and a lower-case text a line must hold; a host is lower case and a vendor is listed once; a token names the claims of its owner, its audience and what is shown, or none at all; `command` rejects an order of columns that does not name each column of a group once; `command` rejects a severity that is not `low`, `medium` or `high`; a shape has an activity and a technique, an activity has one technique, a line names where its account stands, and the shape of an identifier names the identifier it finds and a lower-case text its line must hold; `command` rejects an activity that `activities.json` names, and a technique that the catalogue lacks or files under no tactic of `tactics.json` |
+| `internal/tooling/tools.json` | the known tools, each with its name, whether it is grey tooling, its identifier among the software of ATT&CK, the command `tactics.json` files it under, and the addresses that sign its files; and, under `protocols`, the names a protocol writes as addresses | a tool has a name of its own, whatever its case, and addresses; an identifier of ATT&CK is `S` and four digits and is given once; a command is in lower case and is given once; an address is in lower case, of the shape the `Email` indicator finds, and once in its tool; a protocol has a name of its own and names, each an address in lower case, given once and signing no tool; `command` rejects a command that `tactics.json` does not file |
 | `internal/intent/paths.json` | the rules that find an ARTEX intent in a path, in the order they are tried, and the names that are none | a rule has a name of its own and a pattern that compiles with a group named `id` and no group but `id` and `task`; a rejected name is present once |
 | `internal/mitre/catalogue.json` | for ATT&CK and for ATLAS: the version, the tactics, the mitigations with a one-sentence summary, and each technique's name, tactics and mitigations | a version, tactics, techniques and mitigations are present; a technique names only tactics and mitigations that are listed |
 | `internal/mitre/analogues.json` | the ATLAS technique that stands for an ATT&CK technique which no technique of ATLAS refers to | both techniques are in the catalogue; a pair says nothing the catalogue says already, of the technique or of the technique it is a part of, and stands once |
@@ -142,6 +145,11 @@ work writes only its own result, and the results are taken in a fixed order.
   verb reports it as an error after its output is written.
 - Each file is read once. That one pass feeds SHA-256, counts the bytes and keeps the bytes the text
   needs. A file over 64 MiB is hashed and noted `oversize`; its text is not kept.
+- The same pass looks for the addresses that sign known tools in the bytes of a file, as ASCII and
+  as UTF-16 little-endian, whatever their case, at each `@`. The end of each piece that is read is
+  read again with the start of the next, so an address that two pieces split is found. A file
+  whose text is not read, a binary or a file over 64 MiB, keeps those it holds in
+  `evidence.File.Addresses`; the text of any other file is read for them in the trace.
 - A file that cannot be opened or read is listed with the note `unreadable`.
 - Encoding: a byte-order mark decides (UTF-32 LE, UTF-16 LE, UTF-16 BE, UTF-8). Without one, a NUL
   in the first 4,096 bytes means `binary`; otherwise the bytes are UTF-8 with invalid sequences
@@ -578,6 +586,8 @@ The rules are those of `exposures.json`, and the classes are described in the
 - The email addresses, the IP addresses, the JSON web tokens, the AWS key identifiers and the
   private key headers come from the indicators of the trace. An address that follows `$` is a
   variable and a domain, and is left out.
+- An address that signs a known tool, and a name that a protocol writes as an address, is no
+  account: no value of any kind that is one is exposed or targeted, as section 16 sets out.
 - The files are read in the order of the timeline. A value is `collected` when the first file
   that holds it is an output and `used` when it is a script.
 - An account the scripts collected shows a technique of discovery, and its shape says which.
@@ -718,13 +728,59 @@ one-sentence summary of each mitigation, not the full text of either framework.
   techniques found that it addresses, and the activities and files that showed them. A
   technique that a command shows has its files and no activity.
 
-## 16. Fixtures
+## 16. Known tools
+
+`internal/tooling/tools.json` lists the known attack tooling and grey tooling by the addresses
+that sign their files. A tool is attack tooling when it is made to attack: to take credentials, to
+poison or relay traffic, to find the paths of an attack in a directory, to move. It is grey
+tooling when it is made for administrators and users and attackers use it too: a scanner of
+networks, a client of a directory, a downloader. ATT&CK files both as software, and a tool carries
+its identifier there where ATT&CK lists it.
+
+- An address signs a tool when the binaries and sources of the tool carry it as their maker's:
+  the address of an author, a maintainer or the project, in a banner, a help text, an author
+  line, a copyright or the metadata of a package. An address a tool carries as data signs
+  nothing: an example, a placeholder, the build of another system, the contact of a registry.
+- What slopmop reads is what an attacker left on the hosts it reached. A tool comes there as a
+  binary that was dropped, renamed or not, as a script that is the tool, such as
+  `Invoke-Mimikatz.ps1`, or as what the tool printed into a file. Each holds the addresses that
+  sign the tool.
+- An address that signs a tool names no account of anyone the attacker reached. It is no
+  indicator, no exposure and no target, and shows no discovery of an email account. The line it
+  stands on names the maker, so what else that line names, a blog or a site, is no indicator
+  either, where the line is no longer than the 200 bytes a signature keeps.
+- A file that holds such an address is of the tool. An address two tools share names the one that
+  carries more of the addresses the file holds, then the one the text of the file names, such as
+  `mimikatz` or `kekeo`, and both where neither tells them apart. A binary has no text, so a
+  binary that holds one address two tools share is of both.
+- An output a tool printed records that the tool ran. The command `tools.json` gives the tool
+  joins those of the file, with the line that holds the address as what shows it, and the
+  tactics `tactics.json` files the command under follow. A script that is the tool and a binary
+  record no run.
+- A finding of the kind `tool` lists the files of a known tool and the first 24 lines that hold its
+  addresses; a binary stands as the addresses it holds. A tool made to attack is `medium` at
+  least, and a tool is as severe as the tactics of its command. `files.csv` names the known tools
+  of each file, and the summary counts them.
+- SSH writes the name of an algorithm, a method or an extension that IANA does not register as
+  `name@domain` (RFC 4251, section 6). `tools.json` lists under `protocols` the names of that form
+  that OpenSSH uses; such a name is no address, and neither it nor its domain is an indicator.
+
+The addresses were read from the files of each tool as data; nothing was run.
+
+| Tools | Read from |
+| --- | --- |
+| Impacket 0.13.1, NetExec 1.5.1, BloodHound.py 1.9.0, ldapdomaindump 0.9.4, lsassy 3.1.11, pypykatz 0.6.13, msldap 0.5.10, aiosmb 0.4.4, minikerberos 0.4.4, pywerview 0.3.3, Nmap 7.991 | their files and package metadata as Kali Linux 2026.4 installs them |
+| Wget 1.25.0, OpenLDAP 2.6.14, OpenSSH 10.6p1 | the binaries of Kali Linux 2026.4 |
+| mimikatz, kekeo, `Invoke-Mimikatz.ps1` of PowerSploit, Responder, SMBMap, theHarvester, Medusa, enum4linux, Hydra, CrackMapExec, NetExec, mitm6, ROADtools, Coercer, Evil-WinRM, iodine, lsassy, pypykatz | the source each project publishes |
+| AdFind, PingCastle | the banner each prints |
+
+## 17. Fixtures
 
 `internal/evidencetest/testdata/bash` and `powershell` are the evidence folders of the
 AgentScriptTrace golden test in the VelociSacci repository (`tests/golden/fixtures/`), copied byte
 for byte. They hold CRLF, UTF-16, byte-order-mark and binary files on purpose.
 
-`entra`, `lolbin` and `linux` belong to this repository. `entra` is an agent's run against Entra ID,
+`entra`, `lolbin`, `linux` and `tooling` belong to this repository. `entra` is an agent's run against Entra ID,
 Microsoft Graph and Azure Key Vault in bash, PowerShell and Python, with a JSON Lines log; it shows
 the cloud activities of `activities.json` except the plain role assignment. `lolbin` is a run on a
 Windows host with living-off-the-land binaries and .NET: six PowerShell scripts, a batch file, C#
@@ -733,10 +789,15 @@ run on a Linux host: six shell scripts and a Python script that survey it, read 
 privilege, keep access, reduce the record and stage data, with their outputs and an audit log in
 the field names of Falco, auditd and ECS. Its outputs hold accounts, a hash, a password, a token,
 hosts and addresses, all made up, for the exposure to find. Its lines are fragments on variables
-and documentation addresses, and no script in it works as written.
+and documentation addresses, and no script in it works as written. `tooling` is what an agent left
+on two hosts it reached: on a Windows host, the script that brought its tools, a renamed binary that
+holds the addresses of mimikatz as UTF-16, the script `Invoke-Mimikatz.ps1`, and what mimikatz and
+AdFind printed; on a Linux host, the script that ran Responder and `ssh -v`, and what each printed.
+Its banners and author lines carry the addresses as the tools print them; its accounts, hashes and
+hosts are made up, on documentation addresses.
 
 - `.gitattributes` marks every `testdata` path `-text`, so a checkout never converts them.
 - `.gitignore`, `.editorconfig`, `.yamllint`, `.gitleaks.toml` and the fixer hooks leave `testdata` alone.
 - A checkout does not keep modified times, so `<fixture>.times.json` states one per file and
-  `evidencetest.Copy` applies it. Each is three seconds after the file-name timestamp, so the two
-  never coincide in a golden file.
+  `evidencetest.Copy` applies it. Each is three seconds after the file-name timestamp, where the
+  name has one, so the two never coincide in a golden file.
