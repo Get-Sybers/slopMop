@@ -60,11 +60,15 @@ All notable changes to this project are recorded in this file. The format follow
   `asked_from`, `asked_to` and `requests`, the requests that use a file. `intents.csv` has
   `asked`, `asked_from` and `asked_to`, and the block of an intent or of a period in the timeline
   has the line `asked for`.
-- What the requests of a web-server log show is dated by the requests. The `first` and `last` of
-  a finding and the `time` of each line of its evidence are those of the requests, and the
-  timeline places each activity and each known tool of a log at the times of its requests, not
-  at the time of the file of the log. The time of a request is the one time read from a line of
-  a file.
+- A web-server log takes the time of each of its requests and none from its file; every other
+  file takes the time of the file. The `first` and `last` of a finding and the `time` of each
+  line of its evidence are those of the requests, the timeline places each activity and each
+  known tool of a log at the times of its requests, and the log stands in `trace.json` at the
+  time of its first request. What no request dates has no time.
+- With `-start` or `-stop`, a web-server log is in the window by the times of its requests. A log
+  is read whatever the time of its file, after the first 64 KiB of a file outside the window say
+  that it is one, and its requests outside the window, or with no time, are not read. The summary
+  counts them in the row `requests left out`.
 - The fixture `weblog`: an nginx log and an IIS log of a server that one client scanned.
 - The Cairn research is rebuilt from what a victim holds: each statement of
   `docs/research/cairn/` is read again at its publisher or in the source of Cairn and of each

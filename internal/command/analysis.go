@@ -335,8 +335,10 @@ func loadAssessment(tactics tactic.Table, activities activity.Table, patterns in
 // read analyses what a run reads, levels deep, against the watchlist at path, if any.
 func (p pipeline) read(from source, levels int, period window, path string, meter *progress.Meter) (analysis, error) {
 	meter.Stage(stageRead, 0, 0)
+	// A web-server log is in the window by the times of its requests, not by that of its file.
 	res, err := from.read(inventory.Scope{
 		Depth: levels, From: period.start, Until: period.stop, Watch: meter.Begin, Addresses: p.tooling.Addresses(),
+		Dated: trace.IsWebLog,
 	})
 	if err != nil {
 		return analysis{}, err
@@ -357,6 +359,7 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 			_, named := p.intents.Of(prefix + path)
 			return named
 		},
+		From: period.start, Until: period.stop,
 	}
 	// What the files hold is read while the timeline is built: neither
 	// needs the other, and both read every text.

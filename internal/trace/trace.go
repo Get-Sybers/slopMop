@@ -47,16 +47,39 @@ type Step struct {
 	Sent []Sent
 	// Truncated says that a log holds more than weblog.MaxRequests requests.
 	Truncated bool
+	// Unread counts the requests of a log that are not read: their time is
+	// outside the window of the run, or they have none.
+	Unread int
 	// Requests is how the requests of the logs among the evidence use the
 	// file, and Asks names the files the requests of a log use.
 	Requests Requests
 	Asks     []string
 	// stamps holds the time of the request on each line the step of a log
 	// keeps, spans when its requests show each thing, and held when they hold
-	// each of Matches.
+	// each of Matches. began is the time of the first request of a log.
 	stamps map[int]time.Time
 	spans  map[string]Span
 	held   []Span
+	began  time.Time
+}
+
+// Time is when a step is placed in the timeline. A web-server log stands at
+// the time of its first request, and at none where its requests give none:
+// it takes no time from its file. Any other file stands at the time of the file.
+func (s Step) Time() time.Time {
+	if s.Log != "" {
+		return s.began
+	}
+	return s.File.Time()
+}
+
+// FileTime is the time of the file, for what a step shows that has no time
+// of its own. A web-server log has none: each of its requests is dated.
+func (s Step) FileTime() time.Time {
+	if s.Log != "" {
+		return time.Time{}
+	}
+	return s.File.Time()
 }
 
 // Sent is a request whose user agent is the default of a known tool: the
@@ -95,6 +118,9 @@ type Tables struct {
 	// reports whether a path names an intent; it may be nil.
 	Fields vars.Fields
 	Named  func(path string) bool
+	// From and Until bound the time of the requests of a log that are read,
+	// as they bound the time of a file; a zero time leaves that side open.
+	From, Until time.Time
 }
 
 // Build reads the inventory result and produces a trace timeline. Each file
@@ -141,13 +167,15 @@ func BuildWatched(files []evidence.File, texts map[string]string, tables Tables,
 			parsed[f.Path] = *scripts[i]
 		}
 	}
-	linked := linkOutputs(ordered, parsed)
 	// A report is not a turn and links no output, so it stays out of the linking.
 	read := make([]reading, len(ordered))
 	parallel.Each(len(ordered), func(i int) {
 		defer watch(ordered[i].Path)()
-		read[i] = readFile(ordered[i], texts[ordered[i].Path], scripts[i], tables.Formats)
+		read[i] = readFile(ordered[i], texts[ordered[i].Path], scripts[i], tables)
 	})
+	// A log stands where its first request does, which is known once it is read.
+	ordered, scripts, read = placed(ordered, scripts, read)
+	linked := linkOutputs(ordered, parsed)
 	steps := make([]Step, len(ordered))
 	turn := 0
 	for i, f := range ordered {
@@ -155,6 +183,9 @@ func BuildWatched(files []evidence.File, texts map[string]string, tables Tables,
 			turn++
 		}
 		steps[i] = Step{File: f, Turn: turn, Outputs: linked[f.Path]}
+		if read[i].log != nil {
+			steps[i].began = began(read[i].log)
+		}
 	}
 	parallel.Each(len(ordered), func(i int) {
 		defer watch(ordered[i].Path)()
@@ -172,9 +203,11 @@ type reading struct {
 	// asRead is how many bytes of the text are the file as it stands, where a line has its number.
 	asRead int
 	// log holds the requests of a web-server log, whose text is a line for
-	// each, and acts the lines of it that show an activity.
-	log  *weblog.Log
-	acts []int
+	// each, acts the lines of it that show an activity, and unread how many
+	// of its requests the window of the run leaves out.
+	log    *weblog.Log
+	acts   []int
+	unread int
 }
 
 // IsWebLog reports whether a file is read as the requests of a web-server
@@ -183,16 +216,18 @@ func IsWebLog(f evidence.File, text string) bool {
 	return f.Role != evidence.Script && text != "" && weblog.Detect(text)
 }
 
-func readFile(f evidence.File, text string, script *parse.Script, formats structured.Table) reading {
+func readFile(f evidence.File, text string, script *parse.Script, tables Tables) reading {
 	r := reading{parsed: script, text: text, asRead: len(text)}
 	// A log is read by its requests alone: not as free text, a record of a sensor or a report.
 	if f.Role != evidence.Script && text != "" {
 		if log, ok := weblog.Read(text); ok {
+			r.unread = window(&log, tables.From, tables.Until)
 			r.text, r.log = log.Text(), &log
 			r.asRead = len(r.text)
 			return r
 		}
 	}
+	formats := tables.Formats
 	if p, decoded, ok := parseReport(f, text, formats); ok {
 		r.parsed, r.text, r.asRead = &p, decoded, 0
 	}
@@ -243,7 +278,7 @@ func (s *Step) fill(r *reading, tables Tables) {
 	var sent []tooling.Tool
 	shown := map[int]bool{}
 	if r.log != nil {
-		s.Log, s.Truncated = r.log.Format, r.log.Truncated
+		s.Log, s.Truncated, s.Unread = r.log.Format, r.log.Truncated, r.unread
 		sent = s.send(r.log, tables.Tooling, shown)
 	}
 	defer s.know(tables, r.text, sent)
@@ -283,6 +318,9 @@ func (s *Step) fill(r *reading, tables Tables) {
 	s.Matches = matches
 	if r.log != nil {
 		s.hold(r.log, read)
+		for _, sig := range s.Signed {
+			s.stamp(r.log, sig.Line)
+		}
 	}
 	if tables.Watchlist != nil {
 		s.IntelHits = tables.Watchlist.Match(matches)
@@ -568,6 +606,57 @@ func firstCommands(cmds []parse.Command, numbered bool) []parse.Command {
 		first = append(first, c)
 	}
 	return first
+}
+
+// window leaves a log the requests whose time is from one instant until
+// another, both counted in, and returns how many it took out. A zero instant
+// leaves that side open, and a request with no time is in no window.
+func window(log *weblog.Log, from, until time.Time) int {
+	if from.IsZero() && until.IsZero() {
+		return 0
+	}
+	all := len(log.Requests)
+	log.Requests = slices.DeleteFunc(log.Requests, func(r weblog.Request) bool {
+		return r.Time.IsZero() || !from.IsZero() && r.Time.Before(from) || !until.IsZero() && r.Time.After(until)
+	})
+	return all - len(log.Requests)
+}
+
+// began is the time of the earliest request of a log, and the zero time
+// where no request gives one.
+func began(log *weblog.Log) time.Time {
+	var first time.Time
+	for _, r := range log.Requests {
+		if !r.Time.IsZero() && (first.IsZero() || r.Time.Before(first)) {
+			first = r.Time
+		}
+	}
+	return first
+}
+
+// placed orders the files as they stand in the timeline: a web-server log by
+// its first request, any other file by its own time, and then by path.
+func placed(files []evidence.File, scripts []*parse.Script, read []reading) ([]evidence.File, []*parse.Script, []reading) {
+	at := make([]time.Time, len(files))
+	order := make([]int, len(files))
+	for i, f := range files {
+		order[i], at[i] = i, f.Time()
+		if read[i].log != nil {
+			at[i] = began(read[i].log)
+		}
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		x, y := order[a], order[b]
+		if !at[x].Equal(at[y]) {
+			return at[x].Before(at[y])
+		}
+		return files[x].Path < files[y].Path
+	})
+	f, s, r := make([]evidence.File, len(order)), make([]*parse.Script, len(order)), make([]reading, len(order))
+	for to, from := range order {
+		f[to], s[to], r[to] = files[from], scripts[from], read[from]
+	}
+	return f, s, r
 }
 
 func sortByTime(files []evidence.File) []evidence.File {

@@ -85,7 +85,7 @@ Impact
 
 | Section | Entry | Detail lines |
 | --- | --- | --- |
-| Summary | a count and its breakdown, `tools` with the names of the known tools; with a window of time, the row `left out`: the files outside it and what the window left out; with an image, the row `volumes`: the volumes that were read, and each volume of the image with its file system or with why it was not read | none |
+| Summary | a count and its breakdown, `tools` with the names of the known tools; with a window of time, the row `left out`: the files outside it and what the window left out, and the row `requests left out`: the requests of web-server logs outside it; with an image, the row `volumes`: the volumes that were read, and each volume of the image with its file system or with why it was not read | none |
 | Tactics | tactic, its ATT&CK and ATLAS identifiers, the files that show it | `intents`: the intents of those files, every one, in the order of the timeline |
 | Timeline | a block for each intent, or for each period where no file names an intent: the intent and the frameworks whose form its identifier has, or the tactics of the period, and when it ran | a row for each ATT&CK technique of its files, which an activity or a command shows: the technique, the tactic it is of and the ATLAS technique it infers, each by its identifier and its name; a row for the tools of a tactic that no technique is named for; that no technique was identified, where none was; `watchlist`: the matches of its files |
 | Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it or the logs whose requests carry its user agent, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, the addresses a binary holds and the requests it sent |
@@ -184,11 +184,11 @@ Blocks of periods:
   does not end it.
 - The tactics are those of the first file, in the order of `tactics.json`. The period runs from
   the time of its first file to the time of its last.
-- A web-server log whose requests give a time does not stand at the time of its file. Each
-  activity and each known tool its requests show stands where a file would, from the time of the
-  first request that shows it until that of the last: a scan on one day and a request to a web
-  shell on another are in the periods of those days. A log that gives its requests no time stands
-  at the time of its file, whole. No other file has a time taken from a line of it.
+- A web-server log takes no time from its file. Each activity and each known tool its requests
+  show stands where a file would, from the time of the first request that shows it until that of
+  the last: a scan on one day and a request to a web shell on another are in the periods of those
+  days. What no request dates has no time, `-`, and stands first. Every other file stands at the
+  time of the file, and none has a time taken from a line of it.
 
 The saved `trace.json` holds every file with what it shows; the timeline leaves none of that out
 of it.
@@ -450,13 +450,14 @@ One row per file, sorted by name in byte order.
 
 One row per file, in time order: the time in the file name, or else the modified time. A file
 of an image that was made on its volume after it was last modified has the time it was made there.
+A web-server log takes no time from its file: it stands at the time of its first request.
 
 | JSON key | Value |
 | --- | --- |
 | `step` | the number of the script this file belongs to; `0` before the first script |
 | `name` | the path below the input folder |
 | `role` | `script`, `output` or `other` |
-| `time` | the file-name timestamp read as UTC, or else the modified time, or the creation time of a file that was brought to a volume of an image, as one ISO-8601 instant to the second; the file name's own token stays in the `file` class `name_time` |
+| `time` | the file-name timestamp read as UTC, or else the modified time, or the creation time of a file that was brought to a volume of an image, as one ISO-8601 instant to the second; the file name's own token stays in the `file` class `name_time`. Of a web-server log, the time of its first request, as the log gives it, and `null` where its requests give none |
 | `intent` | the intent the file belongs to, such as `i1042`; `null` when its path names none |
 | `tools` | the commands the file runs or records; an output that holds the addresses that sign a known tool records that the tool ran, and holds its command, and so does a log whose requests carry the user agent of one |
 | `tactics` | the tactics of those tools and of the activities |
@@ -512,7 +513,7 @@ One row per activity, per distinct indicator, per tactic and per known tool.
 | `tool` | on a known tool, `attack` for a tool made to attack and `grey` for one administrators use too; `null` otherwise |
 | `files` | the files that show it |
 | `attribution` | the watchlist attributions of an indicator; `null` otherwise |
-| `first` | the time of the earliest file that shows it, or of the earliest request where a web-server log shows it; `null` when nothing that shows it has a time |
+| `first` | the time of the earliest file that shows it; where a web-server log shows it, the time of the earliest request that does, and never that of the file of the log; `null` when nothing that shows it has a time |
 | `last` | the time of the latest file that shows it, or of the latest such request; `null` when nothing that shows it has a time |
 | `attack` | on an activity, its MITRE ATT&CK techniques; on a tactic, its ATT&CK tactic; on a known tool, its identifier among the software of ATT&CK, where ATT&CK lists it; `null` on an indicator |
 | `atlas` | on an activity, its MITRE ATLAS techniques; on a tactic, its ATLAS tactic; `null` on an indicator |
@@ -545,7 +546,7 @@ Each line of `evidence` is an object.
 
 | JSON key | Value |
 | --- | --- |
-| `time` | the time of the file that holds the line, as the `trace` class gives it; of a request of a web-server log, the time the log gives the request; `null` when there is none |
+| `time` | the time of the file that holds the line; of a request of a web-server log, the time the log gives that request, and never that of the file of the log; `null` when there is none |
 | `file` | the path of that file below the input folder |
 | `line` | the number of the line in the file; `null` in a structured output, where a record has no line |
 | `text` | the line, as it stands; a request of a web-server log as `weblog.Request.String` writes it: its time in UTC, or `-` where the log gives none, the client, the method, the status and the decoded target, which stands last with its white space, and with a backslash or a backtick that ends it written `%5C` or `%60`; the user agent is no part of it |
@@ -706,7 +707,7 @@ One row per line of the report, in six sections.
 
 | Section | A row is |
 | --- | --- |
-| `summary` | a count: `files`, `scripts`, `outputs`, `left out` with `-start` or `-stop`, `volumes` with `-m`, `indicators` and one per type, `activities` and one per activity, `tactics`, `targeted` and one per kind, `exposed` and one per kind, `intents` when a file belongs to one, and `intel hits` with `-intelfile` |
+| `summary` | a count: `files`, `scripts`, `outputs`, `left out` with `-start` or `-stop`, and `requests left out` where a web-server log holds requests outside that window, `volumes` with `-m`, `indicators` and one per type, `activities` and one per activity, `tactics`, `targeted` and one per kind, `exposed` and one per kind, `intents` when a file belongs to one, and `intel hits` with `-intelfile` |
 | `targeted` | a value a script names outright, as the `targeted` class holds it: `item` is the value, `value` is `medium` for a prior one and `low` for a discovered one, `detail` the kind, the origin, the scope and the place that held it first, `files` the places in the scripts and `evidence` the lines |
 | `exposure` | an exposed value, as the `exposure` class holds it: `item` is the value, `value` the severity, `detail` the kind, whose a secret is and whether it was collected or used, and `files` its places |
 | `impact` | a consequence the evidence shows |
@@ -761,6 +762,8 @@ in, at any depth, or whose session its path names.
 | `asked_from` | the time of the first of those requests, as its log gives it; empty when none has a time |
 | `asked_to` | the time of the last of them |
 
+- A web-server log among the files of an intent gives its period no time: its requests are dated,
+  not its file.
 - A file name holds the name of an intent when `i` and a number stand in it with no letter and no
   digit before or after them: `i1042_scan.sh`, `cmd-i1042.stdout.txt` and `i1042` do, and
   `wifi7.txt` and `i18n.json` do not. The first such name in a file name decides, and the name

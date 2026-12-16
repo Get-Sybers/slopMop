@@ -54,12 +54,12 @@ func (w reportRun) events() (all []event, quiet int) {
 			quiet++
 			continue
 		}
-		at := s.File.Time()
+		at := s.Time()
 		whole := event{from: at, until: at, path: s.File.Path, tactics: s.Tactics, shown: s.Activities, tools: s.Tools, asked: s.Requests}
 		for _, h := range s.IntelHits {
 			whole.hits = appendUnique(whole.hits, h.Attribution+": "+h.Value)
 		}
-		parts, dated := w.requested(s, at)
+		parts, dated := w.requested(s)
 		if !dated {
 			all = append(all, whole)
 			continue
@@ -78,13 +78,13 @@ func (w reportRun) events() (all []event, quiet int) {
 
 // requested cuts the step of a log into an event for each activity and each
 // known tool its requests show, and says whether a request gives one of them
-// a time. One that no request dates has the time of the file.
-func (w reportRun) requested(s trace.Step, file time.Time) (parts []event, dated bool) {
+// a time. One that no request dates has no time: a log takes none from its file.
+func (w reportRun) requested(s trace.Step) (parts []event, dated bool) {
 	if s.Log == "" {
 		return nil, false
 	}
 	part := func(span trace.Span, is bool) event {
-		e := event{from: file, until: file, path: s.File.Path}
+		e := event{path: s.File.Path}
 		if is {
 			e.from, e.until, dated = span.First, span.Last, true
 		}

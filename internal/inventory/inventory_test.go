@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -494,6 +495,65 @@ func TestScopeReadsAWindow(t *testing.T) {
 	// With no window nothing is left out.
 	if whole.Outside != 0 || len(whole.Files) != 15 {
 		t.Errorf("no window: %d files read and %d left out, want 15 and 0", len(whole.Files), whole.Outside)
+	}
+}
+
+// A file whose entries are dated one by one is read whatever its own time:
+// the window is counted on its entries. Only its first bytes say so, and a
+// file of another kind outside the window is not read.
+func TestScopeReadsAFileOfDatedEntriesWhateverItsTime(t *testing.T) {
+	folder := t.TempDir()
+	late := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	entry := "2026-10-22 entry\n"
+	long := strings.Repeat(entry, headBytes/len(entry)+10)
+	for name, text := range map[string]string{
+		"access.log":  entry + entry,
+		"long.log":    long,
+		"mixed.log":   long + "prose at the end\n",
+		"notes.txt":   "prose\n",
+		"opening.txt": entry + "prose after it\n",
+		"empty.log":   "",
+		"image.bin":   "\x00\x01" + entry,
+	} {
+		path := filepath.Join(folder, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, late, late); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Every line is an entry, as every line of a web-server log is a request.
+	dated := func(f evidence.File, text string) bool {
+		return f.Role != evidence.Script && text != "" && strings.Count(text, entry)*len(entry) == len(text)
+	}
+	until := time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		name    string
+		scope   Scope
+		want    []string
+		outside int
+	}{
+		{"entries that are dated", Scope{Until: until, Dated: dated}, []string{"access.log", "long.log"}, 5},
+		{"no word of entries", Scope{Until: until}, nil, 7},
+		{"no window", Scope{Dated: dated}, []string{"access.log", "empty.log", "image.bin", "long.log", "mixed.log", "notes.txt", "opening.txt"}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := tt.scope.ReadAll(folder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, f := range res.Files {
+				got = append(got, f.Path)
+				if tt.outside > 0 && (f.SHA256 == "" || res.Texts[f.Path] == "") {
+					t.Errorf("%s is read with the hash %q and %d bytes of text", f.Path, f.SHA256, len(res.Texts[f.Path]))
+				}
+			}
+			if !slices.Equal(got, tt.want) || res.Outside != tt.outside {
+				t.Errorf("read %q with %d left out, want %q with %d", got, res.Outside, tt.want, tt.outside)
+			}
+		})
 	}
 }
 

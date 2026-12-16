@@ -46,10 +46,10 @@ request as `%E2%80%A8` and breaks no line (`weblog.go:228-284,315-321`).
 `roles.json` lists `.log` as an `output` extension. `internal/trace` reads a file that is
 no script and whose text `weblog` recognises by its requests alone, one line for each,
 `time client method status target`, and not as free text, a structured report or for an
-encoded payload (`internal/trace/trace.go:186-193`). Activities and the user agents of
+encoded payload (`internal/trace/trace.go:219-227`). Activities and the user agents of
 known tools are found in those lines. A client one of whose requests shows either is read
 for indicators, and the requests of every other client are read for none
-(`trace.go:357-370`). No activity of `activities.json` and no `agents` text of
+(`trace.go:395-408`). No activity of `activities.json` and no `agents` text of
 `tools.json` names the NemesIIS exploit request, its WinSxS carrier or the PoC user agent
 `nemesiis-cve-2026-142748-poc`; the `/.../` segments of the exploit path are no `../`
 step, so `PathTraversalRequest` does not read them. Such a request stands in the text of
@@ -117,7 +117,7 @@ architecture (section 9). It does not decode ViewState blobs: ViewState is base6
 text, so `parse.Decoded` drops it because nearly all of the decoded bytes are not
 printable text.
 
-A web-server log is not read for an encoded payload (`internal/trace/trace.go:186-193`):
+A web-server log is not read for an encoded payload (`internal/trace/trace.go:219-227`):
 a Base64 value in the query of a logged request, such as `c=d2hvYW1p`, stands as written.
 A request holds its time, client, user, method, path, query, status, user agent and
 referer, and no body (`internal/weblog/weblog.go:33-45`), so a forged ViewState posted in
@@ -266,7 +266,7 @@ file's tools, and the text is searched for activities and indicators (architectu
 section 9). The `EncodedCommand` indicator type in `indicators.json` matches the
 pattern. A web-server log is not read for an encoded payload: an `-EncodedCommand` in the
 query of a logged request is read for activities as it stands and is not decoded
-(`internal/trace/trace.go:186-193`).
+(`internal/trace/trace.go:219-227`).
 
 
 ## 8. Summary table

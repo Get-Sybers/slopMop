@@ -124,8 +124,9 @@ func (p pipeline) collectIntents(folder string, steps []trace.Step) ([]intentRun
 			r.hits = appendUnique(r.hits, h.Attribution+": "+h.Value)
 		}
 		r.ask(s.Requests)
+		// A web-server log gives a period no time: its requests are dated, not its file.
 		made, recorded := s.File.Made()
-		if made.IsZero() {
+		if made.IsZero() || s.Log != "" {
 			continue
 		}
 		if r.timed == 0 || made.Before(r.from) {

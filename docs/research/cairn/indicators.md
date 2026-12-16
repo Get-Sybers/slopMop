@@ -189,10 +189,12 @@ each, checked in the table or the code each row names, and then what stays unrea
 - Only the requests of a client that shows something, by a known tool's user agent or by an
   activity, are read for indicators (`readable`); the user agent of such a request is a `UserAgent`
   indicator, cut to 200 bytes (`agents`). The requests of every other client are read for none.
-- What the requests of a log show is dated by the requests, not by the file of the log: the
-  `first` and `last` of a finding and the `time` of each line of its evidence, and the place of
-  each activity and each known tool in the timeline (`Step.Showing`, `Step.Sending`, `Step.At` in
-  `internal/trace/asked.go`). The time of a request is the one time read from a line of a file.
+- A log takes the time of each of its requests and none from its file: the `first` and `last` of
+  a finding and the `time` of each line of its evidence, the place of each activity and each
+  known tool in the timeline (`Step.Showing`, `Step.Sending`, `Step.At` in
+  `internal/trace/asked.go`), and the place of the log itself, at its first request (`Step.Time`
+  in `internal/trace/trace.go`). Every other file takes the time of the file. With `-start` or
+  `-stop`, the requests of a log are in the window each by its own time.
 - A request is tied to the file among the evidence it uses (`tie` in `internal/trace/asked.go`):
   its path, or a value of its query that is a path, names the file, and one of the two shows
   something, the request by an activity or the file by an activity, a known tool, a watchlist

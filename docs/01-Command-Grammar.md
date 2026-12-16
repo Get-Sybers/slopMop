@@ -83,9 +83,13 @@ The sections print in the order of the table, whatever order they are named in.
 - `-start` and `-stop` set a window of time. Given together they bound it on both sides. `-start`
   alone looks forward: every file of that time or later is read. `-stop` alone looks back: every
   file of that time or earlier is read.
-- A file whose time is outside the window is not opened: it is not hashed, not analysed and in
-  no saved file. The time of a file is the one the timeline places it at: the time in its name,
-  or else when it was last modified. A time written inside a file plays no part.
+- A file whose time is outside the window is not hashed, not analysed and in no saved file. The
+  time of a file is the one the timeline places it at: the time in its name, or else when it was
+  last modified. A time written inside a file plays no part, with one exception.
+- A web-server log is in the window by the times of its requests, not by the time of its file.
+  Of a file whose time is outside the window the first 64 KiB are read, to see whether it is
+  such a log; a log is read whatever the time of its file. Of every log that is read, the
+  requests whose own time is in the window are read, and one outside it, or with no time, is not.
 - A time is a day, `2026-10-22`, or a day and a time, `2026-10-22T09:30` or
   `2026-10-22T09:30:00Z`. It is UTC unless it names a zone, `2026-10-22T11:30:00+02:00`. A day
   alone is the whole day: `-start` begins at its first instant and `-stop` ends at its last, so
@@ -93,7 +97,8 @@ The sections print in the order of the table, whatever order they are named in.
 - A file whose name gives a day and no time is in the window when any part of that day is. A
   file with no time at all is outside every window.
 - The summary of a run with a window has the row `left out`: how many files were outside it, and
-  what the window left out. A report made with a window always says so.
+  what the window left out. A report made with a window always says so. Where a log holds
+  requests outside the window, the row `requests left out` counts them.
 - A run says what it is doing on standard error, never on standard output: the stage it is in
   of five, how many of the files or of the saved files are done, how long the stage has lasted
   and, once one has taken two seconds, the file it has been at for longest:

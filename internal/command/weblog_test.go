@@ -369,8 +369,8 @@ func TestReportTiesRequestsToTheFilesTheyUse(t *testing.T) {
 	if len(asked) != 1 || !maps.Equal(asked[0].(map[string]any), want) {
 		t.Errorf("the requests that use %s are %v, want %v", page, asked, want)
 	}
-	if of := find(t, trace, map[string]string{"name": log})["time"]; of == "2026-09-08T03:41:01Z" {
-		t.Error("the log stands in the trace at the time of a request, not at its own")
+	if of := find(t, trace, map[string]string{"name": log})["time"]; of != "2026-09-08T03:00:00Z" {
+		t.Errorf("the log stands in the trace at %v, want the time of its first request and not that of its file", of)
 	}
 	intent := find(t, rows(t, filepath.Join(saved, "intents.csv")), map[string]string{"intent": "i014"})
 	if intent["asked"] != "2" || intent["asked_from"] != "2026-09-08T03:42:00Z" || intent["asked_to"] != "2026-09-08T03:50:00Z" {
@@ -384,5 +384,42 @@ func TestReportTiesRequestsToTheFilesTheyUse(t *testing.T) {
 	}
 	if line := "asked for  2 requests from 2026-09-08T03:42:00Z to 2026-09-08T03:50:00Z"; !strings.Contains(readout, line) {
 		t.Errorf("the timeline does not say %q:\n%s", line, readout)
+	}
+}
+
+// With a window, a web-server log is read by the times of its requests and
+// not by that of its file: a log written after the window gives the requests
+// in it, and a file of another kind that late is left out.
+func TestReportReadsALogInAWindowByItsRequests(t *testing.T) {
+	line := func(day int, target string) string {
+		return fmt.Sprintf("203.0.113.77 - - [%02d/Sep/2026:03:41:01 +0000] \"GET %s HTTP/1.1\" 200 10 \"-\" \"Example Browser/2.0\"\n", day, target)
+	}
+	folder := t.TempDir()
+	for name, text := range map[string]string{
+		"access.log": line(7, "/item?id=1%20AND%207488=7488") + line(8, "/item?id=1%20AND%205361=5361") + line(9, "/item?id=1%20AND%203830=3830"),
+		"notes.txt":  "written after the window\n",
+	} {
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, saved := report(t, folder, "-start", "2026-09-08", "-stop", "2026-09-08")
+	if files := rows(t, filepath.Join(saved, "files.csv")); len(files) != 1 || files[0]["name"] != "access.log" {
+		t.Fatalf("the files read are %v, want the log alone", files)
+	}
+	finding := find(t, rows(t, filepath.Join(saved, "findings.json")), map[string]string{"finding": "SqlInjectionRequest"})
+	evidence, _ := finding["evidence"].([]any)
+	if finding["first"] != "2026-09-08T03:41:01Z" || finding["last"] != "2026-09-08T03:41:01Z" || len(evidence) != 1 ||
+		evidence[0].(map[string]any)["line"] != float64(2) {
+		t.Errorf("the finding is dated %v to %v with the lines %v, want the request of the day on line 2", finding["first"], finding["last"], evidence)
+	}
+	if at := find(t, rows(t, filepath.Join(saved, "trace.json")), map[string]string{"name": "access.log"})["time"]; at != "2026-09-08T03:41:01Z" {
+		t.Errorf("the log stands at %v, want the time of the first request that is read", at)
+	}
+	summary := rows(t, filepath.Join(saved, "report.json"))
+	for item, want := range map[string]float64{"left out": 1, "requests left out": 2} {
+		if got := find(t, summary, map[string]string{"item": item})["value"]; got != want {
+			t.Errorf("%s = %v, want %v", item, got, want)
+		}
 	}
 }

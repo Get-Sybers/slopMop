@@ -136,8 +136,13 @@ work writes only its own result, and the results are taken in a fixed order.
   opened. Hidden files are listed.
 - A read takes a scope: a depth, a window of time and a function to tell of each file. The window
   is applied when the folder has been walked and before a file is opened: the time in the name
-  is read from the name, and the time a file was last modified from its directory entry, so a
-  file outside the window costs no reading. `Result.Outside` counts those files.
+  is read from the name, and the time a file was last modified from its directory entry.
+  `Result.Outside` counts the files outside it.
+- A file whose entries each carry a time of their own is in the window by them, not by its own
+  time: `Scope.Dated` says which files are such, and `command` gives it `trace.IsWebLog`. Of a
+  file whose time is outside the window the first 64 KiB are read and judged by their whole
+  lines. One that is no such file costs no more reading and is not hashed. One that is such a
+  file is read whole and judged again, so a file that only opens as one is left out.
 - `evidence.File.Time` is the one definition of the time of a file, and `Within` of whether it is
   in a window; the timeline and the reading use them.
 - A file is read with its creation time, where its file system records one: Windows and macOS
@@ -480,10 +485,14 @@ lets a change add a reader for.
 ### The time of a request
 
 A web-server log is the one file whose lines the trace takes a time from: the time the server
-writes on each request. A line of any other file has the time of its file.
+writes on each request. It takes no time from its file. Every other file takes the time of the
+file, and none of its lines has a time of its own.
 
-- The step of a log stays where the time of its file puts it: `trace.json` has a row for each
-  file, in the order of the files.
+- `Step.Time` is where a step stands. A log stands at the time of its first request, and at none
+  where its requests give none; any other file stands at the time of the file. The steps are in
+  that order, so `trace.json` has a log among the other files where its first request puts it.
+- `Step.FileTime` is the time of the file for what a step shows that has no time of its own. A
+  log has none: what a request of it does not date has no time.
 - What the requests of a log show is dated by them. `Step.Showing`, `Step.Sending` and
   `Step.During` give the times of the first and the last request that show an activity, that
   carry the user agent of a known tool and that show a tactic. `Step.At` gives the time of the
@@ -497,8 +506,10 @@ writes on each request. A line of any other file has the time of its file.
 - `command` dates a finding by these times: its `first` and `last`, and the `time` of each line
   of its evidence. The timeline places each activity and each known tool of a log at the times
   of its requests, where a file stands at the time of the file.
-- A request with no time dates nothing. A log with no `date` and no `time` field stands at the
-  time of its file, whole.
+- A request with no time dates nothing, and the file of a log dates nothing either. A log with
+  no `date` and no `time` field has no time.
+- With a window of time, section 3, a log gives the requests whose own time is in it, both ends
+  counted in. A request outside it, or with no time, is not read, and `Step.Unread` counts them.
 
 ### A request and the files it uses
 
@@ -1053,7 +1064,8 @@ alone.
 - The requests of the web-server logs that use the files of an intent are counted with it, with
   the times of the first and the last, as section 10 ties them: `asked`, `asked_from` and
   `asked_to` of `intents.csv`, and the line `asked for` of its block in the timeline. They leave
-  its period as its files give it.
+  its period as its files give it, and a web-server log among those files gives the period no
+  time.
 - The techniques of an intent are those of the activities its files show and of the commands
   they run: the ATT&CK techniques of `activities.json` and of `tactics.json`, and the ATLAS
   techniques section 16 gives them.

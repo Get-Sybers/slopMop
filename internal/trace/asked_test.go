@@ -213,6 +213,53 @@ func TestBuildDatesALogByItsRequests(t *testing.T) {
 	}
 }
 
+// A web-server log stands in the timeline at the time of its first request
+// and takes no time from its file; one whose requests give no time has none.
+// Any other file stands at the time of the file.
+func TestBuildPlacesALogByItsFirstRequest(t *testing.T) {
+	const log, bare, before, after = "var/log/nginx/access.log", "logs/u_ex1.log", "a.sh", "z.sh"
+	written := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	files := []evidence.File{
+		{Path: log, Role: evidence.Output, Modified: written},
+		{Path: bare, Role: evidence.Output, Modified: written},
+		{Path: before, Role: evidence.Script, Modified: clock(3, 0, 0)},
+		{Path: after, Role: evidence.Script, Modified: clock(4, 0, 0)},
+	}
+	texts := map[string]string{
+		log: request("198.51.100.20", "03:30:00", "GET", "/", 200) +
+			request("203.0.113.77", "03:10:00", "GET", "/item?id=1%20AND%205361=5361", 200),
+		bare:   "#Fields: cs-method cs-uri-stem cs-uri-query c-ip\nGET /item id=1+AND+5361=5361 203.0.113.77\n",
+		before: "useradd -m svc\n",
+		after:  "useradd -m svc\n",
+	}
+	tables := loadTables(t)
+	var order []string
+	steps := map[string]Step{}
+	for _, s := range Build(files, texts, tables).Steps {
+		order = append(order, s.File.Path)
+		steps[s.File.Path] = s
+	}
+	if want := []string{bare, before, log, after}; !slices.Equal(order, want) {
+		t.Errorf("the steps stand in the order %q, want %q", order, want)
+	}
+	for _, tt := range []struct {
+		path       string
+		time, file time.Time
+		turn       int
+	}{
+		{log, clock(3, 10, 0), time.Time{}, 1},
+		{bare, time.Time{}, time.Time{}, 0},
+		{before, clock(3, 0, 0), clock(3, 0, 0), 1},
+		{after, clock(4, 0, 0), clock(4, 0, 0), 2},
+	} {
+		s := steps[tt.path]
+		if !s.Time().Equal(tt.time) || !s.FileTime().Equal(tt.file) || s.Turn != tt.turn {
+			t.Errorf("%s stands at %s in turn %d and takes %s from its file, want %s in turn %d and %s",
+				tt.path, s.Time(), s.Turn, s.FileTime(), tt.time, tt.turn, tt.file)
+		}
+	}
+}
+
 // matchOf is the place of an indicator among the matches of a step.
 func matchOf(t *testing.T, s Step, kind, value string) int {
 	t.Helper()
@@ -280,5 +327,52 @@ func TestNamed(t *testing.T) {
 		if !slices.Equal(got, tt.want) {
 			t.Errorf("%s: %s?%s names %v, want %v", tt.name, tt.path, tt.query, got, tt.want)
 		}
+	}
+}
+
+// Where a run reads a window of time, a log gives the requests whose own
+// time is in it, on the lines they have in the file, and counts the others.
+func TestBuildReadsTheRequestsOfAWindow(t *testing.T) {
+	const log = "var/log/nginx/access.log"
+	injected := func(clock string) string {
+		return request("203.0.113.77", clock, "GET", "/item?id=1%20AND%205361=5361", 200)
+	}
+	text := request("198.51.100.20", "03:00:00", "GET", "/", 200) + injected("03:10:00") + injected("03:20:00") + injected("03:30:00")
+	files := []evidence.File{{Path: log, Role: evidence.Output, Modified: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}}
+	for _, tt := range []struct {
+		name        string
+		from, until time.Time
+		lines       []int
+		unread      int
+		began       time.Time
+	}{
+		{"no window", time.Time{}, time.Time{}, []int{2, 3, 4}, 0, clock(3, 0, 0)},
+		{"both sides", clock(3, 15, 0), clock(3, 25, 0), []int{3}, 3, clock(3, 20, 0)},
+		{"both ends counted in", clock(3, 10, 0), clock(3, 20, 0), []int{2, 3}, 2, clock(3, 10, 0)},
+		{"from alone", clock(3, 25, 0), time.Time{}, []int{4}, 3, clock(3, 30, 0)},
+		{"until alone", time.Time{}, clock(3, 5, 0), nil, 3, clock(3, 0, 0)},
+		{"nothing in it", clock(5, 0, 0), clock(6, 0, 0), nil, 4, time.Time{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tables := loadTables(t)
+			tables.From, tables.Until = tt.from, tt.until
+			s := Build(files, map[string]string{log: text}, tables).Steps[0]
+			var lines []int
+			for _, hit := range s.Activities {
+				for _, e := range hit.Evidence {
+					lines = append(lines, e.Line)
+				}
+			}
+			if !slices.Equal(lines, tt.lines) || s.Unread != tt.unread || !s.Time().Equal(tt.began) || s.Log == "" {
+				t.Errorf("lines %v show something, %d requests are not read and the log stands at %s; want %v, %d and %s",
+					lines, s.Unread, s.Time(), tt.lines, tt.unread, tt.began)
+			}
+		})
+	}
+	bare := "#Fields: cs-method cs-uri-stem cs-uri-query c-ip\nGET /item id=1+AND+5361=5361 203.0.113.77\n"
+	tables := loadTables(t)
+	tables.From = clock(3, 0, 0)
+	if s := Build(files, map[string]string{log: bare}, tables).Steps[0]; s.Unread != 1 || len(s.Activities) != 0 {
+		t.Errorf("a request with no time is in a window: %d not read, %q shown", s.Unread, activityNames(s))
 	}
 }

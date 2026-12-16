@@ -64,17 +64,18 @@ type dated struct {
 	at time.Time
 }
 
-// lineTime is the time of a line of evidence a step keeps: that of the
-// request, where a web-server log gives one, and else that of the file.
+// lineTime is the time of a line of evidence a step keeps: of a request of
+// a web-server log, the time the log gives it or none; of a line of any
+// other file, the time of the file.
 func lineTime(s trace.Step, line int) time.Time {
 	if at, is := s.At(line); is {
 		return at
 	}
-	return s.File.Time()
+	return s.FileTime()
 }
 
-// shown widens the period of a finding by what a file shows: by the times of
-// the requests that show it where a log gives them, and else by that of the file.
+// shown widens the period of a finding by what a step shows: by the times of
+// the requests that show it in a log, and else by the time the file gives.
 func (f *finding) shown(of trace.Span, dated bool, file time.Time) {
 	if !dated {
 		f.seen(file)
@@ -129,7 +130,7 @@ func (p pipeline) listFindings(a analysis) []finding {
 	var order []*finding
 	files := seenFiles{}
 	for _, s := range a.timeline.Steps {
-		path, at := s.File.Path, s.File.Time()
+		path, at := s.File.Path, s.FileTime()
 		for _, hit := range s.Activities {
 			f, ok := byActivity[hit.Name]
 			if !ok {
@@ -195,7 +196,7 @@ func (p pipeline) listFindings(a analysis) []finding {
 			f.files = append(f.files, path)
 			span, dated := s.Sending(tool.Name)
 			f.shown(span, dated, at)
-			for _, line := range signedLines(path, at, s.Signed, s.Sent, tool) {
+			for _, line := range signedLines(s, tool) {
 				if len(f.evidence) < maxCited {
 					f.evidence = append(f.evidence, line)
 				}
@@ -251,34 +252,30 @@ func (p pipeline) toolFinding(tool tooling.Tool) *finding {
 	return f
 }
 
-// signedLines quotes each line of a file that holds an address that signs a
-// tool, or the addresses of a file whose text is not read, at the time of the
-// file; then each request of a log the tool sent, at the time of the request.
-func signedLines(path string, at time.Time, signed []trace.Signature, sent []trace.Sent, tool tooling.Tool) []dated {
+// signedLines quotes each line of a step that holds an address that signs a
+// tool, or the addresses of a file whose text is not read; then each request
+// of a log the tool sent. A line of a log has the time of its request.
+func signedLines(s trace.Step, tool tooling.Tool) []dated {
+	path := s.File.Path
 	var lines []dated
 	var bare []string
-	for _, sig := range signed {
+	for _, sig := range s.Signed {
 		switch {
 		case !slices.Contains(tool.Addresses, sig.Address):
 		case sig.Text == "":
 			bare = append(bare, sig.Address)
 		default:
-			lines = append(lines, dated{cited{cite: cite{path, sig.Line}, text: sig.Text, command: sig.Text}, at})
+			lines = append(lines, dated{cited{cite: cite{path, sig.Line}, text: sig.Text, command: sig.Text}, lineTime(s, sig.Line)})
 		}
 	}
 	if len(bare) > 0 {
 		text := strings.Join(bare, ", ")
-		lines = append(lines, dated{cited{cite: cite{path, 0}, text: text, command: text}, at})
+		lines = append(lines, dated{cited{cite: cite{path, 0}, text: text, command: text}, s.FileTime()})
 	}
-	for _, r := range sent {
-		if r.Tool != tool.Name {
-			continue
+	for _, r := range s.Sent {
+		if r.Tool == tool.Name {
+			lines = append(lines, dated{cited{cite: cite{path, r.Line}, text: r.Text, command: r.Text}, r.At})
 		}
-		asked := at
-		if !r.At.IsZero() {
-			asked = r.At
-		}
-		lines = append(lines, dated{cited{cite: cite{path, r.Line}, text: r.Text, command: r.Text}, asked})
 	}
 	return lines
 }

@@ -32,8 +32,12 @@ const (
 	toolsSuffix = " tools"
 )
 
-// leftOut is the row of the summary that counts the files outside the window.
-const leftOut = "left out"
+// leftOut is the row of the summary that counts the files outside the window,
+// and requestsLeftOut the one that counts the requests of logs outside it.
+const (
+	leftOut         = "left out"
+	requestsLeftOut = "requests left out"
+)
 
 // volumesRead is the row of the summary that counts the volumes of an image
 // that were read, and names every volume of the image.
@@ -542,6 +546,13 @@ func listMetrics(a analysis) []metric {
 	// A run that read a window of time says so, and how many files it left out.
 	if a.window.set() {
 		metrics = append(metrics, metric{name: leftOut, value: a.outside, detail: a.window.String()})
+		unread := 0
+		for _, s := range a.timeline.Steps {
+			unread += s.Unread
+		}
+		if unread > 0 {
+			metrics = append(metrics, metric{name: requestsLeftOut, value: unread, detail: "of web-server logs: " + a.window.String() + ", or with no time"})
+		}
 	}
 	// A run that read an image says which of its volumes it read, and which not.
 	if len(a.volumes) > 0 {
