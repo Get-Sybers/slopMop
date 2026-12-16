@@ -3,7 +3,7 @@ module github.com/get-sybers/slopmop
 go 1.27.5
 
 require (
-	github.com/Get-Sybers/gomount v0.4.0
+	github.com/Get-Sybers/gomount v0.4.1
 	www.velocidex.com/golang/go-ntfs v0.2.1
 )
 
