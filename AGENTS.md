@@ -37,14 +37,17 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | --- | --- |
 | a verb, an option, a section, a saved file or a column | `internal/command/commands.json`, then the verb's implementation |
 | what an activity acts on | the `subjects` of the activity in `internal/activity/activities.json` |
+| an activity that counts only in a file of a given name | the `file` of the activity in `internal/activity/activities.json` |
 | what a column of the findings lists | the `entities` of the `finding` class in `internal/command/commands.json` |
 | a kind of exposure or a rule that finds one | `internal/exposure/exposures.json` |
-| a known tool, the addresses that sign it, or a name a protocol writes as an address | `internal/tooling/tools.json` |
+| a known tool, the addresses that sign it, the user agent it sends by default, or a name a protocol writes as an address | `internal/tooling/tools.json` |
+| how a framework writes an intent identifier, or where a path names one | `internal/intent/paths.json` |
 | a role, its extensions or shebang patterns | `internal/inventory/roles.json` |
 | the grammar or an error message | `internal/cli` and [docs/01-Command-Grammar.md](docs/01-Command-Grammar.md) |
 | how a value prints | `internal/render` and [docs/02-Output-Schema.md](docs/02-Output-Schema.md) |
 | how evidence is read | `internal/inventory` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | how an image and its volumes are read | `internal/volume` and [docs/03-Architecture.md](docs/03-Architecture.md) |
+| how a web-server log is read | `internal/weblog` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | an image fixture | `scripts/image.sh`, then `make golden-update` |
 | a golden file | `make golden-update`, then read the diff |
 | a linter or Go version | `.pre-commit-config.yaml`, `go.mod` |

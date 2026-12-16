@@ -10,6 +10,11 @@ executes anything from it, never hands a script to an interpreter and never writ
 The folder is one of the machine of the run, or one inside a disk image or a UAC collection of a
 host the attacker reached.
 
+A framework such as Cairn runs on the attacker's own machines, which an investigator never
+holds. Of such a run the folder holds what a worker left on a host it reached, a web shell, a
+start-up file of Python, a line of a crontab, and the access log of that host's web server.
+slopmop reads a log by its requests and reads no other log of a host.
+
 ## Build
 
 The module needs Go 1.27.5; the `go` command fetches that toolchain when the installed one is older.
@@ -65,7 +70,7 @@ hold all of them.
 | `summary` | the counts |
 | `tactics` | each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers, the files that show it and the intents those files are of |
 | `timeline` | what was done, in order of time, as a line of blocks: one for each intent `i<number>`, with the frameworks whose form its identifier has, or for each period of files that show the same tactics where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it |
-| `findings` | each activity, most severe first, with the lines that show it, and each known tool the files hold the addresses of: attack tooling, or grey tooling that administrators use too |
+| `findings` | each activity, most severe first, with the lines that show it, and each known tool the files hold the addresses of or a web-server log holds the requests of: attack tooling, or grey tooling that administrators use too |
 | `targeted` | the IP addresses, hostnames and email addresses the scripts name outright, without the hosts of vendors that any script reaches for, whether the attacker knew each beforehand, and what each activity acted on: a task with what it runs, an archive, a file |
 | `exposure` | the passwords and other secrets with whose each is and what it is used against, usernames, email addresses, tenants, SSH keys with their hosts, API keys with their services, applications, cloud resources, devices and IP addresses the files hold, and what is of Microsoft 365 and of Google Cloud; a token or a value in base64 is written decoded |
 | `impact` | what the findings mean, with the exposed accounts and credentials each concerns |
