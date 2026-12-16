@@ -112,8 +112,8 @@ It declares the type `UserAgent`, which takes a product and a version, such as
 `decepticon-roe/1`, where a script or an output writes it after `--user-agent`,
 after `-A` of `curl`, as the value of `"userAgent"` or after `User-Agent:`
 (`indicators.json:23-26`). In a web-server log the user agent of a request is a
-`UserAgent` indicator, whole, only for a client that the user agent of a known
-tool or an activity shows (`docs/03-Architecture.md` section 10). The type
+`UserAgent` indicator, cut to 200 bytes, only for a client that the user agent of a
+known tool or an activity shows (`docs/03-Architecture.md` section 10). The type
 names no framework.
 
 `intent/paths.json` holds no pattern for Decepticon session paths or engagement

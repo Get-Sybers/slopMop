@@ -1062,11 +1062,11 @@ Checked against the data tables and parsers at the current commit.
   common and combined formats, via `internal/weblog` and `internal/trace`
   (`docs/03-Architecture.md` section 10; **read in source**):
   `WordlistScan`, `PathTraversalRequest`, `SqlInjectionRequest` and
-  `NetworkServiceDiscovery` in a request (section 11), and a known tool by
-  the user agent it sends by default, `agents` of `internal/tooling/tools.json`
-  (section 17). The user agent of a request whose client is shown is a
-  `UserAgent` indicator, whole. A log exposes nothing and names no target
-  (section 13).
+  `ServiceProbe`, Nmap's service probe, in a request (section 11), and a known
+  tool by the user agent it sends by default, `agents` of
+  `internal/tooling/tools.json` (section 17). The user agent of a request whose
+  client is shown is a `UserAgent` indicator, cut to 200 bytes. A log exposes
+  nothing and names no target (section 13).
 - Credential-file reads for `.aws/credentials`, `.azure/accessTokens.json`,
   `.azure/msal_token_cache`, `.kube/config`, `.git-credentials`, `.pgpass` via
   `activities.json` `CredentialFileRead`

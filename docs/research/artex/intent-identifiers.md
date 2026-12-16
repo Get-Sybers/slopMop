@@ -276,7 +276,7 @@ intent `i3694` of the run folder `tasks/<task>/i3694/`.
 Section 17 of `docs/03-Architecture.md` describes addresses that sign known tools. An address
 such as `benjamin@gentilkiwi.com` that signs mimikatz is not listed as an account, an indicator,
 an exposure or a target, and its line names the maker (read in source, `tools.json` and
-`03-Architecture.md:1010-1013`). This exception applies only to the fixed list in `tools.json`
+`03-Architecture.md:1083-1087`). This exception applies only to the fixed list in `tools.json`
 and does not affect model-generated addresses.
 
 ---

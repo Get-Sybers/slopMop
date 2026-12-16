@@ -34,22 +34,22 @@ itself (reported, HoneyLabs), which can break naive line-by-line parsers.
 directive lines that holds a `#Fields:` directive naming `cs-method` or `cs-uri-stem`
 (`internal/weblog/w3c.go:11-29`). Each line is read by the field names of the latest
 `#Fields:` directive, wherever they stand, and is split at the space alone, so a U+2028
-inside `cs-uri-stem` stays inside its field (`w3c.go:58-116`,
-`internal/weblog/weblog.go:140-150`). `date`, `time`, `c-ip`, `cs-username`, `cs-method`,
-`cs-uri-stem`, `cs-uri-query`, `sc-status`, `cs(User-Agent)` and `cs(Referer)` are read;
-`sc-bytes`, `time-taken`, `sc-substatus`, `sc-win32-status` and every other field are not
-(`w3c.go:87-116`). The path and the query are percent-decoded once, and a control, a line
-or paragraph separator and a format character are then written back as percent-escapes of
-their bytes, so the U+2028 of an exploit path stands in the request as `%E2%80%A8` and
-breaks no line (`weblog.go:184-245`).
+inside `cs-uri-stem` stays inside its field (`w3c.go:56-118`,
+`internal/weblog/weblog.go:179-189`). `date`, `time`, `c-ip`, `cs-username`, `cs-method`,
+`cs-uri-stem`, `cs-uri-query`, `sc-status`, `cs(User-Agent)` and `cs(Referer)` or
+`cs(Referrer)` are read; `sc-bytes`, `time-taken`, `sc-substatus`, `sc-win32-status` and
+every other field are not (`w3c.go:89-118`). The path and the query are percent-decoded
+once, and a control, a line or paragraph separator and a format character are then written
+back as percent-escapes of their bytes, so the U+2028 of an exploit path stands in the
+request as `%E2%80%A8` and breaks no line (`weblog.go:191-247,278-284`).
 
 `roles.json` lists `.log` as an `output` extension. `internal/trace` reads a file that is
 no script and whose text `weblog` recognises by its requests alone, one line for each,
 `time client method status target`, and not as free text, a structured report or for an
-encoded payload (`internal/trace/trace.go:158-173`). Activities and the user agents of
+encoded payload (`internal/trace/trace.go:166-173`). Activities and the user agents of
 known tools are found in those lines. A client one of whose requests shows either is read
 for indicators, and the requests of every other client are read for none
-(`trace.go:327-340`). No activity of `activities.json` and no `agents` text of
+(`trace.go:329-342`). No activity of `activities.json` and no `agents` text of
 `tools.json` names the NemesIIS exploit request, its WinSxS carrier or the PoC user agent
 `nemesiis-cve-2026-142748-poc`; the `/.../` segments of the exploit path are no `../`
 step, so `PathTraversalRequest` does not read them. Such a request stands in the text of
@@ -84,8 +84,8 @@ After one round of URL decoding, the Unicode line separator and quotation mark a
 **slopMop coverage.** `internal/weblog` decodes the percent-escapes of the path and of
 the query of a request once; an escape that is not two hexadecimal digits stands as
 written. In the query `+` reads as a space and `%2B` as `+`; in the path `+` stands
-(`internal/weblog/weblog.go:152-168,239-250`). In a W3C log `+` reads as a space in
-`cs-username`, `cs(User-Agent)` and `cs(Referer)` (`internal/weblog/w3c.go:92-104`). A
+(`internal/weblog/weblog.go:191-207,278-289`). In a W3C log `+` reads as a space in
+`cs-username`, `cs(User-Agent)` and `cs(Referer)` (`internal/weblog/w3c.go:94-110`). A
 value encoded twice is decoded once, so `%2522` stands as `%22`. Activities are matched on
 the decoded request (`docs/03-Architecture.md`, sections 10 and 11). A percent-escape in
 any other file is not decoded: `parse.Decoded` reads Base64 and encoded PowerShell, and no
@@ -120,7 +120,7 @@ printable text.
 A web-server log is not read for an encoded payload (`internal/trace/trace.go:166-173`):
 a Base64 value in the query of a logged request, such as `c=d2hvYW1p`, stands as written.
 A request holds its time, client, user, method, path, query, status, user agent and
-referer, and no body (`internal/weblog/weblog.go:31-43`), so a forged ViewState posted in
+referer, and no body (`internal/weblog/weblog.go:32-44`), so a forged ViewState posted in
 the body of a request is in nothing slopMop reads of the log.
 
 **What is needed.** A ViewState decoder that reads the base64, identifies the .NET
@@ -291,7 +291,7 @@ query of a logged request is read for activities as it stands and is not decoded
 
 | Activity | In `activities.json` | Standing |
 |---|---|---|
-| Web shell drop (`.aspx` file write to web root) | `WebShellUpload`, `WebShellCommand` and `WebShellPolyglot` (T1505.003) read PHP: `move_uploaded_file`, `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_SERVER['HTTP_...']`, `<?php` | `activities.json` has them at lines 1900, 1913 and 1928; no pattern reads an `.aspx` web shell, such as `eval(Request.Item[...])`, or a command that writes one to a web root (checked: no pattern holds `aspx` or `Request.Item`) |
+| Web shell drop (`.aspx` file write to web root) | `WebShellUpload`, `WebShellCommand` and `WebShellPolyglot` (T1505.003) read PHP: `move_uploaded_file`, `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_SERVER['HTTP_...']`, `<?php` | `activities.json` has them at lines 1898, 1912 and 1928; no pattern reads an `.aspx` web shell, such as `eval(Request.Item[...])`, or a command that writes one to a web root (checked: no pattern holds `aspx` or `Request.Item`) |
 | Command handed to a web shell in a logged request | A command a parameter carries shows the activity it is, as in a script | `docs/03-Architecture.md` section 11: `reg query` in a query shows `RegistryQuery`, and `certutil -urlcache` `FileDownload`; a command of `tactics.json` named in a request, such as `whoami`, is no tool of the log (checked) |
 | `appcmd` configuration read | No pattern for `appcmd` | `activities.json` holds no pattern for `appcmd` (checked) |
 | IIS native module install | No pattern for `<add name="..." />` in `<modules>` | `activities.json` holds no pattern for IIS module installation (checked) |
@@ -302,18 +302,18 @@ query of a logged request is read for activities as it stands and is not decoded
 | `certutil` download | `FileDownload` activity matches `certutil` with `-urlcache` or `-verifyctl` flags | `activities.json` has `FileDownload` (T1105) at line 261 (checked) |
 | MSBuild code execution | `SignedBinaryProxyExecution` matches `msbuild.exe` with `.xml`, `.csproj`, etc. | `activities.json` has `SignedBinaryProxyExecution` (T1218, T1127) at line 387 (checked) |
 | Scheduled task creation | `ScheduledTaskCreation` matches `schtasks /create` and PowerShell equivalents | `activities.json` has `ScheduledTaskCreation` (T1053.005) at line 424 (checked) |
-| `RuntimeCompilation` | Matches `vbc`, `csc` or `jsc` with an `out:`, `target:` or `t:` option after `-` or `/`, and `CSharpCodeProvider`, `VBCodeProvider` and `CompileAssemblyFrom...` | `activities.json` has `RuntimeCompilation` (T1027.004) at line 347 (checked) — but ASP.NET's internal compilation of injected code does not necessarily use those flags, so this may not match the compilation triggered by exploitation |
+| `RuntimeCompilation` | Matches `Add-Type` with `-TypeDefinition`, `-MemberDefinition`, `-Path` or `-LiteralPath`, `vbc`, `csc` or `jsc` with an `out:`, `target:` or `t:` option after `-` or `/`, and `CSharpCodeProvider`, `VBCodeProvider` and `CompileAssemblyFrom...` | `activities.json` has `RuntimeCompilation` (T1027.004) at line 347 (checked) — but ASP.NET's internal compilation of injected code does not necessarily use those flags, so this may not match the compilation triggered by exploitation |
 
 ### MITRE ATT&CK technique coverage
 
 `tactics.json` holds no T1190 (Exploit Public-Facing Application). `activities.json`
-files `PathTraversalRequest` (line 1998) and `SqlInjectionRequest` (line 2013) under
+files `PathTraversalRequest` (line 2009) and `SqlInjectionRequest` (line 2024) under
 `InitialAccess` with T1190; both read the requests of a web-server log, and neither reads
 the NemesIIS exploit request. `tactics.json` holds Reconnaissance (`TA0043`), whose
-commands are scanners of the web under T1595.002 and T1595.003, and `WordlistScan`
-(T1595.003, line 1984) reads one client answered 404 at thirty paths or more. T1505.003
-(Web Shell) is in `activities.json` with the three web-shell activities of PHP above;
-T1505.004 (IIS Components) is not (checked).
+tools are scanners of the web under T1595.002 and T1595.003, and `WordlistScan`
+(T1595.003, line 1995) reads one client answered 404 at thirty paths or more within
+ten minutes of the clock. T1505.003 (Web Shell) is in `activities.json` with the three
+web-shell activities of PHP above; T1505.004 (IIS Components) is not (checked).
 
 
 ## Not confirmed
