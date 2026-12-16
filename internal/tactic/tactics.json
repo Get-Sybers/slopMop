@@ -181,7 +181,7 @@
       "get-pfxdata", "import-pfxcertificate", "new-selfsignedcertificate",
       "get-certificate", "get-credential", "convertto-securestring",
       "convertfrom-securestring", "get-azaccesstoken",
-      "get-azstorageaccountkey", "get-msaltoken"
+      "get-azstorageaccountkey", "get-msaltoken", "jwt_tool"
     ]
   },
   {

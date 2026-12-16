@@ -31,6 +31,8 @@ All notable changes to this project are recorded in this file. The format follow
 - `tactics.json` names `katana`, `dalfox` and `bbot` under Discovery and `telnet` under
   `T1046`. Source: Exaforce, "Inside ARTEX: a technical teardown of an AI pentest tool",
   26 November 2026.
+- `tactics.json` names `kiterunner` under Discovery and `jwt_tool` under CredentialAccess.
+  Source: the same article.
 - The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
 - Research under `docs/research/`, read from the repositories of the frameworks and from the
   reports of incident responders, each claim with its source and its standing. `cairn`, `artex`
