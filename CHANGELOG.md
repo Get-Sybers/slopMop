@@ -9,13 +9,13 @@ All notable changes to this project are recorded in this file. The format follow
 ### Added
 
 - A known tool is named by the addresses that sign its files. `internal/tooling/tools.json`
-  lists 29 tools with the addresses their binaries and sources carry as their maker's, the
+  lists 33 tools with the addresses their binaries and sources carry as their maker's, the
   identifier ATT&CK gives each it lists among its software, and the command `tactics.json`
-  files each under. 23 are made to attack: mimikatz, kekeo, Responder, Impacket, NetExec,
+  files each under. 25 are made to attack: mimikatz, kekeo, Responder, Impacket, NetExec,
   CrackMapExec, BloodHound.py, ROADtools, pypykatz, lsassy, msldap, aiosmb, minikerberos,
-  Medusa, Hydra, SMBMap, enum4linux, theHarvester, Evil-WinRM, Coercer, mitm6, ldapdomaindump
-  and pywerview. 6 are grey, made for administrators and used by attackers too: Nmap, Wget,
-  OpenLDAP, AdFind, PingCastle and iodine.
+  Medusa, Hydra, SMBMap, enum4linux, theHarvester, Evil-WinRM, Coercer, mitm6, ldapdomaindump,
+  pywerview, bbot and sqlmap. 8 are grey, made for administrators and used by attackers too:
+  Nmap, Wget, OpenLDAP, AdFind, PingCastle, iodine, chisel and Frida.
 - A file that holds such an address is of the tool: a binary dropped on a host, renamed or
   not, a script that is the tool, such as `Invoke-Mimikatz.ps1`, and what the tool printed.
   The bytes of a binary and of a file over 64 MiB are searched for the addresses, as ASCII and
@@ -33,6 +33,8 @@ All notable changes to this project are recorded in this file. The format follow
   26 November 2026.
 - `tactics.json` names `kiterunner` under Discovery and `jwt_tool` under CredentialAccess.
   Source: the same article.
+- `tools.json` names bbot (Black Lantern Security), chisel (grey), Frida (grey) and sqlmap by
+  the addresses that sign their files. Source: each project's public repository.
 - The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
 - Research under `docs/research/`, read from the repositories of the frameworks and from the
   reports of incident responders, each claim with its source and its standing. `cairn`, `artex`
