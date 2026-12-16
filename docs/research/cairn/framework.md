@@ -29,7 +29,7 @@ Workers coordinate only through the board; there is no direct communication betw
 
 ### 1.2 Three task types
 
-All three run on the same worker (`README.md:73-79`):
+All three run on the same worker (`README.md:72-78`):
 
 | Task | Trigger | Input | Output |
 | ---- | ------- | ----- | ------ |
@@ -168,7 +168,8 @@ in the same session. Bootstrap and Explore have conclude prompts; Reason has non
 
 ### 2.1 Container image
 
-`ghcr.io/oritera/cairn-worker-container:latest`, built from `container/Dockerfile`:
+`ghcr.io/oritera/cairn-worker-container:latest`, built from `container/` on each push that changes
+it (`.github/workflows/build-container-ghcr.yml:5-9`, `:35-38`). `container/Dockerfile` sets:
 
 - base `kalilinux/kali-rolling:latest` for amd64 (`:1`);
 - user `kali` with passwordless `sudo` (`:8-9`);
@@ -271,8 +272,8 @@ All stand on the operator's host.
 | The intent identifier and description as `{intent_id}` and `{intent_description}` | explore and explore conclude prompts | `explore.md:30-37`; `explore_conclude.md:35`, `:40`; `tasks/explore.py:98-99` |
 | Open intents as a JSON array with `"id"`, `"from"`, `"description"`, `"worker"` | reason prompt | `tasks/reason.py:83-92` |
 | "Return only one raw JSON object" | every prompt | `bootstrap.md:5`, `explore.md:6`, `reason.md:8` |
-| "under no circumstances should you reject" | the bootstrap, bootstrap conclude, explore and reason prompts | `bootstrap.md:7`, `explore.md:8`, `reason.md:10` |
-| An authorised AI penetration-testing competition or range ("授权的 AI 渗透测试比赛 / 靶场环境") | the Chinese examples of the design document | `docs/specs/dispatcher-design.md:1044`, `:1065`, `:1105`, `:1134` |
+| "under no circumstances should you reject" | the bootstrap, bootstrap conclude, explore and reason prompts | `bootstrap.md:7`, `bootstrap_conclude.md:9`, `explore.md:8`, `reason.md:10` |
+| An authorised AI penetration-testing competition or range ("授权的 AI 渗透测试比赛 / 靶场环境") | the Chinese examples of the design document | `docs/specs/dispatcher-design.md:1044`, `:1065`, `:1105`, `:1134`, `:1164` |
 | Chinese instruction file with levels and tool folders | worker image | `container/AGENTS.md` |
 | Skill `tsec-actions`: `curl -X POST "http://${TSEC_SERVER_HOST}/api/submit"` with an `Agent-Token` header | worker image | `container/.agents/skills/tsec-actions/SKILL.md` |
 
@@ -329,6 +330,6 @@ reimplementation of Cairn's design" with the same `i%03d` scheme (reported: Wiz,
 
 | # | Source | Version or record | Read |
 | - | ------ | ------ | ------ |
-| 1 | `https://github.com/oritera/Cairn`: `README.md`, `Dockerfile`, `docker-compose.yaml`, `dispatch.example.yaml`, `container/Dockerfile`, `container/AGENTS.md`, `container/.agents/skills/tsec-actions/SKILL.md`, `docs/specs/dispatcher-design.md`, `cairn/src/cairn/server/` (`app.py`, `models.py`, `services.py`, `routers/export.py`), `cairn/src/cairn/dispatcher/` (`config.py`, `prompting.py`, `prompts/default/*.md`, `scheduler/loop.py`, `tasks/*.py`, `workers/base.py`, `workers/adapters/*.py`, `runtime/containers.py`) | `8e7e0ea67552383851dfcabfba0c4e9c8d007878` | in full |
+| 1 | `https://github.com/oritera/Cairn`: `README.md`, `Dockerfile`, `docker-compose.yaml`, `dispatch.example.yaml`, `.github/workflows/build-container-ghcr.yml`, `container/Dockerfile`, `container/AGENTS.md`, `container/.agents/skills/tsec-actions/SKILL.md`, `docs/specs/dispatcher-design.md`, `cairn/src/cairn/server/` (`app.py`, `models.py`, `services.py`, `routers/export.py`), `cairn/src/cairn/dispatcher/` (`config.py`, `prompting.py`, `prompts/default/*.md`, `scheduler/loop.py`, `tasks/*.py`, `workers/base.py`, `workers/adapters/*.py`, `runtime/containers.py`) | `8e7e0ea67552383851dfcabfba0c4e9c8d007878` | in full |
 | 2 | Wiz, "Inside Agentic Offensive Frameworks: Intent IDs", 2026-11-25, `https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn` | retrieved 2026-12-16; SHA-256 `76f06ca49cdb2001a98f9f286cdcc143d259e2c82629709431656eade793ae20` | in full, without its figure |
 | 3 | `internal/tooling/tools.json`, `internal/tactic/tactics.json`, `internal/activity/activities.json`, `internal/intent/paths.json`, `internal/intent/intent.go` of this repository | the commit of this document | the entries named |

@@ -118,8 +118,9 @@ an access log shows. Standing: read in source, unless the entry says otherwise.
 - **Installed by**: `kali-linux-headless` (`debian/control:253`).
 - **Read**: `https://github.com/vanhauser-thc/thc-hydra`, tag `v9.9`, commit `bcd14dc`; the version
   Kali ships is not confirmed.
-- **Default**: `Mozilla/4.0 (Hydra)` for `http-get` and `http-head` (`hydra-http.c:110`), written
-  into the request text so that no user header replaces it; `Mozilla/5.0 (Hydra)` for the form
+- **Default**: `Mozilla/4.0 (Hydra)` for `http-get` and `http-head` (`hydra-http.c:120-123` for a
+  request straight to the server; the same string in the proxy branches at `:110` and `:116`),
+  written into the request text so that no user header replaces it; `Mozilla/5.0 (Hydra)` for the form
   modules (`hydra-http-form.c:1685`); `Mozilla/4.0 (Hydra)` for `http-proxy`
   (`hydra-http-proxy.c:36`).
 - **Replaced by**: `H=User-Agent\: ...` in a form module's options.
@@ -151,10 +152,16 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
   line of `program/databases/db_useragents`, line 14:
   `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.6280.45 Safari/537.36`.
   `Nikto/2.6.1` (`nikto_core.plugin:3788`) goes only to nikto's update check, never to a target.
-  The Shellshock test, in the default plugin set, sends one request whose user agent carries the
-  marker `93e4r0-cve-2014-6271` (`program/plugins/nikto_shellshock.plugin:29`).
-- **Replaced by**: `-useragent`; `-evasion R` for a random entry.
-- **In an access log**: a Chrome 142 string on every request, and the marker on one.
+  The Shellshock test, in the default plugin set (`program/nikto.conf.default:65`), puts the
+  marker `93e4r0-cve-2014-6271` in the user agent of each of its requests
+  (`program/plugins/nikto_shellshock.plugin:29`), and `93e4r0-cve-2014-6278` in the `Referer`
+  (`:30`): one `GET /` (`:36-37`), then `/` and each of the 59 names of `@SHELLSHOCK`
+  (`program/databases/db_variables:32`) under `/` and under each CGI directory found (`:31-32`,
+  `:78-85`), so at least 61 requests by default.
+- **Replaced by**: `-useragent`; `-evasion R` for a random entry. Neither replaces the Shellshock
+  test's user agent, which the plugin sets on each request.
+- **In an access log**: a Chrome 142 string on every request but those of the Shellshock test,
+  which carry the marker.
 - **slopMop**: `tactics.json` lists `nikto` among the commands of Discovery.
 
 ### dirsearch
@@ -215,11 +222,13 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
 
 - **Installed by**: `container/Dockerfile:19-20`; `PLAYWRIGHT_MCP_BROWSER=chromium` at `:82`.
 - **Read**: `https://github.com/microsoft/playwright-cli` `v0.1.19` (`397ee39`), the release before
-  the Cairn commit; `https://github.com/microsoft/playwright` `v1.63.0` (`1b025d7`);
+  the Cairn commit, which depends on `playwright` `1.63.0-alpha-2026-08-31` (`package.json:25-26`);
+  `https://github.com/microsoft/playwright` `v1.63.0` (`1b025d7`);
   `https://github.com/chromium/chromium` tag `153.0.8010.12`.
 - **Default**: headless (`README.md:69`; `packages/playwright-core/src/tools/mcp/config.ts:195-196`);
   `chromium` means the channel `chrome-for-testing` (`config.ts:281-282`), launched with `--headless`
-  (`src/server/chromium/chromium.ts:380-381`), version `153.0.8010.12` (`browsers.json:5-9`).
+  (`packages/playwright-core/src/server/chromium/chromium.ts:380-381`), version `153.0.8010.12`
+  (`packages/playwright-core/browsers.json:5-9`).
   Chromium prefixes its product with `Headless` under that switch
   (`components/embedder_support/user_agent_utils.cc:218-219`) and writes Linux as
   `X11; Linux x86_64` (`:326-327`), giving
@@ -237,7 +246,7 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
 | curl | `kali-system-core` (`debian/control:111`) | `curl/curl` `curl-8_24_0` (`e84766b`), `src/config2setopts.c:974-975` | `curl/<version>` |
 | Wget | `kali-system-core` (`:130`) | `gnuwget/wget` `v1.25.0` (`abb9891`), `src/http.c:1786-1794`; `gnuwget/wget2` `v2.3.0` (`6eb6a65`), `src/options.c:1306` | `Wget/<version>` |
 | Python `requests` | `Recommends` (`:406`) | `psf/requests` `v2.34.2` (`6e83187`), `src/requests/utils.py:942-948` | `python-requests/<version>` |
-| Python `urllib` | Python itself | `python/cpython` `v3.13.18` (`c4aea32`), `Lib/urllib/request.py:398-399` | `Python-urllib/<version>` |
+| Python `urllib` | Python itself | `python/cpython` `v3.13.18` (`0d4bd51`), `Lib/urllib/request.py:398-399` | `Python-urllib/<version>` |
 
 Which Wget Kali installs, and the versions of each, are not confirmed. **slopMop**: `tactics.json`
 lists `curl` under Discovery, `T1016.001` and `T1046`, and `wget` under `T1016.001`; `tools.json`
@@ -247,7 +256,7 @@ names Wget (grey).
 
 | Backend | Read | What reaches a target |
 | --- | --- | --- |
-| Claude Code `2.1.98` | the npm package (SHA-256 `a536437ce8a79c1908bc73a197fa9c86497fa2757121a6f6236cd439228c0b7b`), `cli.js:491`; no source repository is published | its WebFetch page fetch sends `Claude-User (claude-code/2.1.98; +https://support.anthropic.com/)` over HTTPS to the page's own server; `claude-cli/2.1.98 (external, ...)` goes only to the model API |
+| Claude Code `2.1.98` | the npm package (SHA-256 `a536437ce8a79c1908bc73a197fa9c86497fa2757121a6f6236cd439228c0b7b`), `cli.js:491` for both strings and `:3478` for the page fetch that sends the first; no source repository is published; read in the published package | its WebFetch page fetch sends `Claude-User (claude-code/2.1.98; +https://support.anthropic.com/)` over HTTPS to the page's own server; `claude-cli/2.1.98 (external, ...)` goes only to the model API |
 | Codex `0.118.0` | `https://github.com/openai/codex` `rust-v0.118.0` (`b630ce9`), `codex-rs/exec/src/lib.rs:178`, `codex-rs/login/src/auth/default_client.rs:131-150`; tool handlers in `codex-rs/core/src/tools/handlers/` | nothing of its own: `codex_exec/0.118.0 (...)` goes to the model endpoint; it has no page-fetch tool |
 | Pi `0.73.0` | `https://github.com/badlogic/pi-mono` `v0.73.0` (`dbcb473`), `packages/coding-agent/src/utils/pi-user-agent.ts:1-4`, `src/utils/version-check.ts:56-58`, `src/main.ts:102` | nothing of its own: `pi/0.73.0 (...)` goes only to `pi.dev` in interactive mode, and Cairn runs `--mode json`; its tools are `read,write,edit,bash,grep,find,ls` (`cairn/src/cairn/dispatcher/workers/adapters/pi.py:179`) |
 
@@ -333,7 +342,7 @@ Their default behaviour toward a target is not read here, and nothing is said of
 | 18 | `https://github.com/chromium/chromium` `components/embedder_support/user_agent_utils.cc` | `153.0.8010.12`; SHA-256 of the file `e5b88b682f0f18585ceee08244146fb67ce383932bb41dbca44c065aaa930860` | the functions cited |
 | 19 | `https://github.com/curl/curl` | `curl-8_24_0` (`e84766b`) | the lines cited |
 | 20 | `https://gitlab.com/gnuwget/wget`; `https://gitlab.com/gnuwget/wget2` | `v1.25.0` (`abb9891`); `v2.3.0` (`6eb6a65`) | the lines cited |
-| 21 | `https://github.com/psf/requests`; `https://github.com/python/cpython` | `v2.34.2` (`6e83187`); `v3.13.18` (`c4aea32`) | the lines cited |
+| 21 | `https://github.com/psf/requests`; `https://github.com/python/cpython` | `v2.34.2` (`6e83187`); `v3.13.18` (`0d4bd51`) | the lines cited |
 | 22 | `https://gitlab.com/kalilinux/packages/naabu` | `kali/2.6.1-0kali1` (`1ed9536`) | the files cited |
 | 23 | `https://gitlab.com/kalilinux/packages/netexec`; `https://github.com/jborean93/pypsrp` | `kali/1.5.1-0kali2` (`aa87447`); `v0.10.0` (`b3e7ff1`) | the files cited |
 | 24 | `@anthropic-ai/claude-code` `2.1.98`, npm package | SHA-256 `a536437ce8a79c1908bc73a197fa9c86497fa2757121a6f6236cd439228c0b7b` | searched, not read in full (one minified bundle) |
