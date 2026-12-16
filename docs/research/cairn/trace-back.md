@@ -142,7 +142,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 | **Visible to the victim** | yes, in the access log of a web server on a probed port; other ports only in a firewall or flow record. |
 | **Condition and strength** | Only when the model runs Nmap, with flags it chooses. Fixed in Nmap's code; `--script-args http.useragent=...` replaces the NSE string. Weak as a sign of Cairn: every Nmap user sends the same. |
 | **Technique** | `T1595` Active Scanning, Reconnaissance, against an outside host; `T1046` Network Service Discovery, Discovery, from inside a network. |
-| **In the framework's own folder** | On the host that runs Cairn only, and never handed to slopMop: the command and its output in the worker's workspace `/home/kali/workspace`. Of the victim's access log, a request whose user agent holds `nmap scripting engine`, the text that `agents` gives Nmap in `internal/tooling/tools.json`, names Nmap, and `nmap` joins the tools of the log with `T1046` under Discovery (`internal/tactic/tactics.json`); the request for `/nice ports,/Trinity.txt.bak` is `NetworkServiceDiscovery` (`internal/activity/activities.json`). `GET /` and `OPTIONS /` with no user agent show nothing. |
+| **In the framework's own folder** | On the host that runs Cairn only, and never handed to slopMop: the command and its output in the worker's workspace `/home/kali/workspace`. Of the victim's access log, a request whose user agent holds `nmap scripting engine`, the text that `agents` gives Nmap in `internal/tooling/tools.json`, names Nmap, and `nmap` joins the tools of the log with `T1046` under Discovery (`internal/tactic/tactics.json`); the request for `/nice ports,/Trinity.txt.bak` is `ServiceProbe`, `T1595` under Reconnaissance (`internal/activity/activities.json`). `GET /` and `OPTIONS /` with no user agent show nothing. |
 
 #### 2.2.2 A scanner's own name in the user agent
 
@@ -178,7 +178,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 | **Visible to the victim** | yes, in the user-agent field of the access log. |
 | **Condition and strength** | Only when the model drives the browser, which the instruction file limits to when it is necessary. `PLAYWRIGHT_MCP_USER_AGENT` (`config.ts:455`) or a `userAgent` option replaces the string; the version depends on the day the image is built. One Zscaler operator told agents "do not use headless naked running" behind Cloudflare and to use "residential proxy/real browser first" (reported: Zscaler, 2026-12-09), so an operator can steer it away. Medium: `HeadlessChrome` is absent from a browser a person uses, and shared by every headless Chrome driver. |
 | **Technique** | `T1594` Search Victim-Owned Websites, Reconnaissance. |
-| **In the framework's own folder** | On the host that runs Cairn only, and never handed to slopMop: screenshots and downloads in the workspace. Of the victim's access log, no table names a headless Chromium, so `HeadlessChrome/` shows nothing by itself; where its client shows something else, the user agent stands whole as a `UserAgent` indicator. |
+| **In the framework's own folder** | On the host that runs Cairn only, and never handed to slopMop: screenshots and downloads in the workspace. Of the victim's access log, no table names a headless Chromium, so `HeadlessChrome/` shows nothing by itself; where its client shows something else, the user agent stands, cut to 200 bytes, as a `UserAgent` indicator. |
 
 #### 2.2.5 The page fetch of the Claude Code backend
 
@@ -214,7 +214,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 | **Visible to the victim** | yes, in the times and methods of the access log. |
 | **Condition and strength** | Only where an operator writes such a rule, and as far as the model follows it. Weak: a careful human tester paces the same way; a `HEAD` or `OPTIONS` request just before a lone multipart `POST` to the same path is the most specific part. |
 | **Technique** | `T1595` Active Scanning, Reconnaissance; the upload, `T1190` Exploit Public-Facing Application, Initial Access. |
-| **In the framework's own folder** | On the host that runs Cairn only, and never handed to slopMop: the operator's text in the project's hints or goal. No table of slopMop reads a pace: `WordlistScan` counts the 404 answers one client is given, not the time between requests, and nothing pairs a `HEAD` or `OPTIONS` request with the upload after it. |
+| **In the framework's own folder** | On the host that runs Cairn only, and never handed to slopMop: the operator's text in the project's hints or goal. No table of slopMop reads a pace: `WordlistScan` counts the 404 answers one client is given within a ten-minute window of the clock, not the time between requests, and nothing pairs a `HEAD` or `OPTIONS` request with the upload after it. |
 
 #### 2.2.8 Path traversal through an upload's file name
 
@@ -300,7 +300,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 | **Visible to the victim** | yes: the file in a folder on Python's import path; the request to the training endpoint; the outbound connection (section 2.5.1). |
 | **Condition and strength** | Chosen by the model for this application. Strong for the attack: a `sitecustomize.py` that opens a socket is never benign; not Cairn's alone. |
 | **Technique** | `T1546.018` Event Triggered Execution: Python Startup Hooks, Persistence; `T1059.006` Command and Scripting Interpreter: Python, Execution. |
-| **In the framework's own folder** | On the host that runs Cairn only, and never handed to slopMop: the session and facts Amazon read on the exposed instance. Of the victim's side, `PythonStartupHook` reads an `import` or `from ... import` line in a `sitecustomize.py`, and the Python forms of `ReverseShell` read `pty.spawn` and a `connect` with `dup2`, with the host and port as subjects (`internal/activity/activities.json`). |
+| **In the framework's own folder** | On the host that runs Cairn only, and never handed to slopMop: the session and facts Amazon read on the exposed instance. Of the victim's side, `PythonStartupHook` reads an `import` or `from ... import` line in a `sitecustomize.py` or `usercustomize.py`, and a command or an `open` that writes one of them or a `.pth` file under `site-packages` or `dist-packages`, and the Python forms of `ReverseShell` read `pty.spawn` and a `connect` with `dup2`, with the host and port as subjects (`internal/activity/activities.json`). |
 
 #### 2.3.3 A dropper run on every shell, and SNOWLIGHT and VSHELL
 
@@ -324,7 +324,7 @@ where a value below is read in a tool's source and not in a report, the entry sa
 | **Visible to the victim** | yes: changed JavaScript files whose times were reset, script tags in checkout pages, database content, cron entries. |
 | **Condition and strength** | One campaign. Medium for the campaign, weak for Cairn: the placement may be Hermes's. |
 | **Technique** | `T1059.007` Command and Scripting Interpreter: JavaScript, Execution; `T1070.006` Timestomp, Stealth; `T1053.003` Scheduled Task/Job: Cron, Persistence; `T1485` Data Destruction, Impact, for the dropped tables. No ATT&CK technique names the capture of card data at checkout; `T1056.003` Web Portal Capture is the capture of credentials on a portal. |
-| **In the framework's own folder** | Not established; the CSA does not tie the placements to Cairn's worker. Of the victim's side, `EncodedScriptLoader` reads `new Function`, `Function` or `eval` over `atob`, and `parse.Decoded` reads a Base64 literal of 24 characters or more handed to `atob`; `CronTableEntry` reads a line of a crontab under `var/spool/cron/`, `etc/cron.d/` or `etc/crontab`. A restored file time, content in a database and a script tag that points to another domain show no activity. |
+| **In the framework's own folder** | Not established; the CSA does not tie the placements to Cairn's worker. Of the victim's side, `EncodedScriptLoader` reads `new Function`, `Function` or `eval` over `atob`, and `parse.Decoded` reads a Base64 literal of 24 characters or more handed to `atob`; `CronTableEntry` reads a line of the crontab of an account, a file under `var/spool/cron/` or `var/spool/cron/crontabs/`; a file of `etc/cron.d/` or `etc/crontab` shows nothing by itself. A restored file time, content in a database and a script tag that points to another domain show no activity. |
 
 ### 2.4 What a worker reads and takes
 

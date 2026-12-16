@@ -98,8 +98,8 @@ too.
   agent and, for the third, its path.
 - **slopMop**: `tools.json` names Nmap (grey, command `nmap`) by its signing addresses and by the
   agent `nmap scripting engine`; `tactics.json` files `nmap` under `T1046`, Discovery; the request
-  for `/nice ports,/Trinity.txt.bak`, the third probe decoded once, is `NetworkServiceDiscovery` in
-  `activities.json`.
+  for `/nice ports,/Trinity.txt.bak`, the third probe decoded once, is `ServiceProbe` in
+  `activities.json`, `T1595` under Reconnaissance.
 
 ### ffuf
 
@@ -115,7 +115,8 @@ too.
   same string for Cairn, citing Scutum (`iocs/indicators.csv:247` at `e442c32`).
 - **slopMop**: `tools.json` names ffuf (command `ffuf`) by the agent `fuzz faster u fool`;
   `tactics.json` files `ffuf` under `T1595.003`, Reconnaissance; one client answered 404 at thirty
-  paths or more is `WordlistScan` in `activities.json`, whatever its user agent.
+  paths or more within one ten-minute window of the clock is `WordlistScan` in `activities.json`,
+  whatever its user agent.
 
 ### sqlmap
 
