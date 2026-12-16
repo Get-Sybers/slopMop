@@ -43,6 +43,8 @@ type Step struct {
 	// a log whose user agent is the default of a known tool.
 	Log  string
 	Sent []Sent
+	// Truncated says that a log holds more than weblog.MaxRequests requests.
+	Truncated bool
 }
 
 // Sent is a request whose user agent is the default of a known tool: the
@@ -164,7 +166,7 @@ func IsWebLog(f evidence.File, text string) bool {
 func readFile(f evidence.File, text string, script *parse.Script, formats structured.Table) reading {
 	r := reading{parsed: script, text: text, asRead: len(text)}
 	// A log is read by its requests alone: not as free text, a record of a sensor or a report.
-	if IsWebLog(f, text) {
+	if f.Role != evidence.Script && text != "" {
 		if log, ok := weblog.Read(text); ok {
 			r.text, r.log = log.Text(), &log
 			r.asRead = len(r.text)
@@ -221,7 +223,7 @@ func (s *Step) fill(r reading, tables Tables) {
 	var sent []tooling.Tool
 	shown := map[int]bool{}
 	if r.log != nil {
-		s.Log = r.log.Format
+		s.Log, s.Truncated = r.log.Format, r.log.Truncated
 		sent = s.send(r.log, tables.Tooling, shown)
 	}
 	defer s.know(tables, r.text, sent)
@@ -340,7 +342,8 @@ func readable(log *weblog.Log, shown map[int]bool) string {
 }
 
 // agents adds to the indicators of a log the user agent of each request its
-// text holds, whole: what a client says of itself is read for nothing else.
+// text holds, cut to maxLine bytes as evidence is: what a client says of
+// itself is read for nothing else.
 func agents(log *weblog.Log, text string, matches []indicator.Match) []indicator.Match {
 	ends := map[int]int{}
 	for line, at := 1, 0; at < len(text); line++ {
@@ -359,11 +362,12 @@ func agents(log *weblog.Log, text string, matches []indicator.Match) []indicator
 	}
 	for _, r := range log.Requests {
 		end, read := ends[r.Line]
-		if !read || r.Agent == "" || seen[r.Agent] {
+		agent := shortened(r.Agent)
+		if !read || agent == "" || seen[agent] {
 			continue
 		}
-		seen[r.Agent] = true
-		matches = append(matches, indicator.Match{Type: UserAgent, Value: r.Agent, Start: end, Line: r.Line})
+		seen[agent] = true
+		matches = append(matches, indicator.Match{Type: UserAgent, Value: agent, Start: end, Line: r.Line})
 	}
 	sort.SliceStable(matches, func(i, j int) bool { return matches[i].Start < matches[j].Start })
 	return matches

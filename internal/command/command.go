@@ -17,6 +17,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/cli"
 	"github.com/get-sybers/slopmop/internal/inventory"
 	"github.com/get-sybers/slopmop/internal/render"
+	"github.com/get-sybers/slopmop/internal/trace"
 )
 
 // The options a verb reads; commands.json declares their hints and summaries.
@@ -254,4 +255,19 @@ func skippedError(skipped []string, levels int) error {
 	}
 	return fmt.Errorf("%d folder(s) not read (unreadable or more than %d levels down): %s",
 		len(skipped), levels, strings.Join(skipped, ", "))
+}
+
+// truncatedError reports, after the output is written, the web-server logs
+// that hold more requests than most, of which the rest were not read.
+func truncatedError(steps []trace.Step, most int) error {
+	var cut []string
+	for _, s := range steps {
+		if s.Truncated {
+			cut = append(cut, s.File.Path)
+		}
+	}
+	if len(cut) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%d log(s) read in part, to their first %d requests: %s", len(cut), most, strings.Join(cut, ", "))
 }

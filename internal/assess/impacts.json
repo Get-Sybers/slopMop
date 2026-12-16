@@ -116,7 +116,7 @@
     "name": "Targets scanned",
     "severity": "low",
     "statement": "A host or a web server was scanned for content, services or weaknesses. Later steps were probably aimed with the result.",
-    "activities": ["WordlistScan"],
+    "activities": ["ServiceProbe", "WordlistScan"],
     "tactics": ["Reconnaissance"]
   }
 ]

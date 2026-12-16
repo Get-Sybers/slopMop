@@ -182,17 +182,17 @@
     "registry": null
   },
   {
-    "finding": "NetworkServiceDiscovery",
+    "finding": "ServiceProbe",
     "severity": "low",
-    "tactic": "Discovery",
+    "tactic": "Reconnaissance",
     "indicator": null,
     "tool": null,
     "files": "access.log",
     "attribution": null,
     "first": "2026-11-16T10:48:00Z",
     "last": "2026-11-16T10:48:00Z",
-    "attack": "T1046",
-    "atlas": null,
+    "attack": "T1595",
+    "atlas": "AML.T0006",
     "evidence": [
       {
         "time": "2026-11-16T10:48:00Z",

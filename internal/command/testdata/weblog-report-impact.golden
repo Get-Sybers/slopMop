@@ -8,18 +8,18 @@ Impact
       basis  the premise of the tool
   [i] Environment mapped
       Identities, resources or configuration were listed. Later steps were probably aimed with the result.
-      basis  NetworkServiceDiscovery, Discovery tools
+      basis  Discovery tools
   [i] Targets scanned
       A host or a web server was scanned for content, services or weaknesses. Later steps were probably aimed with the result.
-      basis  WordlistScan, Reconnaissance tools
+      basis  ServiceProbe, WordlistScan, Reconnaissance tools
 
 Remediation   (most urgent first)
   [i] Follow what was enumerated
       Use what was listed to predict targets: check those identities, vaults and hosts for later activity.
-      basis  NetworkServiceDiscovery, Discovery tools
+      basis  Discovery tools
   [i] Review what the scan found
       List the paths and services the scan was answered for, remove what should not be served, and follow the scanning client in the other logs.
-      basis  WordlistScan, Reconnaissance tools
+      basis  ServiceProbe, WordlistScan, Reconnaissance tools
 
 [i] LOW - 3 impacts: 3 low
 -> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json

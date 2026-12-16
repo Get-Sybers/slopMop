@@ -28,6 +28,9 @@ func isW3C(text string) bool {
 	return false
 }
 
+// directiveBytes are those of the name of a directive.
+const directiveBytes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-"
+
 // isDirective reports whether line opens with # and a name of letters and
 // hyphens that a colon ends, as every directive of the format does.
 func isDirective(line string) bool {
@@ -35,12 +38,7 @@ func isDirective(line string) bool {
 	if !strings.HasPrefix(line, "#") || !found || name == "" {
 		return false
 	}
-	for _, c := range []byte(name) {
-		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && c != '-' {
-			return false
-		}
-	}
-	return true
+	return strings.Trim(name, directiveBytes) == ""
 }
 
 // fieldNames reads the names a #Fields: directive gives, in lower case.
@@ -55,33 +53,37 @@ func fieldNames(line string) ([]string, bool) {
 	return names, true
 }
 
-func readW3C(text string) Log {
+// readW3C reads every line of a text as a directive, a request of the
+// latest #Fields: directive, an empty line or, last, a line cut short. It is
+// false for a text with any other line.
+func readW3C(text string, keep bool) (Log, bool) {
 	log := Log{Format: FormatW3C}
 	var names []string
-	i := -1
-	for line := range strings.SplitSeq(text, "\n") {
-		i++
-		line = strings.TrimSuffix(line, "\r")
+	ok := lines(text, func(n int, line string, cut bool) bool {
 		if strings.HasPrefix(line, "#") {
 			if strings.HasPrefix(line, fieldsDirective) {
 				names, _ = fieldNames(line)
 			}
-			continue
+			return isDirective(line) || cut && strings.Trim(line[1:], directiveBytes) == ""
+		}
+		if line == "" {
+			return true
 		}
 		if len(line) > MaxLine || names == nil {
-			continue
+			return false
 		}
 		values := splitSpaces(line)
-		if len(values) != len(names) {
-			continue
-		}
-		if len(log.Requests) == MaxRequests {
+		switch {
+		case len(values) != len(names):
+			return cut && len(values) < len(names)
+		case len(log.Requests) == MaxRequests:
 			log.Truncated = true
-			break
+		case keep:
+			log.Requests = append(log.Requests, w3cRequest(n, names, values))
 		}
-		log.Requests = append(log.Requests, w3cRequest(i+1, names, values))
-	}
-	return log
+		return true
+	})
+	return log, ok
 }
 
 func w3cRequest(n int, names, values []string) Request {

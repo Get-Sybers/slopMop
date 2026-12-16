@@ -78,9 +78,9 @@ type entry struct {
 	Spread *spreadEntry `json:"spread,omitempty"`
 }
 
-// spreadEntry is patterns with a group named to, what a line reaches, and one
-// named at, where. The lines count once a text reaches one to at Least places,
-// as a scan of its ports does and a visit to it does not.
+// spreadEntry is patterns with groups named to, what a line reaches, at,
+// where, and optionally in, when. The lines count once one to is reached at
+// Least places within one in, as a scan does and a visit does not.
 type spreadEntry struct {
 	Least    int      `json:"least"`
 	Patterns []string `json:"patterns"`
@@ -238,8 +238,8 @@ func decode(data []byte) (Table, error) {
 				return Table{}, fmt.Errorf("activities.json[%d] %s: a spread needs a pattern and a least of two or more", i, e.Name)
 			}
 			for _, p := range c.spread {
-				if p.rx.NumSubexp() != 2 || p.rx.SubexpIndex("to") < 0 || p.rx.SubexpIndex("at") < 0 {
-					return Table{}, fmt.Errorf("activities.json[%d] %s: a spread pattern needs the groups to and at, and no other", i, e.Name)
+				if !spreads(p.rx) {
+					return Table{}, fmt.Errorf("activities.json[%d] %s: a spread pattern needs the groups to and at, may have in, and has no other", i, e.Name)
 				}
 			}
 		}
@@ -262,6 +262,14 @@ func decode(data []byte) (Table, error) {
 		return Table{}, fmt.Errorf("activities.json: %w", err)
 	}
 	return t, nil
+}
+
+// spreads reports whether an expression has the groups to and at, the group
+// in or none, and no other group, each once.
+func spreads(rx *regexp.Regexp) bool {
+	names := slices.Clone(rx.SubexpNames()[1:])
+	slices.Sort(names)
+	return slices.Equal(names, []string{"at", "to"}) || slices.Equal(names, []string{"at", "in", "to"})
 }
 
 // label keeps how the subjects of each label are listed. Every label it
@@ -645,9 +653,10 @@ func (p pattern) lines(text string, lower []byte, held [][]int, unless *regexp.R
 const maxReached = 200000
 
 // reached returns the start of each line that reaches what the text reaches
-// at least places or more: the lines a scan leaves, and not those of a visit.
+// at least places or more within one window: the lines a scan leaves, and not
+// those of a visit. A pattern with no group in has one window.
 func (p pattern) reached(text string, lower []byte, held [][]int, unless *regexp.Regexp, least int) []int {
-	to, at := p.rx.SubexpIndex("to"), p.rx.SubexpIndex("at")
+	to, at, in := p.rx.SubexpIndex("to"), p.rx.SubexpIndex("at"), p.rx.SubexpIndex("in")
 	type reach struct {
 		start int
 		to    string
@@ -669,11 +678,15 @@ func (p pattern) reached(text string, lower []byte, held [][]int, unless *regexp
 		if m == nil || (unless != nil && unless.MatchString(line)) {
 			return end
 		}
-		if places[m[to]] == nil {
-			places[m[to]] = map[string]bool{}
+		key := m[to]
+		if in > 0 {
+			key += "\x00" + m[in]
 		}
-		places[m[to]][m[at]] = true
-		lines = append(lines, reach{start: start, to: m[to]})
+		if places[key] == nil {
+			places[key] = map[string]bool{}
+		}
+		places[key][m[at]] = true
+		lines = append(lines, reach{start: start, to: key})
 		return end
 	}
 	if len(p.found) == 0 || lower == nil {

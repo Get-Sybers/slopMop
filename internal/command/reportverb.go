@@ -13,6 +13,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/trace"
+	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
 const (
@@ -208,7 +209,8 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		if err := render.WriteReadout(e.Stdout, screen, e.Colour); err != nil {
 			return err
 		}
-		return errors.Join(saveErr, skippedError(result.skipped, inventory.MaxDepth), volumeError(result.volumes))
+		return errors.Join(saveErr, skippedError(result.skipped, inventory.MaxDepth), volumeError(result.volumes),
+			truncatedError(result.timeline.Steps, weblog.MaxRequests))
 	}
 	return &cli.Verb{Name: v.Name, Summary: v.Summary, Kind: kindSections, Words: words, Options: options, Run: run}, nil
 }

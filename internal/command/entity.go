@@ -221,7 +221,8 @@ func (p pipeline) mentions(text string, items []exposure.Item, script bool) []me
 func (p pipeline) indicated(text string, matches []indicator.Match, logins map[cite]bool, visit func(it exposure.Item, exposed bool)) {
 	for _, m := range matches {
 		// "$USER@corp.example" reads as an address and is a variable and a domain.
-		if m.Line > 0 && m.Start > 0 && m.Start <= len(text) && text[m.Start-1] == '$' {
+		// A value that does not stand at its place, as a user agent after its request, follows nothing.
+		if m.Line > 0 && m.Start > 0 && m.Start <= len(text) && text[m.Start-1] == '$' && strings.HasPrefix(text[m.Start:], m.Value) {
 			continue
 		}
 		if _, host, found := strings.Cut(m.Value, "@"); found && logins[cite{strings.ToLower(host), m.Line}] {

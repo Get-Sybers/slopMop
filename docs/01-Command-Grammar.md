@@ -113,6 +113,9 @@ The sections print in the order of the table, whatever order they are named in.
   code 1.
 - A sub-folder that is deeper than 16 levels or cannot be read is left out: the report prints and
   is saved, then the command fails with exit code 1 and an error that names each such folder.
+- A web-server log that holds more than 1,000,000 requests is read to its millionth request: the
+  report prints and is saved, then the command fails with exit code 1 and an error that names
+  each such log and how many of its requests were read.
 
 ## 5. Images
 

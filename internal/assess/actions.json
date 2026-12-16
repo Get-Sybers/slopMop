@@ -98,7 +98,7 @@
     "name": "Review what the scan found",
     "priority": "low",
     "action": "List the paths and services the scan was answered for, remove what should not be served, and follow the scanning client in the other logs.",
-    "activities": ["WordlistScan"],
+    "activities": ["ServiceProbe", "WordlistScan"],
     "tactics": ["Reconnaissance"]
   }
 ]

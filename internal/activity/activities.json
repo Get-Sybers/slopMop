@@ -3,7 +3,7 @@
     "graph": "(?i)graph\\.microsoft\\.(?:com|us)(?:[/'\\\"\\s]|$)",
     "vault": "(?i)\\.vault\\.(?:azure\\.net|usgovcloudapi\\.net)(?:[/'\\\"\\s]|$)",
     "arm": "(?i)management\\.(?:azure\\.com|usgovcloudapi\\.net)(?:[/'\\\"\\s]|$)",
-    "streams": "\\bdup2\\(\\s*[\\w.]+\\.fileno\\(\\)\\s*,\\s*(?:[012]|fd)\\s*\\)",
+    "shell": "[\"']/bin/(?:ba|z|da)?sh[\"']\\s*,\\s*[\"']-i[\"']",
     "image": "^(?:GIF8[79]a|GIF8;|\\x{FFFD}PNG)"
   },
   "labels": {
@@ -877,10 +877,10 @@
         "\\.connect\\(\\s*\\(.*\\bdup2\\b|\\bdup2\\b.*\\.connect\\(\\s*\\(",
         "[\"']/bin/(?:ba|z|da)?sh[\"']\\s*,\\s*[\"']-i[\"']\\s*\\]\\s*,\\s*stdin\\s*="
       ],
-      "context": "streams",
+      "context": "shell",
       "paths": [
         "\\.connect\\(\\s*\\(",
-        "[\"']/bin/(?:ba|z|da)?sh[\"']\\s*,\\s*[\"']-i[\"']"
+        "\\bdup2\\(\\s*[\\w.]+\\.fileno\\(\\)\\s*,\\s*(?:[012]|fd)\\s*\\)"
       ],
       "subjects": [
         {"label": "host", "pattern": "/dev/tcp/([^/\\s]+)/"},
@@ -1186,14 +1186,12 @@
         "(?i)\\bconnection to \\S+ (?:port )?\\d+ (?:port )?\\[?(?:tcp|udp)/\\S*\\]? succeeded",
         "\\bET SCAN\\b",
         "(?i)\\((?:portscan|spp_portscan\\d?)\\)|\\bsfportscan\\b|\\bScan::(?:Port|Address)_Scan\\b",
-        "(?i)\\bport[ -]?(?:scan(?:s|ning|ner)?|sweep)\\b",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) /nice ports,/Trinity\\.txt\\.bak$"
+        "(?i)\\bport[ -]?(?:scan(?:s|ning|ner)?|sweep)\\b"
       ],
       "unless": "(?i)[\\s\"'/@](?:8\\.8\\.8\\.8|8\\.8\\.4\\.4|1\\.1\\.1\\.1|1\\.0\\.0\\.1|9\\.9\\.9\\.9|208\\.67\\.222\\.222|(?:www\\.)?(?:google|bing|microsoft|cloudflare|amazon|apple|yahoo|baidu)\\.com)(?:[\"'\\s|>&;)/:]|$)",
       "subjects": [
         {"label": "host", "pattern": "(?i)\\s-ComputerName\\s+[\"']?([^\\s\"',;|)]+)"},
-        {"label": "port", "pattern": "(?i)\\s-Port\\s+(\\d+)"},
-        {"label": "asked by", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (\\S+) \\S+ (?:\\d{3}|-) "}
+        {"label": "port", "pattern": "(?i)\\s-Port\\s+(\\d+)"}
       ],
       "spread": {
         "least": 10,
@@ -1901,7 +1899,8 @@
       "tactics": ["Persistence"],
       "attack": ["T1505.003"],
       "patterns": [
-        "(?i:move_uploaded_file)\\s*\\(\\s*\\$_FILES\\s*\\[[^,]*,[^;]*\\$_(?:GET|POST|REQUEST|COOKIE|FILES)\\b"
+        "(?i:move_uploaded_file)\\s*\\(\\s*\\$_FILES\\s*\\[[^,]*,[^;]*\\$_(?:GET|POST|REQUEST|COOKIE)\\b",
+        "(?i:move_uploaded_file)\\s*\\(\\s*\\$_FILES\\s*\\[[^,]*,(?:[^;]*\\.)?\\s*\\$_FILES\\b"
       ],
       "unless": "^\\s*(?://|#|/?\\*)",
       "subjects": [
@@ -1915,7 +1914,8 @@
       "attack": ["T1505.003", "T1059"],
       "patterns": [
         "(?:^|[^\\w>:$])(?i:system|exec|shell_exec|passthru|popen|proc_open|eval|assert)\\s*\\([^;]*?(?:\\$_(?:GET|POST|REQUEST|COOKIE)\\b|\\$_SERVER\\s*\\[\\s*[\"']HTTP_|(?i:getallheaders)\\s*\\()",
-        "`\\s*\\{?\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
+        "(?:[=({;]|<\\?php|\\b(?:echo|print|return))\\s*`[^`]*(?:\\{\\$_(?:GET|POST|REQUEST|COOKIE)\\b|\\$\\{_(?:GET|POST|REQUEST|COOKIE)\\[|\\$_(?:GET|POST|REQUEST|COOKIE)\\[[\\w$-])[^`]*`",
+        "^\\s*`[^`]*(?:\\{\\$_(?:GET|POST|REQUEST|COOKIE)\\b|\\$\\{_(?:GET|POST|REQUEST|COOKIE)\\[|\\$_(?:GET|POST|REQUEST|COOKIE)\\[[\\w$-])[^`]*`\\s*(?:;|\\?>)"
       ],
       "unless": "^\\s*(?://|#|/?\\*)|(?i:escapeshellarg)\\s*\\(\\s*\\$_",
       "subjects": [
@@ -1943,7 +1943,7 @@
         "\\bopen\\s*\\(\\s*[^,)]*(?:site|user)customize\\.py[^,)]*,\\s*[\"'][wax]",
         "\\bopen\\s*\\(\\s*[^,)]*(?:site|dist)-packages/[^,)]*\\.pth[^,)]*,\\s*[\"'][wax]"
       ],
-      "file": "(?:^|/)(?:site|user)customize\\.py$|(?:^|/)[^/.][^/]*\\.pth$",
+      "file": "(?:^|/)(?:site|user)customize\\.py$",
       "paths": [
         "^import[ \\t]",
         "^from[ \\t]+[\\w.]+[ \\t]+import[ \\t]"
@@ -1971,7 +1971,7 @@
       "name": "CronTableEntry",
       "tactics": ["Persistence", "Execution"],
       "attack": ["T1053.003"],
-      "file": "(?:^|/)(?:var/spool/cron/(?:crontabs/)?[^/]+|etc/cron\\.d/[^/]+|etc/crontab)$",
+      "file": "(?:^|/)var/spool/cron/(?:crontabs/)?[^/]+$",
       "paths": [
         "^[ \\t]*-?(?:[\\d*~][\\d*,/~-]*[ \\t]+){3}(?:[\\d*~][\\d*,/~-]*|(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[\\w,-]*)[ \\t]+(?:[\\d*~][\\d*,/~-]*|(?i:sun|mon|tue|wed|thu|fri|sat)[\\w,-]*)[ \\t]+\\S",
         "^[ \\t]*-?@(?i:reboot|yearly|annually|monthly|weekly|daily|hourly)[ \\t]+\\S"
@@ -1981,16 +1981,27 @@
       ]
     },
     {
+      "name": "ServiceProbe",
+      "tactics": ["Reconnaissance"],
+      "attack": ["T1595"],
+      "patterns": [
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) /nice ports,/Trinity\\.txt\\.bak$"
+      ],
+      "subjects": [
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-) "}
+      ]
+    },
+    {
       "name": "WordlistScan",
       "tactics": ["Reconnaissance"],
       "attack": ["T1595.003"],
       "subjects": [
-        {"label": "asked by", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (\\S+) \\S+ (?:\\d{3}|-) "}
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-) "}
       ],
       "spread": {
         "least": 30,
         "patterns": [
-          "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (?P<to>[^\\s-]\\S*) \\S+ 404 (?P<at>[^?]*)"
+          "^(?:(?P<in>\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d)\\d:\\d\\dZ|-) (?P<to>[^\\s-]\\S*) \\S+ 404 (?P<at>[^?]*)"
         ]
       }
     },
@@ -1999,14 +2010,14 @@
       "tactics": ["InitialAccess"],
       "attack": ["T1190"],
       "patterns": [
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\./",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\.\\\\",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\.(?i:%2f|%5c)",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?(?i:%2e%2e(?:[/\\\\]|%2f|%5c))"
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\./(?:\\.\\.|(?i:%2e%2e))(?:[/\\\\]|(?i:%2f|%5c))",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\.\\\\(?:\\.\\.|(?i:%2e%2e))(?:[/\\\\]|(?i:%2f|%5c))",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?\\.\\.(?i:%2f|%5c)(?:\\.\\.|(?i:%2e%2e))(?:[/\\\\]|(?i:%2f|%5c))",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) (?:.*[/\\\\=?&;,:\\s])?(?i:%2e%2e(?:[/\\\\]|%2f|%5c))(?:\\.\\.|(?i:%2e%2e))(?:[/\\\\]|(?i:%2f|%5c))"
       ],
       "subjects": [
-        {"label": "asked by", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (\\S+) \\S+ (?:\\d{3}|-) "},
-        {"label": "file", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) (?:.*?[/\\\\=?&;,:\\s])?(?:(?:\\.\\.|%2[Ee]%2[Ee])(?:[/\\\\]|%2[Ff]|%5[Cc]))+([^\\s&;?]+)"}
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-) "},
+        {"label": "file", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) (?:.*?[/\\\\=?&;,:\\s])?(?:(?:\\.\\.|%2[Ee]%2[Ee])(?:[/\\\\]|%2[Ff]|%5[Cc]))+([^\\s&;?]+)"}
       ]
     },
     {
@@ -2014,15 +2025,15 @@
       "tactics": ["InitialAccess"],
       "attack": ["T1190"],
       "patterns": [
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:union(?:\\s|/\\*\\*/)+(?:all(?:\\s|/\\*\\*/)+)?select(?:\\s|/\\*\\*/|\\())",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:(?: and | or |/\\*\\*/and/\\*\\*/|/\\*\\*/or/\\*\\*/)(?:not(?:\\s|/\\*\\*/)+)?\\d+=\\d+)",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:(?:and|or|rlike|select|from)(?:\\s|/\\*\\*/|\\()+!?(?:pg_)?sleep\\(\\d+\\))",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:benchmark\\(\\d+,)",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:waitfor(?:\\s|/\\*\\*/)+delay(?:\\s|/\\*\\*/)+')",
-        "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ \\S+ \\S+ (?:\\d{3}|-) .*?(?i:(?:extractvalue|updatexml)\\(\\d+,concat\\()"
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) .*?(?i:union(?:\\s|/\\*\\*/)+(?:all(?:\\s|/\\*\\*/)+)?select(?:(?:\\s|/\\*\\*/)+(?:null\\b|[\\d'\"(]|\\w+\\()|\\())",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) .*?[\\d'\")](?i:(?: and | or |/\\*\\*/and/\\*\\*/|/\\*\\*/or/\\*\\*/)(?:not(?:\\s|/\\*\\*/)+)?\\d+=\\d+)",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) .*?(?i:(?:[\\d'\")](?:\\s|/\\*\\*/)+(?:and|or|rlike)|\\b(?:select|from))(?:\\s|/\\*\\*/|\\()+!?(?:pg_)?sleep\\(\\d+\\))",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) .*?(?i:benchmark\\(\\d+,)",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) .*?(?i:waitfor(?:\\s|/\\*\\*/)+delay(?:\\s|/\\*\\*/)+')",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) .*?(?i:(?:extractvalue|updatexml)\\(\\d+,concat\\()"
       ],
       "subjects": [
-        {"label": "asked by", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ (\\S+) \\S+ (?:\\d{3}|-) "}
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-) "}
       ]
     }
   ]

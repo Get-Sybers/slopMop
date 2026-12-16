@@ -22,8 +22,9 @@ const (
 const (
 	// MaxLine is the longest line that is read as a request.
 	MaxLine = 64 << 10
-	// MaxRequests is the most requests read from one text.
-	MaxRequests = 100000
+	// MaxRequests is the most requests read from one text: a log of 64 MiB,
+	// the most text a file keeps, holds fewer of the requests a server writes.
+	MaxRequests = 1000000
 	// MaxFields is the most fields a #Fields directive names.
 	MaxFields = 64
 )
@@ -50,20 +51,30 @@ type Log struct {
 	Truncated bool // the text holds more than MaxRequests requests, and those past it are not read
 }
 
-// Detect reports whether a text is a web-server log, by its first lines alone.
+// Detect reports whether a text is a web-server log: every line of it is a
+// request, a directive or empty, and its first lines say so before the rest
+// is read. Read returns true for the same texts.
 func Detect(text string) bool {
-	return isW3C(text) || isNCSA(text)
+	_, ok := read(text, false)
+	return ok
 }
 
 // Read returns the requests of a text that is a web-server log, and false for any other text.
 func Read(text string) (Log, bool) {
+	return read(text, true)
+}
+
+// read reads a text as a log, keeping its requests where keep is set.
+func read(text string, keep bool) (Log, bool) {
 	var log Log
+	var ok bool
 	switch {
 	case isW3C(text):
-		log = readW3C(text)
+		log, ok = readW3C(text, keep)
 	case isNCSA(text):
-		log = readNCSA(text)
-	default:
+		log, ok = readNCSA(text, keep)
+	}
+	if !ok {
 		return Log{}, false
 	}
 	log.Lines = strings.Count(text, "\n")
@@ -93,7 +104,35 @@ func (r Request) String() string {
 	for i, f := range fields {
 		fields[i] = orDash(spaceless(f))
 	}
-	return strings.Join(fields, " ") + " " + orDash(target)
+	return strings.Join(fields, " ") + " " + unended(orDash(target))
+}
+
+// unended escapes a backslash or a backtick that ends a target: bash and
+// PowerShell continue such a line on the next, which would join two requests.
+func unended(target string) string {
+	last := target[len(target)-1]
+	if last != '\\' && last != '`' {
+		return target
+	}
+	var b strings.Builder
+	b.WriteString(target[:len(target)-1])
+	escapeByte(&b, last, '%')
+	return b.String()
+}
+
+// lines calls visit with each line of a text, its number from 1, and whether
+// it is the last and no line break ends it, until visit returns false.
+func lines(text string, visit func(n int, line string, cut bool) bool) bool {
+	n := 0
+	for rest := text; rest != ""; {
+		n++
+		line, after, ended := strings.Cut(rest, "\n")
+		if !visit(n, strings.TrimSuffix(line, "\r"), !ended) {
+			return false
+		}
+		rest = after
+	}
+	return true
 }
 
 // Text is the log with each request as its line and every other line empty,

@@ -12,42 +12,124 @@ const (
 	ncsaTime   = "02/Jan/2006:15:04:05 -0700"
 )
 
+// isNCSA looks at the first lines of a text alone, so that a text that is no
+// log is refused before the rest of it is read.
 func isNCSA(text string) bool {
-	seen := 0
-	for line := range strings.SplitSeq(text, "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if line == "" {
-			continue
+	seen, ok := 0, true
+	lines(text, func(_ int, line string, cut bool) bool {
+		switch {
+		case line == "":
+		case ncsaWhole(line):
+			seen++
+		default:
+			ok = cut && ncsaCut(line)
 		}
-		if _, _, ok := ncsaRequest(0, line); !ok {
-			return false
-		}
-		if seen++; seen == firstLines {
-			break
-		}
-	}
-	return seen > 0
+		return ok && seen < firstLines
+	})
+	return ok && seen > 0
 }
 
-func readNCSA(text string) Log {
+func ncsaWhole(line string) bool {
+	_, _, ok := ncsaRequest(0, line)
+	return ok
+}
+
+// readNCSA reads every line of a text as a request, an empty line or, last,
+// a request cut short. It is false for a text with any other line.
+func readNCSA(text string, keep bool) (Log, bool) {
 	log := Log{Format: FormatCommon}
-	i := -1
-	for line := range strings.SplitSeq(text, "\n") {
-		i++
-		r, combined, ok := ncsaRequest(i+1, strings.TrimSuffix(line, "\r"))
-		if !ok {
-			continue
-		}
-		if len(log.Requests) == MaxRequests {
+	ok := lines(text, func(n int, line string, cut bool) bool {
+		r, combined, ok := ncsaRequest(n, line)
+		switch {
+		case !ok:
+			return line == "" || cut && ncsaCut(line)
+		case len(log.Requests) == MaxRequests:
 			log.Truncated = true
-			break
+		case keep:
+			if len(log.Requests) == 0 && combined {
+				log.Format = FormatCombined
+			}
+			log.Requests = append(log.Requests, r)
 		}
-		if len(log.Requests) == 0 && combined {
-			log.Format = FormatCombined
-		}
-		log.Requests = append(log.Requests, r)
+		return true
+	})
+	return log, ok
+}
+
+// ncsaCut reports whether a line is a request cut short, as the last line of a
+// log copied while it was written is: it holds no more than a request holds
+// up to where it ends.
+func ncsaCut(line string) bool {
+	host, rest, found := strings.Cut(line, " ")
+	if len(line) > MaxLine || host == "" || strings.Trim(host, hostBytes) != "" {
+		return false
 	}
-	return log
+	if !found || rest == "" || rest == "-" {
+		return true
+	}
+	rest, found = strings.CutPrefix(rest, "- ")
+	if !found {
+		return false
+	}
+	// Before its time, the user is a word: a cut line holds no more of it.
+	j := strings.Index(rest, " [")
+	if j < 0 {
+		return !strings.ContainsAny(strings.TrimSuffix(rest, " "), ` "[`)
+	}
+	stamp := rest[j+2:]
+	if len(stamp) < len(ncsaTime) {
+		return timeStarts(stamp)
+	}
+	if _, err := time.Parse(ncsaTime, stamp[:len(ncsaTime)]); err != nil {
+		return false
+	}
+	rest = stamp[len(ncsaTime):]
+	if rest == "" || rest == "]" {
+		return true
+	}
+	rest, found = strings.CutPrefix(rest, "] ")
+	if !found || !strings.HasPrefix(rest, `"`) && rest != "" {
+		return false
+	}
+	// A request not yet closed is cut inside its quotes; one that is closed is followed by its status.
+	_, after, closed := quoted(rest)
+	if !closed || after == "" {
+		return true
+	}
+	after, found = strings.CutPrefix(after, " ")
+	status, bytes, more := strings.Cut(after, " ")
+	if !found || !more {
+		return found && (status == "-" || len(status) <= 3 && (status == "" || isDigits(status)))
+	}
+	// Past the bytes the line is a request whole, so a cut one ends in them.
+	return (status == "-" || statusCode(status) != 0) && (bytes == "" || bytes == "-" || isDigits(bytes))
+}
+
+// hostBytes are the bytes of an address or a host name, as a server writes the client.
+const hostBytes = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.:-_%[]"
+
+// timeStarts reports whether s is the start of a time as ncsaTime lays it out.
+func timeStarts(s string) bool {
+	for i := range len(s) {
+		c, l := s[i], ncsaTime[i]
+		switch {
+		case l >= '0' && l <= '9':
+			if c < '0' || c > '9' {
+				return false
+			}
+		case l >= 'A' && l <= 'z':
+			if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') {
+				return false
+			}
+		case l == '-':
+			if c != '-' && c != '+' {
+				return false
+			}
+		case c != l:
+			return false
+		}
+	}
+	return true
 }
 
 // ncsaRequest reads host ident user [time] "request" status bytes, and the
@@ -56,9 +138,11 @@ func ncsaRequest(n int, line string) (Request, bool, bool) {
 	if len(line) > MaxLine {
 		return Request{}, false, false
 	}
+	// The second field is "-" wherever httpd and nginx write it, so a line
+	// that puts a virtual host first does not give the host as the client.
 	host, rest, _ := strings.Cut(line, " ")
 	ident, rest, _ := strings.Cut(rest, " ")
-	if host == "" || ident == "" {
+	if host == "" || ident != "-" {
 		return Request{}, false, false
 	}
 	r := Request{Line: n, Client: kept(absent(host), '\\')}

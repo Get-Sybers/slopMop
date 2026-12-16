@@ -508,7 +508,7 @@ Each line of `evidence` is an object.
 | `time` | the time of the file that holds the line, as the `trace` class gives it; `null` when the file has none |
 | `file` | the path of that file below the input folder |
 | `line` | the number of the line in the file; `null` in a structured output, where a record has no line |
-| `text` | the line, as it stands; a request of a web-server log as `weblog.Request.String` writes it: its time in UTC, the client, the method, the status and the decoded target, which stands last with its white space; the user agent is no part of it |
+| `text` | the line, as it stands; a request of a web-server log as `weblog.Request.String` writes it: its time in UTC, or `-` where the log gives none, the client, the method, the status and the decoded target, which stands last with its white space, and with a backslash or a backtick that ends it written `%5C` or `%60`; the user agent is no part of it |
 
 Sort: severity from `high` to `low`, then activities, indicators and tactics, each by name.
 
@@ -539,11 +539,11 @@ Sort: severity from `high` to `low`, then activities, indicators and tactics, ea
 - A record of a structured output has no line, so what is quoted of it is read: its first 200
   bytes, without the word the cut ended in.
 
-- A web-server log is read for indicators only in the requests of a client that shows
-  something: one of its requests carries the user agent of a known tool or shows an activity.
-  The client is an indicator of each such request, and its user agent a `UserAgent` indicator,
-  whole; what the user agent names beside, such as the site of a tool, is none. The requests of
-  every other client are those of visitors and give no indicator.
+- A web-server log is read for indicators only in the requests of a client that shows something:
+  one of its requests carries the user agent of a known tool or shows an activity. The client is an
+  indicator of each such request, and its user agent a `UserAgent` indicator, cut to 200 bytes as a
+  line of evidence is; what the user agent names beside, such as the site of a tool, is none. The
+  requests of every other client are those of visitors and give no indicator.
 - An `IPv4` indicator is four numbers from 0 to 255, none with a leading zero, and may end in a
   prefix length. One that begins with `0.` is none, apart from `0.0.0.0`.
 - A version number is no address. Four such numbers are left out when a fifth stands before or

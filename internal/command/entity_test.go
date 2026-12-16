@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/get-sybers/slopmop/internal/evidencetest"
+	"github.com/get-sybers/slopmop/internal/exposure"
+	"github.com/get-sybers/slopmop/internal/indicator"
 	"github.com/get-sybers/slopmop/internal/render"
 )
 
@@ -393,5 +395,32 @@ func TestEntitiesFillTheirColumns(t *testing.T) {
 	// An address and a domain are read as the exposure reads them; a URL is filed by its type.
 	if table.apart["IPv4"] || table.apart["Domain"] || table.apart["Email"] || !table.apart["URL"] {
 		t.Errorf("apart = %v, want the types the exposure does not read and no other", table.apart)
+	}
+}
+
+// A value after "$" is a variable, where the text holds the value at its
+// place; a value the trace places at the end of a line, as it places a user
+// agent after its request, follows nothing, whatever the line ends in.
+func TestIndicatedLeavesOutAVariable(t *testing.T) {
+	pipe, err := loadPipeline()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const request = "2026-09-08T04:01:02Z 203.0.113.66 GET 200 /a$"
+	tests := []struct {
+		name, text string
+		match      indicator.Match
+		want       bool
+	}{
+		{"an address after $", "ping $203.0.113.5", indicator.Match{Type: "IPv4", Value: "203.0.113.5", Start: 6, Line: 1}, false},
+		{"an address after a space", "ping 203.0.113.5", indicator.Match{Type: "IPv4", Value: "203.0.113.5", Start: 5, Line: 1}, true},
+		{"a value at the end of a request that ends in $", request, indicator.Match{Type: "IPv4", Value: "203.0.113.5", Start: len(request), Line: 1}, true},
+	}
+	for _, tt := range tests {
+		seen := false
+		pipe.indicated(tt.text, []indicator.Match{tt.match}, nil, func(exposure.Item, bool) { seen = true })
+		if seen != tt.want {
+			t.Errorf("%s: read %v, want %v", tt.name, seen, tt.want)
+		}
 	}
 }

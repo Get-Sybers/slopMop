@@ -466,6 +466,9 @@ func TestDecodeRejects(t *testing.T) {
 	if _, err := decode([]byte(one(`"patterns":["a"],"spread":{"least":2,"patterns":["(?P<to>abc)(?P<at>d)"]}`))); err != nil {
 		t.Fatalf("a table with a spread: %v", err)
 	}
+	if _, err := decode([]byte(one(`"patterns":["a"],"spread":{"least":2,"patterns":["(?P<in>x)(?P<to>abc)(?P<at>d)"]}`))); err != nil {
+		t.Fatalf("a table with a spread in a window: %v", err)
+	}
 	tests := map[string]string{
 		"not json":                        `{`,
 		"no activities":                   `{"contexts":{},"activities":[]}`,
@@ -491,6 +494,9 @@ func TestDecodeRejects(t *testing.T) {
 		"a spread without its groups":     one(`"patterns":["a"],"spread":{"least":10,"patterns":["(a)(b)"]}`),
 		"a spread with a third group":     one(`"patterns":["a"],"spread":{"least":10,"patterns":["(?P<to>a)(?P<at>b)(c)"]}`),
 		"a spread that does not compile":  one(`"patterns":["a"],"spread":{"least":10,"patterns":["("]}`),
+		"a spread with a window alone":    one(`"patterns":["a"],"spread":{"least":10,"patterns":["(?P<to>a)(?P<in>b)"]}`),
+		"a spread with two windows":       one(`"patterns":["a"],"spread":{"least":10,"patterns":["(?P<to>a)(?P<at>b)(?P<in>c)(?P<in>d)"]}`),
+		"a spread with a fourth group":    one(`"patterns":["a"],"spread":{"least":10,"patterns":["(?P<to>a)(?P<at>b)(?P<in>c)(d)"]}`),
 		"a subject without a label":       one(`"patterns":["a"],"subjects":[{"pattern":"(a)"}]`),
 		"a subject without a group":       one(`"patterns":["a"],"subjects":[{"label":"l","pattern":"a"}]`),
 		"a subject with two groups":       one(`"patterns":["a"],"subjects":[{"label":"l","pattern":"(a)(b)"}]`),

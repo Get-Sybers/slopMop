@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 //go:embed tools.json
@@ -157,8 +158,8 @@ const maxAgent = 64
 // lower case, on one line, given once in the table.
 func checkAgents(e toolEntry, seen map[string]bool) error {
 	for _, a := range e.Agents {
-		if a == "" || len(a) > maxAgent || a != strings.ToLower(a) || strings.TrimSpace(a) != a || strings.ContainsAny(a, "\n\r") || seen[a] {
-			return fmt.Errorf("tools.json: %s gives the agent %q, which is empty, too long, not in lower case or given twice", e.Name, a)
+		if a == "" || len(a) > maxAgent || a != strings.ToLower(a) || strings.TrimSpace(a) != a || strings.IndexFunc(a, unicode.IsControl) >= 0 || seen[a] {
+			return fmt.Errorf("tools.json: %s gives the agent %q, which is empty, too long, not in lower case, holds a control character or is given twice", e.Name, a)
 		}
 		seen[a] = true
 	}
