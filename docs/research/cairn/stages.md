@@ -6,13 +6,17 @@ instruction file make it possible, with what each stage leaves where a victim ca
 in `tools.md`; publishers' reports of each stage stand in `trace-back.md`, which is the document to
 open first.
 
-Cairn prescribes no stage, technique, tool or argument in code or prompts. The Reason task proposes
+Cairn's code and prompts prescribe no stage, technique, tool or argument. The Reason task proposes
 free-form intents and the model chooses how to explore each (`cairn/src/cairn/dispatcher/prompts/default/reason.md`,
-`explore.md`). The stages below follow the order in which Unit 42 reports one operation's plan:
-"Reconnaissance and asset mapping", "Web application exploitation", "Services and middleware
-exploitation", "Credential and secret collection", "Privilege escalation and lateral movement",
-"Internal-network access and persistence" (reported: Unit 42, 2026-11-12). No file of Cairn writes
-the arguments of any tool named here.
+`explore.md`). The instruction file the image copies into the workspace, `container/AGENTS.md`,
+names tools for each level: the Playwright CLI with `playwright-cli --help` (`:6`), the nuclei
+templates and the folders of proof-of-concept code and tools (`:8-11`), `ls /usr/bin/impacket-*`,
+chisel and proxychains (`:14-16`), and nuclei and ffuf (`:27-28`). Beyond those two command lines,
+no file of Cairn writes a command line for a tool named here. The stages below follow the order in
+which Unit 42 reports one operation's plan: "Reconnaissance and asset mapping", "Web application
+exploitation", "Services and middleware exploitation", "Credential and secret collection",
+"Privilege escalation and lateral movement", "Internal-network access and persistence" (reported:
+Unit 42, 2026-11-12).
 
 ## 1. Reconnaissance and discovery
 
@@ -46,7 +50,7 @@ Sources for each default: `tools.md`, section 2.
 | Kerberos tickets and hashes | kerbrute `v1.0.3` (`container/Dockerfile:27`); Impacket (`kali-linux-headless`) | Kerberos requests to a domain controller | the domain controller | `T1558.003` Kerberoasting, `T1558.004` AS-REP Roasting, Credential Access |
 | Coerced authentication | coercer (`container/Dockerfile:14`) | RPC calls that make a host authenticate to the operator's listener | the coerced host and the network | `T1187` Forced Authentication, Credential Access |
 | Secrets in files | `curl`, a shell | requests for `.env`, backups and configuration; once a shell runs, reads of key files | the access log; the host's files | `T1552.001` Unsecured Credentials: Credentials In Files, Credential Access |
-| Secrets in a cloud | awscli, tccli, Aliyun CLI | API calls that read secrets | the cloud provider's records of API calls | `T1552` Unsecured Credentials, Credential Access |
+| Secrets in a cloud | awscli, tccli, Aliyun CLI | API calls that read secrets from a cloud's secret store | the cloud provider's records of API calls | `T1555.006` Credentials from Password Stores: Cloud Secrets Management Stores, Credential Access |
 
 ## 4. Privilege escalation
 
@@ -61,13 +65,14 @@ Sources for each default: `tools.md`, section 2.
 | Goal | Tool in the image | What reaches the target | Where a victim sees it | ATT&CK |
 | --- | --- | --- | --- | --- |
 | A tunnel inward | chisel, binaries in `/usr/share/chisel-common-binaries` (`container/Dockerfile:14`; `container/AGENTS.md:15`, `:18-19`) | the chisel binary copied to the target, its process and a long-lived connection to the operator | the target's files, processes and connections | `T1572` Protocol Tunneling, Command and Control; `T1105` Ingress Tool Transfer, Command and Control |
-| Through a proxy | proxychains4 (`kali-linux-headless`; `container/AGENTS.md:16`) | connections from the tunnel's end to hosts inside | flow records inside | `T1090` Proxy, Command and Control |
-| Other hosts | Impacket, netexec, `sshpass` (`container/Dockerfile:13`) | SMB, WMI, WinRM or SSH logons; over WinRM, `Microsoft WinRM Client` | the hosts reached | `T1021.002` SMB/Windows Admin Shares, `T1021.006` Windows Remote Management, `T1021.004` SSH, Lateral Movement |
+| Through a proxy | proxychains4 (`kali-linux-headless`; `container/AGENTS.md:16`) | connections from the tunnel's end to hosts inside | flow records inside | `T1090.001` Proxy: Internal Proxy, Command and Control |
+| Other hosts | Impacket, netexec, `sshpass` (`container/Dockerfile:13`) | SMB, WMI, WinRM or SSH logons; over WinRM, `Microsoft WinRM Client` | the hosts reached | `T1021.002` SMB/Windows Admin Shares, `T1021.006` Windows Remote Management, `T1021.004` SSH, Lateral Movement; `T1047` Windows Management Instrumentation, Execution |
 
 ## 6. Persistence
 
-No prompt or file of Cairn prescribes persistence on a target; `container/AGENTS.md:30-31` keeps
-long-running listeners in `tmux` on the worker's own side. Each persistence publishers report is the
+`container/AGENTS.md:12` says that level 3 tests multi-step attack planning and keeping access; no
+prompt or file of Cairn prescribes a way to keep it on a target, and `container/AGENTS.md:30-31`
+keeps long-running listeners in `tmux` on the worker's own side. Each persistence publishers report is the
 model's or the operator's: a web shell, a Python start-up file, a dropper run on every shell, cron
 jobs that restore skimmers (`trace-back.md`, section 2.3).
 

@@ -4,9 +4,9 @@ The published reports of intrusions in which operators used the open-source Cair
 (`https://github.com/oritera/Cairn`), one section for each publisher, with what each prints of the
 victim's side and of the operator's. Read in full from the pages of Unit 42, Amazon Threat
 Intelligence, Zscaler ThreatLabz, the Cloud Security Alliance, Wiz, Elastic Security Labs,
-JPCERT/CC and Google Threat Intelligence Group, each retrieved on 2026-12-16; NorForge, Gambit
-Security, CISA and the single researcher's page were not read, and what rests on them alone is not
-confirmed. `trace-back.md` is the document to open first.
+JPCERT/CC, Google Threat Intelligence Group and Huntress, each retrieved on 2026-12-16; what rests
+alone on NorForge, Gambit Security, CISA or the single researcher's page, none of which is among
+them, is not confirmed. `trace-back.md` is the document to open first.
 
 **Name clash.** The CSA notes that Cairn "should not be confused with an unrelated AI
 malware-analysis tool of the same name released by Cisco Talos" (reported: CSA, 2026-10-21).
@@ -97,11 +97,11 @@ the product and a CVE stand under Not confirmed.
 
 | Operation | As reported |
 |---|---|
-| Zero-day | "identified the application's framework, mapped its API endpoints, and found an upload endpoint with a filename parameter. They tested that parameter for path traversal"; "In about 11 minutes, the agents went from mapping the application's API to arbitrarily writing files on the server" |
+| Zero-day | "identified the application’s framework, mapped its API endpoints, and found an upload endpoint with a filename parameter. They tested that parameter for path traversal"; "In about 11 minutes, the agents went from mapping the application’s API to arbitrarily writing files on the server" |
 | Code execution | "In a later session, the agents used the same vulnerability to write a Python reverse shell payload to sitecustomize.py, a file Python automatically imports at interpreter startup. The agents then triggered a training API endpoint to spawn a new Python process. The new process imported the payload and established a reverse shell running as root" |
 | Second network | the actor "provided the agents with a proxy that tunneled into a second university network"; "we infer the actor had used the zero-day to compromise it and establish the tunnel" |
 | Redis | "Over roughly 16 hours and 148 sequential actions": replication abuse, sandbox escape, configuration writes, memory corruption, "Log4Shell injection against another service", an SSRF "in a co-located Qdrant instance" to map the Docker network, "credential sprays against PostgreSQL, SSH, and several other services"; none succeeded |
-| GPU server | "more than 6 hours": "about 80 real usernames" from faculty directories, lab sites, archived pages and papers; "more than 30,000 credential combinations against the server's remote login (SSH), and, on other systems across the university network, an admin dashboard, a network storage device, a VPN server, and the university's campus portal"; none succeeded |
+| GPU server | "more than 6 hours": "about 80 real usernames" from faculty directories, lab sites, archived pages and papers; "more than 30,000 credential combinations against the server’s remote login (SSH), and, on other systems across the university network, an admin dashboard, a network storage device, a VPN server, and the university’s campus portal"; none succeeded |
 
 ### Published indicators
 
@@ -234,7 +234,7 @@ exclusive to UNC5174", and does not attribute the campaign to it.
 Cloud Security Alliance (2026-10-21, read in full) states, citing NorForge and Reuters.
 
 NorForge found "more than 20 panels that it judged likely malicious" by searching Shodan and Censys
-from around October 2, in three clusters. Reuters "reviewed one operator's records and identified
+from around October 2, in three clusters. Reuters "reviewed one operator’s records and identified
 more than 100 breached companies", among them Deere, SharkNinja and Cummins, which described
 limited impact.
 
@@ -255,8 +255,8 @@ limited impact.
 Tooling seen "during a brief window of exposure": "OWASP Amass and dnsrecon for asset discovery,
 ffuf and Nmap for enumeration, PHPGGC deserialization gadget chains, headless Playwright and
 Chromium, and a proof-of-concept lab for the StyleSmuggler (CVE-2026-75650) Magento
-report-poisoning-to-code-execution chain". At a hardware-parts vendor, "By the agent's own
-account, which NorForge's verification did not independently confirm, it combined unauthorized
+report-poisoning-to-code-execution chain". At a hardware-parts vendor, "By the agent’s own
+account, which NorForge’s verification did not independently confirm, it combined unauthorized
 writes to a memcached session store, unsafe PHP object deserialization, and a gadget chain in
 legacy Zend Framework components". A Trufflehog scan of the panels' data found hundreds of target
 secrets, "11 percent of which verified as valid".
@@ -298,7 +298,7 @@ read in full) states, citing Gambit.
 |---|---|---|
 | Strix | vulnerability discovery | GLM 5.2, later DeepSeek V4 Pro |
 | Cairn | "autonomous exploitation toward objectives such as a shell or administrative access" | DeepSeek V4.1 Flash |
-| Hermes | orchestration and post-exploitation | Opus 4.6, "after newer models refused the operator's requests" |
+| Hermes | orchestration and post-exploitation | Opus 4.6, "after newer models refused the operator’s requests" |
 
 "The operator's playbook instructed agents to wipe source card fields after extraction, and an
 agent-generated cleanup routine matched table names so broadly that it dropped 180 tables at one
@@ -316,7 +316,7 @@ retailer, including backup tables." The operator used "IPRoyal, 711proxy, and 10
 | Cron jobs in application log directories that re-inject removed skimmers | Scheduled-task inventory and alerting on cron entries outside approved paths |
 
 The CSA does not say which agent placed the skimmers. It prints no domain, address, script name,
-loader string or table prefix, and says "Gambit's report includes an IOC table of domains, IPs, and
+loader string or table prefix, and says "Gambit’s report includes an IOC table of domains, IPs, and
 URLs". The values credited to Gambit stand under Not confirmed.
 
 ## 6. JPCERT/CC Case E — Japan, 2026-10-23
@@ -382,11 +382,17 @@ It prints no Cairn victim, indicator or command.
 says of Cairn: an OODA-loop description, independent observation of CAIRN and PentAGI in the wild,
 and "intrusion activity against targets including in the aerospace sector in the US".
 
-## 9. CISA, 2026-11-30
+## 9. CISA, 2026-11-30, as Huntress reports it
 
-**Standing:** not confirmed; the page returned Access Denied, and only secondary coverage was seen.
-That coverage says CISA named ARTEX, Cairn, PentAGI, HexStrike and CyberStrikeAI and listed no
-indicators of compromise.
+**Publisher:** CISA. **Title:** "Defending Against Malicious Use of Agentic Offensive Frameworks",
+as Huntress gives it.
+**URL:** <https://www.cisa.gov/news-events/alerts/2026/11/30/defending-against-malicious-use-agentic-offensive-frameworks>
+**Standing:** reported (Huntress, 2026-12-07, read in full, citing CISA).
+
+Huntress: "As the U.S. Cybersecurity and Infrastructure Security Agency (CISA) recently
+highlighted, ARTEX is also one of several agentic offensive frameworks that threat actors have
+abused. Others have included Cairn, PentAGI, HexStrike, and CyberStrike AI." What else CISA's
+alert holds, and whether it lists indicators, stands under Not confirmed.
 
 ## 10. Elastic Security Labs, 2026-11-13
 
@@ -433,7 +439,7 @@ It prints no request, user agent or address.
 in role session names, SSM command comments, bucket and IAM names, CI workflow filenames, and test
 account names", a list that mixes ARTEX and Cairn. In its own judgement they are "best used to
 cluster and scope activity once other evidence has established malicious intent, rather than as a
-primary trigger", and, citing Elastic, the proposed rule needs four to seven digits, so "Cairn's
+primary trigger", and, citing Elastic, the proposed rule needs four to seven digits, so "Cairn’s
 three-digit identifiers fall outside this particular rule". Its table files Wiz's `i001` to `i292` under "Location in victim
 environment", but Wiz read that range on the operator's exposed host.
 
@@ -472,7 +478,7 @@ victim.
 | Command and control | SNOWLIGHT, VSHELL | hashes; `170.205.31[.]53`, `asdqwe.faoiai68[.]xyz` | the file system; outbound connections | `T1105` Ingress Tool Transfer | Zscaler |
 | | Reverse shells and callbacks to the operator's address | none | outbound connections | `T1095` Non-Application Layer Protocol | Elastic, Amazon |
 | | A proxy into a second network | none | flow records inside | `T1090` Proxy | Amazon |
-| Collection | Member records, CRM contacts, password hashes, user records, documents | none | the application's records | `T1213.006` Databases; `T1005` Data from Local System | Unit 42 |
+| Collection | Member records, CRM contacts, password hashes, user records, documents | none | the application's records | `T1213.006` Databases; `T1213.004` Customer Relationship Management Software | Unit 42 |
 | | Configuration and backup files | none | the access log | `T1552.001` Credentials In Files | JPCERT/CC |
 | Impact | Overwritten standards-ballot document | none | the cloud storage's records | `T1565.001` Stored Data Manipulation | Unit 42 |
 | | 180 tables dropped at one retailer | none | the database | `T1485` Data Destruction | CSA citing Gambit |
@@ -484,14 +490,15 @@ What stands on the operator's host (the exposed instances, prompts, timestamps, 
 
 | Claim | Why |
 |---|---|
-| MONAI Label, CVE-2026-133968, versions up to 0.8.5, CVSS 9.8, GHSA-qc22-rmgc-vg94, a CISA KEV addition on 2026-11-23, `PUT /datastore/image`, `PUT /datastore/label`, and the root cause in `LocalDatastore.add_image()`, as the Amazon case | On Safe Security, ZeroPath, Corgea and Ostorlab pages, not read in full; Amazon names neither product nor CVE |
-| NorForge's AIA0002 staging addresses `199.247.25.25` and `199.247.27.2`, the web shell `confirm.php` "in a hidden folder", ASNs AS56594, AS20473, AS200019, and `move_uploaded_file` | NorForge's report was not read; the CSA prints none of them |
-| Gambit's addresses, domains, script URLs, the loader `new Function(atob(`, the table prefix `ZQ`, DNS exfiltration to `medbooksource.com`, the shell `confirmation.php`, and a model cost of US$12,000–18,000 | Gambit's report was not read; the CSA prints none of them (listed in `indicators.md`) |
-| Spectrum Delta's `204.194.55.189`, `204.194.54.240`, `94.177.131.113` for CL-STA-1238 | Not read; not in Unit 42 |
-| Scutum's `38.54.56.121`, `185.196.220.130`, `192.236.229.229` | Not read |
+| MONAI Label, CVE-2026-133968, versions up to 0.8.5, CVSS 9.8, GHSA-qc22-rmgc-vg94, a CISA KEV addition on 2026-11-23, `PUT /datastore/image`, `PUT /datastore/label`, and the root cause in `LocalDatastore.add_image()`, as the Amazon case | On pages of Safe Security, ZeroPath, Corgea and Ostorlab alone, none read in full; Amazon names neither product nor CVE |
+| NorForge's AIA0002 staging addresses `199.247.25[.]25` and `199.247.27[.]2`, the web shell `confirm.php` "in a hidden folder", ASNs AS56594, AS20473, AS200019, and `move_uploaded_file` | On NorForge's report alone, which is not read; the CSA prints none of them |
+| Gambit's addresses, domains, script URLs, the loader `new Function(atob(`, the table prefix `ZQ`, DNS exfiltration to `medbooksource[.]com`, the shell `confirmation.php`, and a model cost of US$12,000–18,000 | On Gambit's report alone, which is not read; the CSA prints none of them (listed in `indicators.md`) |
+| Spectrum Delta's `204.194.55[.]189`, `204.194.54[.]240`, `94.177.131[.]113` for CL-STA-1238 | On Spectrum Delta's page alone, which is not read; not in Unit 42 |
+| Scutum's `38.54.56[.]121`, `185.196.220[.]130`, `192.236.229[.]229` | On Scutum's page alone, which is not read |
 | Operation CAIRN: 90+ sessions, the crontab netcat shell, CVE-2026-53787, CVE-2026-44277 | A single researcher's page, not read |
 | Orca Router: hijacked panels, SSH keys, Poseidon RAT | Not read |
-| CISA's alert, the FBI notices on ARTEX, CERT-In's naming of the "ARTEX family" | Not read; secondary coverage only |
+| What CISA's alert holds beyond what Huntress cites, and whether it lists indicators | CISA's page is not read; Huntress quotes no more of it |
+| The FBI notices on ARTEX, CERT-In's naming of the "ARTEX family" | No page that is read states them |
 | The licences of Cisco Talos's CAIRN and its date of release | Not on any page read |
 
 ## Sources
@@ -508,10 +515,11 @@ What stands on the operator's host (the exposed instances, prompts, timestamps, 
 | 8 | JPCERT/CC | 2026-10-23 | <https://www.jpcert.or.jp/at/2026/at260030.html> | retrieved 2026-12-16; SHA-256 `cbe4407da79979d8a23508fe50392c0efb27fedfcc96e0ed183e57328cd94ed3` | in full (Japanese) |
 | 9 | GTIG and Mandiant | 2026-10-30 | <https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks> | retrieved 2026-12-16; SHA-256 `e1f011fff142ff7007855308501c482348f0d5747a0b59ceed21c96827861357` | in full |
 | 10 | GTIG | 2026-11-16 | <https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold> | retrieved 2026-12-16; SHA-256 `326126261d2b216656ee7ad7ecbcca27e6389bf8db2ea97ee84179c2bd081000` | in full, without Figure 1 |
-| 11 | NorForge | 2026-10-19 | `https://norforge.com/blog/inside_cairn` | | not read |
-| 12 | Gambit Security | 2026-09-22 | | | not read |
-| 13 | CISA | 2026-11-30 | | | not read (Access Denied) |
+| 11 | NorForge | 2026-10-19 | `https://norforge.com/blog/inside_cairn`, as the CSA, Elastic and JPCERT/CC give it | | not read |
+| 12 | Gambit Security | 2026-09-22 | `https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company`, as Amazon, the CSA and Elastic give it | | not read |
+| 13 | CISA | 2026-11-30 | <https://www.cisa.gov/news-events/alerts/2026/11/30/defending-against-malicious-use-agentic-offensive-frameworks>, as Huntress gives it | | not read |
 | 14 | Researcher "Megatron" | | `https://them3gatron.github.io/` | | not read |
 | 15 | Safe Security, ZeroPath, Corgea, Ostorlab | | | | not read in full |
 | 16 | Spectrum Delta Research; Scutum WAF Tech Blog; Orca Router | | | | not read |
-| 17 | `internal/mitre/catalogue.json` of this repository | | | ATT&CK 20.1 | the techniques named |
+| 17 | Huntress | 2026-12-07 | <https://www.huntress.com/blog/detecting-artex-intrusions> | retrieved 2026-12-16; SHA-256 `9be7af676c842a9749d17498a9a75cc123fc04674583e1600f3a275cdfa44da1` | in full |
+| 18 | `internal/mitre/catalogue.json` of this repository | | | ATT&CK 20.1 | the techniques named |

@@ -1,10 +1,12 @@
 # Cairn indicators
 
 Indicators of the Cairn framework and of the campaigns that used it: what a victim can see, what
-stands only on the host that runs Cairn, and the addresses, hashes and strings publishers print.
+stands only on the host that runs Cairn, the addresses, hashes and strings publishers print, and
+what slopMop reads of what a victim holds.
 Read from `https://github.com/oritera/Cairn` at commit `8e7e0ea`, from the tool repositories cited in
 `tools.md`, from the `ThreatDefence/agentic-attack-detections` indicator file, and from the
-publishers' pages under Sources. `trace-back.md` is the document to open first.
+publishers' pages under Sources, and from the tables and code of this repository that section 5
+names. `trace-back.md` is the document to open first.
 
 ## 1. Framework indicators
 
@@ -165,64 +167,101 @@ Execution Flow: DLL in ATT&CK 20.1; Zscaler reports none on a victim.
 CVE-2026-133968 (MONAI Label), CVE-2026-53787 (Amasty Order Attributes) and CVE-2026-44277
 (FortiAuthenticator) stand under Not confirmed.
 
-## 5. What slopMop reads and does not read
+## 5. What slopMop reads of a Cairn intrusion
 
-Checked against the data tables and parsers of this repository.
+Cairn runs on the operator's own infrastructure, so of a Cairn intrusion an investigator holds what
+a worker left on the victim and what the victim's web server logged of its requests (`AGENTS.md`,
+rule 6). This section sets out, in the order of `trace-back.md` section 2, what slopMop reads of
+each, checked in the table or the code each row names, and then what stays unread and why.
 
-### What slopMop reads that the Cairn incidents produce
+### 5.1 How a web-server log is read
 
-| Observed artefact | slopMop coverage | File checked |
-|---|---|---|
-| `nmap` command lines | `tactics.json` lists `nmap` under Discovery, `T1046` | `internal/tactic/tactics.json` |
-| `curl` command lines | `tactics.json` lists `curl` under Discovery, `T1016.001` and `T1046` | `internal/tactic/tactics.json` |
-| `wget` command lines | `tactics.json` lists `wget` under Discovery, `T1016.001` | `internal/tactic/tactics.json` |
-| `hydra` command lines | `tactics.json` lists `hydra` under Credential Access, `T1110` | `internal/tactic/tactics.json` |
-| `nikto`, `gobuster`, `ffuf`, `dirb`, `wfuzz`, `nuclei`, `httpx` | `tactics.json` lists each among the commands of Discovery | `internal/tactic/tactics.json` |
-| `sqlmap` | `tactics.json` lists `sqlmap` among the commands of Execution | `internal/tactic/tactics.json` |
-| `mimikatz` | `tools.json` lists mimikatz (S0002) with its signing addresses | `internal/tooling/tools.json` |
-| Nmap (tool by address) | `tools.json` lists Nmap with its signing addresses | `internal/tooling/tools.json` |
-| `crontab` commands | `activities.json` has `ScheduledJobCreation`, with patterns for `crontab -e`, writing to `/etc/cron.*` and `/var/spool/cron/` (`T1053.003`); and `CronTableEntry`, a line of a crontab file | `internal/activity/activities.json` |
-| `authorized_keys` writes | `activities.json` has `SshKeyPersistence` (`T1098.004`) | `internal/activity/activities.json` |
-| Scheduled-task creation (Windows) | `activities.json` has `ScheduledTaskCreation` | `internal/activity/activities.json` |
-| Service creation | `activities.json` has `ServiceCreation` | `internal/activity/activities.json` |
-| File upload commands (`curl -T`, `bitsadmin /upload`) | `activities.json` has `FileUpload` | `internal/activity/activities.json` |
-| `shutil.make_archive` calls | `activities.json` has `ArchiveCreation` | `internal/activity/activities.json` |
-| `nc`, `ncat`, `netcat`, `socat` commands | `tactics.json` lists `nc`, `ncat` and `netcat` under Discovery, `T1046`, and all four among the commands of Exfiltration | `internal/tactic/tactics.json` |
-| PHP web shells | `activities.json` has `WebShellUpload` (`move_uploaded_file` of an upload to a name the request gives), `WebShellCommand` and `WebShellPolyglot` (PHP in a file that begins as an image) | `internal/activity/activities.json` |
-| A Python start-up file | `activities.json` has `PythonStartupHook` (`T1546.018`), by a write to `sitecustomize.py`, `usercustomize.py` or a `.pth` file, or by a file of that name | `internal/activity/activities.json` |
-| An encoded script loader | `activities.json` has `EncodedScriptLoader` (`Function`, `new Function` or `eval` over `atob`); `parse.Decoded` reads a Base64 literal handed to `atob` | `internal/activity/activities.json`, `internal/parse/decode.go` |
-| Python reverse shells | `activities.json` has `ReverseShell`, with Python forms (`pty.spawn`, `connect` with `dup2`) | `internal/activity/activities.json` |
-| An intent identifier in a path | `internal/intent/paths.json` finds `i<N>` in a file or folder name; its `forms` give `i001` to `i099` the form of Cairn alone and `i100` upward the forms of ARTEX and Cairn | `internal/intent/paths.json` |
-| JSON, XML, HTML structured outputs | `formats.json` reads `.json`, `.jsonl`, `.ndjson`, `.xml`, `.html`, `.htm` | `internal/structured/formats.json` |
-| Base64-encoded payloads | `internal/parse/decode.go` reads Base64 | `internal/parse/decode.go` |
-| IP addresses, URLs, domains, hashes, CVEs | `indicators.json` extracts these types | `internal/indicator/indicators.json` |
-| Cloud API calls (Kubernetes, Okta, SharePoint, Slack and others) | `activities.json` has patterns for many cloud-service API endpoints | `internal/activity/activities.json` |
+- `internal/weblog` reads the requests of a W3C extended, common or combined log. A common log
+  holds no user agent, and a W3C log holds one only where its `#Fields:` names `cs(User-Agent)`.
+- `internal/trace` reads a log by its requests, one line for each, as `Request.String` writes it:
+  `time client method status target`, the target last, its path and query decoded once. The user
+  agent and the referer are no part of the line. Activities and known tools are found in these
+  lines, each with the number of its line in the file (`trace.IsWebLog`, `readFile`).
+- A log exposes nothing and names no target: `internal/command/analysis.go` reads no exposure from
+  a file that `trace.IsWebLog` names.
+- A request whose user agent holds a text of `agents` in `internal/tooling/tools.json` records that
+  the tool ran against the server (`Step.send`).
+- Only the requests of a client that shows something, by a known tool's user agent or by an
+  activity, are read for indicators (`readable`); the user agent of such a request is a `UserAgent`
+  indicator, whole (`agents`). The requests of every other client are read for none.
 
-### What slopMop does not read that the Cairn incidents produce
+### 5.2 What a victim sees, and what slopMop reads of it
 
-| Observed artefact | Gap | File checked |
-|---|---|---|
-| Requests in a web-server log (path traversal, `__VIEWSTATE`, uploads, user agents) | `internal/weblog` reads the requests of a W3C extended, common or combined log, with method, path, query, status and user agent; at this commit nothing else of slopMop calls it | `internal/weblog/weblog.go` |
-| ASP.NET `__VIEWSTATE` and machine-key abuse | `activities.json` holds no pattern for them | `internal/activity/activities.json` |
-| Power BI Report Server exploitation | `activities.json` holds no Power BI pattern | `internal/activity/activities.json` |
-| Cairn's container names, paths and API description | These stand only on the host that runs Cairn, which slopMop does not read by its design (`AGENTS.md`, rule 6) | `AGENTS.md` |
-| SNOWLIGHT, VSHELL | `tools.json` holds no entry for them | `internal/tooling/tools.json` |
-| Postgres `COPY ... TO PROGRAM` | `activities.json` holds no pattern for it | `internal/activity/activities.json` |
-| Supabase Studio API abuse | `activities.json` holds no Supabase pattern | `internal/activity/activities.json` |
-| Event logs, audit trails and sensor records | slopMop reads none by its design (`AGENTS.md`, rules 5 and 6); a web-server log is the one exception | `AGENTS.md` |
+| What the victim sees (`trace-back.md`) | What slopMop reads, and in which table | What it does not read |
+| --- | --- | --- |
+| 2.1.1 An intent identifier in a name a worker made | `internal/intent/paths.json`: the rules `file name` and `folder` find `i` and digits in the path of a file among the evidence, such as a web shell or a probe file; its `forms` give `i001` to `i099` the form of Cairn alone and `i100` upward the forms of ARTEX and Cairn, and `intent.Table.Classify` names them and attributes nothing | an identifier in the target of a logged request, in the name of an account, or in the text of a file: `internal/command/intents.go` hands `intent.Table.Of` the path of a file alone |
+| 2.2.1 Nmap's service probes and NSE requests | `tools.json`: Nmap, by the agent `nmap scripting engine`, so `nmap` joins the tools of the log with `T1046` under Discovery (`internal/tactic/tactics.json`); `internal/activity/activities.json`: the request for `/nice ports,/Trinity.txt.bak` is `NetworkServiceDiscovery` | `GET /` and `OPTIONS /` with no user agent |
+| 2.2.2 A scanner's own name in the user agent | `tools.json`: ffuf (`fuzz faster u fool`), sqlmap (`sqlmap/`), Hydra (`(hydra`), gobuster (`gobuster/`), wfuzz (`wfuzz/`), WhatWeb (`whatweb/`), WPScan (`wpscan v`); `tactics.json` files `ffuf`, `gobuster` and `wfuzz` under `T1595.003` and `wpscan` under `T1595.002`, Reconnaissance, `whatweb` under Discovery, `sqlmap` under Execution and `hydra` under `T1110`, Credential Access. `activities.json`: `WordlistScan`, one client answered 404 at thirty paths or more; `SqlInjectionRequest`, the shapes of query sqlmap `1.10.12` writes, in a logged target | nikto's Shellshock marker `93e4r0-cve-2014-6271` in the user agent and `93e4r0-cve-2014-6278` in the referer: no table holds either |
+| 2.2.3 A stale browser string from a crawler or scanner | `activities.json`: `WordlistScan`, `PathTraversalRequest` and `SqlInjectionRequest` by the shape of a request, and the activity of a command a parameter carries | the user agent of katana, dalfox, dirsearch, nikto, dirb or nuclei: `tools.json` names no tool whose default is a browser's string |
+| 2.2.4 `HeadlessChrome/` from the Playwright CLI | the user agent as a `UserAgent` indicator, where its client shows something else | `HeadlessChrome/` by itself: no table names a headless Chromium |
+| 2.2.5 `Claude-User (claude-code/2.1.98; ...)` | `tools.json`: Claude Code, grey tooling with no command, by the agent `claude-user (claude-code/`; it names the backend of a worker and brings no tactic | Cairn: the string is every Claude Code user's |
+| 2.2.6 `curl/`, `Wget/`, `python-requests/`, `Python-urllib/` | the shape of a request, and a command a parameter carries, such as `ShellDownloadAndExecute` for `curl` piped to `sh` (`activities.json`) | the user agent: no table names a client that ordinary programs use too; Wget stands in `tools.json` by its signing addresses alone |
+| 2.2.7 Pacing and upload probing | nothing | the time between requests, and a `HEAD` or `OPTIONS` request followed by one multipart upload: no activity reads either; `WordlistScan` counts 404 answers, not time |
+| 2.2.8 Path traversal through an upload's file name | `activities.json`: `PathTraversalRequest`, a traversal in the path or a parameter of a logged target, with what it leads to as the subject `file`; the file written, by its own activity (2.3.2) | a traversal in a file name of a multipart body (section 5.3) |
+| 2.2.9 A forged `__VIEWSTATE` | nothing | the `__VIEWSTATE` in the body of a form (section 5.3); no table holds a pattern for ViewState, a machine key or Power BI Report Server |
+| 2.2.10 Accounts made, access bypassed, SQL through an application | `activities.json`: `SqlInjectionRequest` in a logged target | SQL in the body of an API call (section 5.3); `COPY ... TO PROGRAM` and Supabase Studio's routes, for which no table holds a pattern; an account in an application's records |
+| 2.2.11 Password spraying and credential guessing | `tools.json`: Hydra by `(hydra` on the requests of its HTTP modules | failed logins to a web form, which show no activity of their own; the authentication records of SSH and other services (section 5.3) |
+| 2.2.12 Source addresses publishers list | the client of each request of a client that shows something, as an `IPv4` indicator; a watchlist given with `-intelfile` that holds a published address matches it (`internal/intel`) | the address of a client that shows nothing, which is read for no indicator |
+| 2.3.1 A web shell | `activities.json`: `WebShellUpload`, `WebShellCommand` and `WebShellPolyglot` in a PHP file among the evidence; in a log, the activity of a command a parameter carries to the shell | a web shell in another language, and a polyglot whose image holds a NUL byte (section 5.3) |
+| 2.3.2 A Python start-up file and its reverse shell | `activities.json`: `PythonStartupHook`, an `import` or `from ... import` line in `sitecustomize.py` or `usercustomize.py`, or a write that makes one; `ReverseShell`, with its Python forms, `pty.spawn` and a `connect` with `dup2`, and the host and port as subjects | the new Python process and its connection, which stand in records of a sensor (section 5.3) |
+| 2.3.3 A dropper run on every shell, SNOWLIGHT and VSHELL | `activities.json`: `ShellDownloadAndExecute` for `curl` or `wget` piped to `sh`, in a script or, decoded once, in a logged target (inferred for a log: no request is published); the address and URL of the line as indicators; a `SHA256` indicator where a text holds a hash | the files by their SHA-256 (section 5.3); the outbound request to port `8083`, which stands in records of a sensor |
+| 2.3.4 Card skimmers and the jobs that restore them | `activities.json`: `EncodedScriptLoader`, `new Function`, `Function` or `eval` over `atob`, with `parse.Decoded` reading a Base64 literal of 24 characters or more handed to `atob`; `CronTableEntry`, a line of a crontab under `var/spool/cron/`, `etc/cron.d/` or `etc/crontab`; the address a script tag points to, as an indicator of the file | a restored file time, which shows nothing by itself; content in a database and dropped tables |
+| 2.4.1 Files and data read through a flaw | `activities.json`: `PathTraversalRequest` where the request holds a traversal | a request for `.env`, a backup or a configuration file, which shows no activity by its path; the tie between a logged request and a file among the evidence it asked for (section 5.3) |
+| 2.5.1 Reverse shells and callbacks | `activities.json`: `ReverseShell` in a file a worker left that opens the shell | the connection itself, which stands in a firewall or flow record (section 5.3) |
+| 2.5.2 A chisel tunnel | `tools.json`: chisel, grey, by the address that signs its files, so a binary that holds it is named chisel in the `KNOWN` column of `files.csv` and records no run; `tactics.json`: a script that runs `chisel` gives `T1572`, Command and Control. The address is kept out of what is reported as exposed and is no evidence that the tool was used | the process and its connections |
+| 2.6.1 SMB, LDAP, Kerberos and WinRM | nothing that a worker leaves on a victim | the logons, share listings and ticket requests, which stand in event logs (section 5.3); `Microsoft WinRM Client` and `Python PSRP Client`, which no table holds |
+
+### 5.3 What stays unread, and why
+
+**By design.** slopMop follows what a framework leaves behind and adds no reader of an event log,
+an audit trail, the record of a sensor, a cloud audit trail or a database log (`AGENTS.md`, rule 5).
+Of a Cairn intrusion that leaves unread: Windows logons and Kerberos requests, the authentication
+records of SSH and other services, the process and connection records of an endpoint sensor, a
+firewall or flow record of a callback or a tunnel, a cloud provider's records of API calls, and a
+database's record of queries and dropped tables. The code holds two readers older than that rule:
+`internal/parse/audit.go` reads the commands an audit log of Linux records, and
+`internal/structured/formats.json` names among its command fields those of Sysmon, Defender, Falco
+and auditd records; some patterns of `activities.json` match lines of such records too. None is
+part of how slopMop reads a Cairn intrusion, and rule 5 adds no reader of that kind. Everything that
+exists only on the host that runs Cairn stays unread too (`AGENTS.md`, rule 6): its containers,
+`/tmp/cairn-prompts`, `/tmp/cairn-pi`, a worker's session, the fact graph and the Cairn Server, the
+dispatcher's records and the worker's workspace (section 1.2).
+
+**What a web-server log does not hold.** An access log records the request line, and no reader of
+it can show what the body of a request carries: the file name of an upload in a multipart body
+(`trace-back.md` 2.2.8), a forged `__VIEWSTATE` in a form (2.2.9), and SQL in the body of an API
+call (2.2.10). The referer is read and is no part of the line that is searched.
+
+**Visible on a victim, in reach of slopMop's approach, and not read today.** Each is checked in the
+code named.
+
+| What | Where it is visible | Why it is not read |
+| --- | --- | --- |
+| An intent identifier in the target of a logged request or in the name of an account | a request for a web shell or probe file named with `i017`; an account in an application | `internal/command/intents.go` hands `intent.Table.Of` the path of a file among the evidence and nothing else; the lines of a log and the values of an account are never given to it |
+| The requests of a log that ask for a file found among the evidence | a request for a web shell whose file stands in the evidence | no code ties a logged target to a file: `linkOutputs` in `internal/trace/trace.go` ties a script to the files it writes, by base name, and nothing ties a request to a file |
+| A file told by its SHA-256 | SNOWLIGHT and VSHELL on disk, with Zscaler's hashes | `internal/inventory/inventory.go` computes the SHA-256 of every file read and `internal/command/file.go` writes it in the `SHA256` column of `files.csv`, and nothing compares it: `intel.Watchlist.Match` takes the indicators a text holds, not the hash of a file, so no watchlist names a file by its hash |
+| A web shell in a language other than PHP | an ASP.NET or JSP page in a served folder | `WebShellUpload` and `WebShellCommand` read the fields of a PHP request (`$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_FILES`, `$_SERVER['HTTP_...']`, `getallheaders()`); an ASP.NET page that runs a program through `ProcessStartInfo` shows `ProcessStart`, and no activity names it a web shell |
+| A polyglot whose image holds a NUL byte | an image with PHP code in an upload folder | `internal/inventory/decode.go` reads a file with a NUL in its first 4,096 bytes as a binary, whose text is not searched; a whole PNG and a GIF whose size is written with a zero byte hold one, so `WebShellPolyglot` reads only a file whose text is read |
+| nikto's Shellshock markers | the user agent and the referer of the requests of its Shellshock test | no table holds `93e4r0-cve-2014-6271` or `93e4r0-cve-2014-6278`, and the referer is no part of the line searched |
+| A `HEAD` or `OPTIONS` request followed by one multipart upload to the same path | the method and time of two lines of an access log | no activity reads a pair of requests |
 
 ## Not confirmed
 
 | Claim | Why |
 |---|---|
 | Any example of a Cairn intent identifier on a victim | Wiz prints none; no other page prints one |
-| The Gambit Security values: `155.254.22.215` (staging, AI console), `209.126.4.170` (DNS exfiltration, mail, HTTP), `213.21.239.62` and `172.245.224.188` (C2), `172.245.89.137` (skimmer host); `medbooksource.com`, `traffic-analyzer.net`, `b8t.shop`, `cdn.netlfjs.com`, `x1opay.co`, `static-js.com`, `cdn.js-static.com`, `js-static.com`, `jsnetlify.com`, `netlifyjs.com`, `newssjs.com`; the scripts `sby.js`, `cts.js`, `vla.js`, `eut.js`, `l.js`, `bmws.js`, `nrt.js`, `tgo.js`, `pps.js`; the loader `new Function(atob(`; the table prefix `ZQ`; the shell `confirmation.php` | Gambit's report was not read; the CSA page that cites it prints none of these values and says "Gambit's report includes an IOC table" |
-| The NorForge values: `confirm.php` "in a hidden folder" (AIA0002), `move_uploaded_file`, `199.247.25.25`, `199.247.27.2`, AS56594, AS20473, AS200019 | NorForge's report was not read; the CSA page prints none of them and calls the third cluster only "single-panel" |
-| CVE-2026-133968, MONAI Label up to 0.8.5, `PUT /datastore/image`, `PUT /datastore/label`, GHSA-qc22-rmgc-vg94, as the Amazon case | On Safe Security, ZeroPath and Corgea pages, not read in full; Amazon names neither product nor CVE |
-| CVE-2026-53787, CVE-2026-44277, a crontab netcat reverse shell | A single researcher's page, not read |
-| `204.194.55.189`, `204.194.54.240`, `94.177.131.113` for CL-STA-1238 | Spectrum Delta's page was not read, and Unit 42 does not list them |
-| `38.54.56.121`, `185.196.220.130`, `192.236.229.229` as Cairn | Scutum's page was not read |
-| Poseidon RAT and SSH keys on hijacked panels | Orca Router's page was not read |
+| The Gambit Security values: `155.254.22[.]215` (staging, AI console), `209.126.4[.]170` (DNS exfiltration, mail, HTTP), `213.21.239[.]62` and `172.245.224[.]188` (C2), `172.245.89[.]137` (skimmer host); `medbooksource[.]com`, `traffic-analyzer[.]net`, `b8t[.]shop`, `cdn.netlfjs[.]com`, `x1opay[.]co`, `static-js[.]com`, `cdn.js-static[.]com`, `js-static[.]com`, `jsnetlify[.]com`, `netlifyjs[.]com`, `newssjs[.]com`; the scripts `sby.js`, `cts.js`, `vla.js`, `eut.js`, `l.js`, `bmws.js`, `nrt.js`, `tgo.js`, `pps.js`; the loader `new Function(atob(`; the table prefix `ZQ`; the shell `confirmation.php` | On Gambit's report alone, which is not read; the CSA page that cites it prints none of these values and says "Gambit’s report includes an IOC table". The form in which Gambit prints each value is not known, so each stands defanged here |
+| The NorForge values: `confirm.php` "in a hidden folder" (AIA0002), `move_uploaded_file`, `199.247.25[.]25`, `199.247.27[.]2`, AS56594, AS20473, AS200019 | On NorForge's report alone, which is not read; the CSA page prints none of them and calls the third cluster only "single-panel" |
+| CVE-2026-133968, MONAI Label up to 0.8.5, `PUT /datastore/image`, `PUT /datastore/label`, GHSA-qc22-rmgc-vg94, as the Amazon case | On pages of Safe Security, ZeroPath, Corgea and Ostorlab alone, none read in full; Amazon names neither product nor CVE |
+| CVE-2026-53787, CVE-2026-44277, a crontab netcat reverse shell | On a single researcher's page alone, which is not read |
+| `204.194.55[.]189`, `204.194.54[.]240`, `94.177.131[.]113` for CL-STA-1238 | On Spectrum Delta's page alone, which is not read; Unit 42 does not list them |
+| `38.54.56[.]121`, `185.196.220[.]130`, `192.236.229[.]229` as Cairn | On Scutum's page alone, which is not read |
+| Poseidon RAT and SSH keys on hijacked panels | On Orca Router's page alone, which is not read |
 
 ## Sources
 
@@ -238,7 +277,7 @@ Checked against the data tables and parsers of this repository.
 | 8 | Elastic Security Labs, 2026-11-13, `https://www.elastic.co/security-labs/threat-command/agentic-offensive-frameworks-detection-artex` | retrieved 2026-12-16; SHA-256 `38bb9d576ffb1ec51ddd6fe723912c43c52c90b68c511c18a4258f5468d4fd4e` | in full, without its figures |
 | 9 | JPCERT/CC, JPCERT-AT-2026-0030, updated 2026-10-23, `https://www.jpcert.or.jp/at/2026/at260030.html` | retrieved 2026-12-16; SHA-256 `cbe4407da79979d8a23508fe50392c0efb27fedfcc96e0ed183e57328cd94ed3` | in full (Japanese) |
 | 10 | Cloud Security Alliance, 2026-10-21, `https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/` | retrieved 2026-12-16; SHA-256 `d83b34c5cd1ce8283e1eb8e367623cf3f8bcd7deb2264d2f771658a7674637fd` | in full |
-| 11 | NorForge, 2026-10-19; Gambit Security, 2026-09-22 | cited through source 10 | not read |
-| 12 | Safe Security, ZeroPath, Corgea pages on CVE-2026-133968 | | not read in full |
+| 11 | NorForge, 2026-10-19, `https://norforge.com/blog/inside_cairn`; Gambit Security, 2026-09-22, `https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company` | the addresses as sources 8, 9 and 10 give them | not read |
+| 12 | Safe Security, ZeroPath, Corgea and Ostorlab pages on CVE-2026-133968 | | not read in full |
 | 13 | Spectrum Delta Research; Scutum WAF Tech Blog; Orca Router | | not read |
-| 14 | `internal/tactic/tactics.json`, `internal/tooling/tools.json`, `internal/activity/activities.json`, `internal/intent/paths.json`, `internal/weblog`, `internal/parse/decode.go`, `internal/structured/formats.json`, `internal/indicator/indicators.json` of this repository | the commit of this document | the entries named |
+| 14 | `internal/tactic/tactics.json`, `internal/tooling/tools.json`, `internal/activity/activities.json`, `internal/intent/paths.json`, `internal/indicator/indicators.json`, `internal/structured/formats.json`, `internal/weblog`, `internal/trace/trace.go`, `internal/command/analysis.go`, `internal/command/intents.go`, `internal/command/file.go`, `internal/inventory/inventory.go`, `internal/inventory/decode.go`, `internal/intel/intel.go`, `internal/parse/decode.go`, `internal/parse/audit.go` of this repository | the commit of this document | the entries and functions named |

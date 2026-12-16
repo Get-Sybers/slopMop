@@ -1,10 +1,12 @@
 # Cairn tools
 
 The tools the Cairn worker image installs, how each gets there, and what each sends a target by
-default, read in the tool's own repository at the tag or commit given. The image is the one
-`container/Dockerfile` of `https://github.com/oritera/Cairn` builds at commit `8e7e0ea`; Cairn's
-prompts prescribe no tool and no argument, so no command line here is Cairn's. `trace-back.md` is
-the document to open first.
+default, read in the tool's own repository at the tag or commit given, and what slopMop holds for
+each. The image is the one `container/Dockerfile` of `https://github.com/oritera/Cairn` builds at
+commit `8e7e0ea`. Cairn's prompts prescribe no tool and no argument; the instruction file the image
+copies into the workspace names some tools, `playwright-cli` (`container/AGENTS.md:6`), the nuclei
+templates (`:8`), `impacket-*`, chisel and proxychains (`:14-16`), and nuclei and ffuf (`:27-28`),
+and writes no command line for a scan. `trace-back.md` is the document to open first.
 
 ## 1. How the image installs its tools
 
@@ -60,15 +62,26 @@ its `Depends` run to line 403 and its `Recommends` begin at line 404.
 | whatweb | direct | 333 |
 | wpscan | direct | 337 |
 | curl, wget | through `kali-linux-core` (210) and `kali-system-cli` (211) to `kali-system-core`, which lists them | 111, 130 |
-| python3-requests | a `Recommends`, which APT installs since the Dockerfile does not refuse recommendations | 406 |
+| python3-requests | a `Recommends`; the Dockerfile passes no `--no-install-recommends` (`container/Dockerfile:4`), and whether APT in the base image installs recommendations is not confirmed | 406 |
 
 dirsearch, naabu, nuclei, katana, dalfox and medusa are not in the stanza; the first two come from
 the Dockerfile's own APT line, the next three from its downloads, and medusa from neither.
 
 ## 2. Tools that speak HTTP to a target
 
-Each entry gives the source read, what the tool sends by default, how that is replaced, and what
-an access log shows. Standing: read in source, unless the entry says otherwise.
+Each entry gives the source read, what the tool sends by default, how that is replaced, what an
+access log shows, and what slopMop holds for it. Standing: read in source, unless the entry says
+otherwise.
+
+What slopMop holds is read in `internal/tooling/tools.json`, `internal/tactic/tactics.json` and
+`internal/activity/activities.json`. `tools.json` names a tool by the texts that its default user
+agent holds (`agents`), by the addresses that sign its files, or by both. A request of a
+web-server log whose user agent holds a text of `agents` records that the tool ran against the
+server, and the tactics `tactics.json` files its command under follow. An address that signs a tool
+is recorded so that it is kept out of what is reported as exposed, and so that a file of the tool
+among the evidence is named as the tool's; it is no evidence that the tool was used. No table names
+a tool whose default user agent is a browser's string, nor a client that ordinary programs use
+too.
 
 ### Nmap
 
@@ -83,8 +96,10 @@ an access log shows. Standing: read in source, unless the entry says otherwise.
 - **Replaced by**: `--script-args http.useragent=...`.
 - **In an access log**: `Nmap Scripting Engine` on NSE requests; the `-sV` probes with no user
   agent and, for the third, its path.
-- **slopMop**: `internal/tooling/tools.json` names Nmap (grey, command `nmap`);
-  `internal/tactic/tactics.json` lists `nmap` under Discovery, `T1046`.
+- **slopMop**: `tools.json` names Nmap (grey, command `nmap`) by its signing addresses and by the
+  agent `nmap scripting engine`; `tactics.json` files `nmap` under `T1046`, Discovery; the request
+  for `/nice ports,/Trinity.txt.bak`, the third probe decoded once, is `NetworkServiceDiscovery` in
+  `activities.json`.
 
 ### ffuf
 
@@ -98,7 +113,9 @@ an access log shows. Standing: read in source, unless the entry says otherwise.
 - **Replaced by**: `-H "User-Agent: ..."`.
 - **In an access log**: `Fuzz Faster U Fool` on every request by default. ThreatDefence lists the
   same string for Cairn, citing Scutum (`iocs/indicators.csv:247` at `e442c32`).
-- **slopMop**: `tactics.json` lists `ffuf` among the commands of Discovery.
+- **slopMop**: `tools.json` names ffuf (command `ffuf`) by the agent `fuzz faster u fool`;
+  `tactics.json` files `ffuf` under `T1595.003`, Reconnaissance; one client answered 404 at thirty
+  paths or more is `WordlistScan` in `activities.json`, whatever its user agent.
 
 ### sqlmap
 
@@ -110,23 +127,26 @@ an access log shows. Standing: read in source, unless the entry says otherwise.
   `User-Agent` is given (`lib/core/option.py:1700-1709`).
 - **Replaced by**: `--user-agent`, `-H`, `--random-agent`, `--mobile`.
 - **In an access log**: `sqlmap/` on every request by default.
-- **slopMop**: `tools.json` names sqlmap (command `sqlmap`); `tactics.json` lists `sqlmap` among the
-  commands of Execution.
+- **slopMop**: `tools.json` names sqlmap (command `sqlmap`) by its signing addresses and by the
+  agent `sqlmap/`; `tactics.json` lists `sqlmap` among the commands of Execution;
+  `SqlInjectionRequest` in `activities.json` reads in a logged target the shapes of query this tag
+  writes, whatever the user agent.
 
 ### Hydra (HTTP modules)
 
 - **Installed by**: `kali-linux-headless` (`debian/control:253`).
 - **Read**: `https://github.com/vanhauser-thc/thc-hydra`, tag `v9.9`, commit `bcd14dc`; the version
   Kali ships is not confirmed.
-- **Default**: `Mozilla/4.0 (Hydra)` for `http-get` and `http-head` (`hydra-http.c:120-123` for a
-  request straight to the server; the same string in the proxy branches at `:110` and `:116`),
+- **Default**: `Mozilla/4.0 (Hydra)` for `http-get`, `http-post` and `http-head`, which share one
+  function (`hydra-http.c:541-545`): `:120-123` for a request straight to the server, and the same
+  string at `:110` through an authenticating proxy and at `:116-117` through any other proxy,
   written into the request text so that no user header replaces it; `Mozilla/5.0 (Hydra)` for the form
   modules (`hydra-http-form.c:1685`); `Mozilla/4.0 (Hydra)` for `http-proxy`
   (`hydra-http-proxy.c:36`).
 - **Replaced by**: `H=User-Agent\: ...` in a form module's options.
 - **In an access log**: `(Hydra` on every request of the HTTP modules by default.
-- **slopMop**: `tools.json` names Hydra (command `hydra`); `tactics.json` lists `hydra` under
-  Credential Access, `T1110`.
+- **slopMop**: `tools.json` names Hydra (command `hydra`) by its signing addresses and by the agent
+  `(hydra`, which both strings hold; `tactics.json` files `hydra` under `T1110`, Credential Access.
 
 ### gobuster, wfuzz, WhatWeb, WPScan, dirb
 
@@ -140,8 +160,11 @@ All from `kali-linux-headless` (`debian/control:246`, `:332`, `:333`, `:337`, `:
 | WPScan | Kali `kali/4.1.0-0kali1` (`6103a0b`), `lib/wpscan/browser.rb:31-33` | `WPScan v4.1.0 (https://wpscan.com/wordpress-security-scanner)` | `--ua`, `--rua` |
 | dirb | Kali `kali/master` (`2db1375`), `src/global.h:29` | `Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)` | `-a` |
 
-The versions of wfuzz and WhatWeb that Kali ships are not confirmed. **slopMop**: `tactics.json`
-lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of Discovery.
+The versions of wfuzz and WhatWeb that Kali ships are not confirmed. **slopMop**: `tools.json` names
+gobuster, wfuzz, WhatWeb and WPScan by the agents `gobuster/`, `wfuzz/`, `whatweb/` and `wpscan v`,
+WhatWeb and WPScan as grey tooling, and does not name dirb, whose string is a browser's.
+`tactics.json` files `gobuster`, `wfuzz` and `dirb` under `T1595.003` and `wpscan` under
+`T1595.002`, Reconnaissance, and lists `whatweb` among the commands of Discovery.
 
 ### nikto
 
@@ -162,7 +185,8 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
   test's user agent, which the plugin sets on each request.
 - **In an access log**: a Chrome 142 string on every request but those of the Shellshock test,
   which carry the marker.
-- **slopMop**: `tactics.json` lists `nikto` among the commands of Discovery.
+- **slopMop**: `tactics.json` files `nikto` under `T1595.002`, Reconnaissance; `tools.json` does not
+  name nikto, whose default is a browser's string, and the Shellshock marker stands in no table.
 
 ### dirsearch
 
@@ -177,7 +201,8 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
   string in `lib/core/settings.py:124-125`.
 - **Replaced by**: `-H "User-Agent: ..."` in both; `--random-agent`.
 - **In an access log**: a Chrome 87 string on every request.
-- **slopMop**: neither `tactics.json` nor `tools.json` names `dirsearch`.
+- **slopMop**: `tactics.json` files `dirsearch` under `T1595.003`, Reconnaissance; `tools.json` does
+  not name it, its default being a browser's string.
 
 ### katana
 
@@ -188,8 +213,8 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
   In `-headless` mode the browser's own string stands.
 - **Replaced by**: `-H`.
 - **In an access log**: a Chrome 113 string on every request.
-- **slopMop**: `tactics.json` lists `katana` among the commands of Discovery; `tools.json` holds no
-  entry.
+- **slopMop**: `tactics.json` lists `katana` among the commands of Discovery; `tools.json` does not
+  name it, its default being a browser's string.
 
 ### nuclei
 
@@ -202,9 +227,9 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
   naming nuclei.
 - **Replaced by**: `-H "User-Agent: ..."`; a template's own header wins over the draw.
 - **In an access log**: no text common to every request; the paths and parameters of its templates.
-- **slopMop**: `tactics.json` lists `nuclei` among the commands of Discovery;
-  `internal/activity/activities.json` holds `NucleiVulnerabilityScan` for a `nuclei` command with
-  `-u` or `-l`.
+- **slopMop**: `tactics.json` files `nuclei` under `T1595.002`, Reconnaissance; `activities.json`
+  holds `NucleiVulnerabilityScan`, Discovery, `T1046`, for a `nuclei` command with `-u` or `-l`;
+  `tools.json` does not name it, as it sends browser strings.
 
 ### dalfox
 
@@ -215,15 +240,16 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
   `--user-agent` is given; it overwrites a `-H` user agent.
 - **Replaced by**: `--user-agent`.
 - **In an access log**: a Firefox 75 string, and payloads in parameters.
-- **slopMop**: `tactics.json` lists `dalfox` among the commands of Discovery; `tools.json` holds no
-  entry.
+- **slopMop**: `tactics.json` files `dalfox` under `T1595.002`, Reconnaissance; `tools.json` does not
+  name it, its default being a browser's string.
 
 ### Playwright CLI and Chromium
 
 - **Installed by**: `container/Dockerfile:19-20`; `PLAYWRIGHT_MCP_BROWSER=chromium` at `:82`.
 - **Read**: `https://github.com/microsoft/playwright-cli` `v0.1.19` (`397ee39`), the release before
-  the Cairn commit, which depends on `playwright` `1.63.0-alpha-2026-08-31` (`package.json:25-26`);
-  `https://github.com/microsoft/playwright` `v1.63.0` (`1b025d7`);
+  the Cairn commit, which depends on `playwright` and `playwright-core`
+  `1.63.0-alpha-2026-08-31` (`package.json:25-26`); `https://github.com/microsoft/playwright` at the
+  release tag `v1.63.0` (`1b025d7`), not at that alpha build;
   `https://github.com/chromium/chromium` tag `153.0.8010.12`.
 - **Default**: headless (`README.md:69`; `packages/playwright-core/src/tools/mcp/config.ts:195-196`);
   `chromium` means the channel `chrome-for-testing` (`config.ts:281-282`), launched with `--headless`
@@ -237,7 +263,8 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
   `--user-agent`.
 - **In an access log**: `HeadlessChrome/` on every request; the full or reduced version is not
   confirmed.
-- **slopMop**: neither `tactics.json` nor `tools.json` names it.
+- **slopMop**: neither `tactics.json` nor `tools.json` names it; a headless Chromium shows nothing
+  by its user agent.
 
 ### Plain clients
 
@@ -245,22 +272,25 @@ lists `gobuster`, `wfuzz`, `whatweb`, `wpscan` and `dirb` among the commands of 
 | --- | --- | --- | --- |
 | curl | `kali-system-core` (`debian/control:111`) | `curl/curl` `curl-8_24_0` (`e84766b`), `src/config2setopts.c:974-975` | `curl/<version>` |
 | Wget | `kali-system-core` (`:130`) | `gnuwget/wget` `v1.25.0` (`abb9891`), `src/http.c:1786-1794`; `gnuwget/wget2` `v2.3.0` (`6eb6a65`), `src/options.c:1306` | `Wget/<version>` |
-| Python `requests` | `Recommends` (`:406`) | `psf/requests` `v2.34.2` (`6e83187`), `src/requests/utils.py:942-948` | `python-requests/<version>` |
+| Python `requests` | `Recommends` (`:406`), installed as far as APT in the base image installs recommendations | `psf/requests` `v2.34.2` (`6e83187`), `src/requests/utils.py:942-948` | `python-requests/<version>` |
 | Python `urllib` | Python itself | `python/cpython` `v3.13.18` (`0d4bd51`), `Lib/urllib/request.py:398-399` | `Python-urllib/<version>` |
 
 Which Wget Kali installs, and the versions of each, are not confirmed. **slopMop**: `tactics.json`
-lists `curl` under Discovery, `T1016.001` and `T1046`, and `wget` under `T1016.001`; `tools.json`
-names Wget (grey).
+files `curl` under `T1016.001` and `T1046` and `wget` under `T1016.001`, Discovery; `tools.json`
+names Wget (grey) by its signing addresses and gives no client of this table `agents`, so none of
+these strings names a tool.
 
 ### The worker backends
 
 | Backend | Read | What reaches a target |
 | --- | --- | --- |
 | Claude Code `2.1.98` | the npm package (SHA-256 `a536437ce8a79c1908bc73a197fa9c86497fa2757121a6f6236cd439228c0b7b`), `cli.js:491` for both strings and `:3478` for the page fetch that sends the first; no source repository is published; read in the published package | its WebFetch page fetch sends `Claude-User (claude-code/2.1.98; +https://support.anthropic.com/)` over HTTPS to the page's own server; `claude-cli/2.1.98 (external, ...)` goes only to the model API |
-| Codex `0.118.0` | `https://github.com/openai/codex` `rust-v0.118.0` (`b630ce9`), `codex-rs/exec/src/lib.rs:178`, `codex-rs/login/src/auth/default_client.rs:131-150`; tool handlers in `codex-rs/core/src/tools/handlers/` | nothing of its own: `codex_exec/0.118.0 (...)` goes to the model endpoint; it has no page-fetch tool |
+| Codex `0.118.0` | `https://github.com/openai/codex` `rust-v0.118.0` (`b630ce9`), `codex-rs/exec/src/lib.rs:178`, `codex-rs/login/src/auth/default_client.rs:131-150`; tool handlers in `codex-rs/core/src/tools/handlers/`; `codex-rs/core/src/tools/spec.rs:715-753` | nothing of its own: `codex_exec/0.118.0 (...)` goes to the model endpoint. It registers a hosted `web_search` tool when its search mode is cached or live (`spec.rs:715-753`), with no handler among its own, so a search is carried out by the model's provider and not by the worker (inferred); Cairn's adapter sets no search mode (`cairn/src/cairn/dispatcher/workers/adapters/codex.py:49-70`) |
 | Pi `0.73.0` | `https://github.com/badlogic/pi-mono` `v0.73.0` (`dbcb473`), `packages/coding-agent/src/utils/pi-user-agent.ts:1-4`, `src/utils/version-check.ts:56-58`, `src/main.ts:102` | nothing of its own: `pi/0.73.0 (...)` goes only to `pi.dev` in interactive mode, and Cairn runs `--mode json`; its tools are `read,write,edit,bash,grep,find,ls` (`cairn/src/cairn/dispatcher/workers/adapters/pi.py:179`) |
 
-**slopMop**: neither `tools.json` nor `tactics.json` names a backend.
+**slopMop**: `tools.json` names Claude Code as grey tooling with no command, by the agent
+`claude-user (claude-code/`; it names the backend of a worker, for every user of Claude Code, and
+brings no tactic. Neither table names Codex or Pi.
 
 ## 3. Tools that speak other protocols
 
@@ -271,7 +301,7 @@ names Wget (grey).
 - **To a target**: TCP probes only. Its HTTP requests go to `https://api.ipify.org`
   (`pkg/scan/externalip.go:11`) and, in passive mode, to Shodan's InternetDB
   (`pkg/runner/runner.go:460-461`); `-nmap-cli` hands ports to Nmap.
-- **slopMop**: `tactics.json` lists `naabu` under Discovery, `T1046`; `tools.json` holds no entry.
+- **slopMop**: `tactics.json` files `naabu` under `T1046`, Discovery; `tools.json` holds no entry.
 
 ### NetExec
 
@@ -282,8 +312,9 @@ names Wget (grey).
   `User-Agent: Microsoft WinRM Client` (`nxc/protocols/winrm.py:94-117`, the header at `:99`), then
   calls `pypsrp`, whose `v0.10.0` (`b3e7ff1`) sets `Python PSRP Client`
   (`src/pypsrp/wsman.py:1156`); the installed pypsrp version is not confirmed.
-- **slopMop**: `tools.json` names NetExec (command `netexec`); `tactics.json` lists `netexec` and
-  `nxc` among the commands of Credential Access.
+- **slopMop**: `tools.json` names NetExec (command `netexec`) by its signing addresses and gives it
+  no `agents`, so `Microsoft WinRM Client` names no tool; `tactics.json` lists `netexec` and `nxc`
+  among the commands of Credential Access.
 
 ### Other tools of the image
 
@@ -292,14 +323,14 @@ Their default behaviour toward a target is not read here, and nothing is said of
 | Tool | Installed by | slopMop |
 | --- | --- | --- |
 | ncat | `container/Dockerfile:13` | `tactics.json`: `ncat` under Discovery, `T1046`, and among the commands of Exfiltration |
-| enum4linux-ng | `:14`; `enum4linux` from `debian/control:238` | `tools.json`: enum4linux (command `enum4linux`); `tactics.json`: `enum4linux`, `enum4linux-ng` among the commands of Discovery |
+| enum4linux-ng | `:14`; `enum4linux` from `debian/control:238` | `tools.json`: enum4linux (command `enum4linux`), by its signing address; `tactics.json`: `enum4linux`, `enum4linux-ng` among the commands of Discovery |
 | bloodyad | `:14` | neither `tools.json` nor `tactics.json` |
-| coercer | `:14` | `tools.json`: Coercer |
+| coercer | `:14` | `tools.json`: Coercer, by its signing address, with no command |
 | pwncat | `:14` | neither |
-| chisel | `:14`, binaries in `/usr/share/chisel-common-binaries` | `tools.json`: chisel (grey, command `chisel`); `tactics.json`: `chisel` under Command and Control, `T1572` |
+| chisel | `:14`, binaries in `/usr/share/chisel-common-binaries` | `tools.json`: chisel (grey, command `chisel`), by its signing address; `tactics.json`: `chisel` under Command and Control, `T1572` |
 | kerbrute | `:27` | `tactics.json`: `kerbrute` under Credential Access, `T1110` |
-| Impacket | `debian/control:256`, `:293` | `tools.json`: Impacket; `tactics.json` lists several Impacket commands, such as `impacket-secretsdump` and `secretsdump.py` under `T1003` |
-| smbmap | `debian/control:311` | `tools.json`: SMBMap (command `smbmap`); `tactics.json`: `smbmap` under Discovery, `T1135` |
+| Impacket | `debian/control:256`, `:293` | `tools.json`: Impacket, by its signing addresses, with no command; `tactics.json` lists several Impacket commands, such as `impacket-secretsdump` and `secretsdump.py` under `T1003` |
+| smbmap | `debian/control:311` | `tools.json`: SMBMap (command `smbmap`), by its signing address; `tactics.json`: `smbmap` under Discovery, `T1135` |
 | proxychains4 | `debian/control:290` | neither names `proxychains` |
 | sshpass | `container/Dockerfile:13` | `tactics.json`: `sshpass` under Lateral Movement, `T1021.004` |
 | cloudfox | `:26` | neither |
@@ -316,13 +347,16 @@ Their default behaviour toward a target is not read here, and nothing is said of
 | The version of each unpinned package in an image built from the Dockerfile | The day of a build is not in the repository; the Kali archive hosts refused the connection, so the tags above are the Kali packaging tags near the Cairn commit, or upstream tags |
 | The versions Kali ships of sqlmap, hydra, wfuzz, WhatWeb, curl, Wget and requests, and which dirsearch it installs | Debian's packaging hosts refused the connection; upstream tags were read instead |
 | The `@playwright/cli` version, the Chromium version, and whether that Chromium reduces the version in its user agent | `@latest` is resolved on the day of the build |
+| What `playwright-core` `1.63.0-alpha-2026-08-31` changes from the tag `v1.63.0` in the lines cited | The alpha build is not read |
+| Whether APT in the worker image installs `python3-requests` | It is a `Recommends`; APT's handling of recommendations in the base image is not read |
+| Whether a Codex worker of Cairn is offered the hosted `web_search` tool | Cairn's adapter sets no search mode, and the mode Codex resolves from its configuration and features (`codex-rs/core/src/config/mod.rs:1892-1906`, `:1930-1964`) is not traced for a Cairn worker |
 | What ncat, bloodyad, coercer, pwncat, kerbrute, Impacket, smbmap, proxychains4, cloudfox, the cloud CLIs, ysoserial, jdwp-shellifier, jwt_tool, gitleaks, adb, pwntools and pymongo send by default | Their repositories were not read for this |
 
 ## Sources
 
 | # | Source | Tag or commit | Read |
 | --- | --- | --- | --- |
-| 1 | `https://github.com/oritera/Cairn` `container/Dockerfile`, `container/AGENTS.md`, `cairn/src/cairn/dispatcher/workers/adapters/pi.py` | `8e7e0ea67552383851dfcabfba0c4e9c8d007878` | in full |
+| 1 | `https://github.com/oritera/Cairn` `container/Dockerfile`, `container/AGENTS.md`, `cairn/src/cairn/dispatcher/workers/adapters/pi.py`, `cairn/src/cairn/dispatcher/workers/adapters/codex.py` | `8e7e0ea67552383851dfcabfba0c4e9c8d007878` | in full |
 | 2 | `https://gitlab.com/kalilinux/packages/kali-meta` `debian/control` | `kali/2026.3.4` (`9182c01`) | the stanzas cited |
 | 3 | `https://gitlab.com/kalilinux/packages/nmap` | `kali/7.99+dfsg-1kali1` (`30865ea`) | the lines cited |
 | 4 | `https://gitlab.com/kalilinux/packages/ffuf` | `kali/2.1.0-0kali1` (`6571367`) | the files cited |

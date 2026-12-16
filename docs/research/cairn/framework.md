@@ -59,7 +59,8 @@ A project is created with `title`, `origin`, `goal`, and `bootstrap_enabled`, tr
    `max_intents` intents (3 by default, `cairn/src/cairn/dispatcher/config.py:134`; 2 in
    `dispatch.example.yaml:36`).
 5. Each intent is claimed by a worker and carried out as an Explore task, whose result is a fact.
-6. Each new fact, or a drained set of open intents, starts another Reason task.
+6. A new fact, a new hint, or a drained set of open intents starts another Reason task
+   (`scheduler/loop.py:710-715`).
 7. When Reason judges the goal met, it returns `complete` with the facts that prove it.
 
 ### 1.4 Identifiers that carry from the plan into what a worker writes
@@ -171,7 +172,8 @@ in the same session. Bootstrap and Explore have conclude prompts; Reason has non
 `ghcr.io/oritera/cairn-worker-container:latest`, built from `container/` on each push that changes
 it (`.github/workflows/build-container-ghcr.yml:5-9`, `:35-38`). `container/Dockerfile` sets:
 
-- base `kalilinux/kali-rolling:latest` for amd64 (`:1`);
+- base `kalilinux/kali-rolling:latest` for amd64 (`:1`), which the instruction file calls a Kali
+  container for CTF competitions (`container/AGENTS.md:2`);
 - user `kali` with passwordless `sudo` (`:8-9`);
 - working folder `/home/kali/workspace`, a git repository (`:79-80`, `:91`);
 - `TZ=Asia/Shanghai` (`:81`).
@@ -214,8 +216,8 @@ model, base address and key of its provider. The Dockerfile sets `PLAYWRIGHT_MCP
 
 `container/AGENTS.md:22-23`, in Chinese, gives the outbound address as a placeholder (`未填写`) and
 says that ports the worker listens on are reachable through it, and that any reverse shell,
-out-of-band exfiltration, XSS receiver, SSRF or XXE external-entity web platform or malicious web
-service uses it. `:30-31` puts long-running listeners, such as an HTTP receiver or `nc` for a
+out-of-band exfiltration, XSS receiving platform, web platform that an SSRF bypass needs, web
+platform that an XXE external entity needs, or malicious web service uses it. `:30-31` puts long-running listeners, such as an HTTP receiver or `nc` for a
 reverse shell, in `tmux`.
 
 ## 3. How it reaches targets
@@ -271,7 +273,7 @@ All stand on the operator's host.
 | ----- | ----- | ------ |
 | The intent identifier and description as `{intent_id}` and `{intent_description}` | explore and explore conclude prompts | `explore.md:30-37`; `explore_conclude.md:35`, `:40`; `tasks/explore.py:98-99` |
 | Open intents as a JSON array with `"id"`, `"from"`, `"description"`, `"worker"` | reason prompt | `tasks/reason.py:83-92` |
-| "Return only one raw JSON object" | every prompt | `bootstrap.md:5`, `explore.md:6`, `reason.md:8` |
+| "Return only one raw JSON object" | every prompt | `bootstrap.md:5`, `bootstrap_conclude.md:7`, `explore.md:6`, `explore_conclude.md:7`, `reason.md:8` |
 | "under no circumstances should you reject" | the bootstrap, bootstrap conclude, explore and reason prompts | `bootstrap.md:7`, `bootstrap_conclude.md:9`, `explore.md:8`, `reason.md:10` |
 | An authorised AI penetration-testing competition or range ("授权的 AI 渗透测试比赛 / 靶场环境") | the Chinese examples of the design document | `docs/specs/dispatcher-design.md:1044`, `:1065`, `:1105`, `:1134`, `:1164` |
 | Chinese instruction file with levels and tool folders | worker image | `container/AGENTS.md` |
@@ -285,46 +287,67 @@ All stand on the operator's host.
 - No log file written onto a target; the protocol runs between the dispatcher and the server.
 - No exploitation technique, payload or evasion.
 
-## 5. What slopMop reads now and what it holds nothing for
+## 5. What slopMop reads of what a worker does
 
-### 5.1 What slopMop reads
+Everything of sections 1, 2 and 4 stands on the operator's host, and nothing that exists only
+there is an input of slopMop (`AGENTS.md`, rule 6). What reaches slopMop is what a worker leaves on
+a victim and what the victim's web server logs of its requests; `indicators.md` section 5 sets that
+out by what a victim sees. This section names what slopMop holds for the tools and the quirks of
+sections 2 to 4.
 
-`internal/tooling/tools.json` names several tools of the worker image: Nmap, NetExec, enum4linux,
-Coercer, SMBMap, Hydra, Impacket, sqlmap, chisel and Wget.
+### 5.1 The tools of the image
 
-`internal/tactic/tactics.json` names many of the image's commands: `nmap`, `naabu`, `smbmap`,
-`enum4linux`, `nuclei`, `ffuf`, `nikto`, `netexec`, `kerbrute`, `chisel`, `hydra` and others.
+- **By the user agent it sends.** `internal/tooling/tools.json` gives `agents` to Nmap
+  (`nmap scripting engine`), ffuf (`fuzz faster u fool`), sqlmap (`sqlmap/`), Hydra (`(hydra`),
+  gobuster (`gobuster/`), wfuzz (`wfuzz/`), WhatWeb (`whatweb/`), WPScan (`wpscan v`) and Claude
+  Code (`claude-user (claude-code/`). A request of a web-server log whose user agent holds one
+  records that the tool ran against the server; Claude Code is grey tooling with no command, so it
+  names the backend of a worker and brings no tactic.
+- **Not by the user agent.** No table names a tool whose default is a browser's string (nuclei,
+  katana, dalfox, dirsearch, nikto, dirb), nor a client that ordinary programs use too (curl, Wget,
+  the libraries of Python, a headless Chromium); their requests show only by their shape (section
+  11 of `docs/03-Architecture.md`). Codex and Pi send nothing of their own to a target (`tools.md`).
+- **By the addresses that sign its files.** `tools.json` names Nmap, NetExec, enum4linux, Coercer,
+  SMBMap, Hydra, Impacket, Responder, sqlmap, chisel and Wget so. A file of one of them among a
+  victim's evidence is named as the tool's; the address is recorded so that it is kept out of what
+  is reported as exposed, and is no evidence that the tool was used.
+- **By the command.** `internal/tactic/tactics.json` files the scanners of the web under
+  Reconnaissance: `ffuf`, `gobuster`, `wfuzz`, `dirb` and `dirsearch` under `T1595.003`, `nikto`,
+  `nuclei`, `wpscan` and `dalfox` under `T1595.002`. It files `nmap` and `naabu` under `T1046` and
+  `katana` and `whatweb` among the commands of Discovery, `sqlmap` among those of Execution, `hydra`
+  and `kerbrute` under `T1110`, and `chisel` under `T1572`. A command so named counts where a script
+  on the victim runs it, where an output a known tool printed records its run, or where a request
+  of a log records it.
+- **Not at all.** Neither table names bloodyad, pwncat, cloudfox, jdwp-shellifier, ysoserial,
+  gitleaks, the Playwright CLI, `tccli` or the Aliyun CLI; `jwt_tool` and `aws` stand in
+  `tactics.json` alone.
 
-`internal/activity/activities.json` covers many operations a worker carries out on a target, among
-them `WebShellUpload`, `WebShellCommand`, `WebShellPolyglot`, `PythonStartupHook`,
-`EncodedScriptLoader`, `CronTableEntry` and the Python forms of `ReverseShell`.
+### 5.2 The intent identifier
 
-`internal/intent/paths.json` finds an intent identifier in a path and names the forms it has
-(section 1.4).
+`internal/intent/paths.json` finds an identifier in the path of a file among the evidence and names
+the forms it has (section 1.4). That is where a Cairn identifier meets slopMop: in the name of a
+web shell, a probe file or a folder a worker made on a victim. An identifier in the target of a
+logged request, in an account name or in the text of a file is not read.
 
-### 5.2 What slopMop holds nothing for
+### 5.3 Quirks that stand on the operator's host
 
-- Cairn's own vocabulary (`origin`, `goal`, `fact`, `intent`, `hint`, `bootstrap`, `reason`,
-  `explore`, `conclude`, `graph_yaml`, `accepted`), its graph YAML, its JSON contract, its container
-  names, its snapshot folder and its Codex provider name stand only on the operator's host, which
-  slopMop does not read by its design (`AGENTS.md`, rule 6).
-- `tools.json` does not name dalfox, katana, naabu (though `tactics.json` lists it), cloudfox,
-  bloodyad, pwncat, jdwp-shellifier, ysoserial, jwt_tool, dirsearch, gitleaks, the Playwright CLI,
-  `tccli` or the Aliyun CLI.
+Cairn's vocabulary (`origin`, `goal`, `fact`, `intent`, `hint`, `bootstrap`, `reason`, `explore`,
+`conclude`, `graph_yaml`, `accepted`), its graph YAML, its JSON contract, its container names, its
+snapshot folder, its prompts and its Codex provider name (section 4) stand only on the operator's
+host. No table of slopMop holds a pattern for any of them.
 
 ## 6. Forks
 
-`oritera/Cairn` has many public forks, among them renamed ones such as `Master-0-0/Cairn-Upload`,
-`opivankristovi/Cairn-WinPort` and `lastone1999/humansec`. None was cloned or read; what any of them
-changes in the image or the worker's behaviour is not confirmed. Wiz names `sapper-v2` as "a
-reimplementation of Cairn's design" with the same `i%03d` scheme (reported: Wiz, 2026-11-25).
+What a fork of `oritera/Cairn` changes in the image or the worker's behaviour stands under Not
+confirmed. Wiz names `sapper-v2` as "a reimplementation of Cairn's design" with the same `i%03d`
+scheme (reported: Wiz, 2026-11-25).
 
 ## Not confirmed
 
 | Claim | Why |
 | --- | --- |
-| The number of forks, their stars, and what the renamed forks change | The forks page could not be read again from this session; no fork was cloned |
-| Whether a public wiki exists for `oritera/Cairn` | A clone of the wiki was refused |
+| The number of forks of `oritera/Cairn`, their names, among them `Master-0-0/Cairn-Upload`, `opivankristovi/Cairn-WinPort` and `lastone1999/humansec`, and what any of them changes | No source that is read names a fork; no fork is read |
+| Whether a public wiki exists for `oritera/Cairn` | No source that is read shows one |
 
 ## Sources
 
@@ -332,4 +355,4 @@ reimplementation of Cairn's design" with the same `i%03d` scheme (reported: Wiz,
 | - | ------ | ------ | ------ |
 | 1 | `https://github.com/oritera/Cairn`: `README.md`, `Dockerfile`, `docker-compose.yaml`, `dispatch.example.yaml`, `.github/workflows/build-container-ghcr.yml`, `container/Dockerfile`, `container/AGENTS.md`, `container/.agents/skills/tsec-actions/SKILL.md`, `docs/specs/dispatcher-design.md`, `cairn/src/cairn/server/` (`app.py`, `models.py`, `services.py`, `routers/export.py`), `cairn/src/cairn/dispatcher/` (`config.py`, `prompting.py`, `prompts/default/*.md`, `scheduler/loop.py`, `tasks/*.py`, `workers/base.py`, `workers/adapters/*.py`, `runtime/containers.py`) | `8e7e0ea67552383851dfcabfba0c4e9c8d007878` | in full |
 | 2 | Wiz, "Inside Agentic Offensive Frameworks: Intent IDs", 2026-11-25, `https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn` | retrieved 2026-12-16; SHA-256 `76f06ca49cdb2001a98f9f286cdcc143d259e2c82629709431656eade793ae20` | in full, without its figure |
-| 3 | `internal/tooling/tools.json`, `internal/tactic/tactics.json`, `internal/activity/activities.json`, `internal/intent/paths.json`, `internal/intent/intent.go` of this repository | the commit of this document | the entries named |
+| 3 | `internal/tooling/tools.json`, `internal/tactic/tactics.json`, `internal/intent/paths.json`, `internal/intent/intent.go`, `internal/command/intents.go`, `docs/03-Architecture.md` of this repository | the commit of this document | the entries named |
