@@ -111,6 +111,13 @@ func Image(tb testing.TB, name string) string {
 	return written(tb, name+".img", Volume(tb, name))
 }
 
+// Written writes the bytes of an image into a temporary folder and returns
+// where it stands.
+func Written(tb testing.TB, name string, data []byte) string {
+	tb.Helper()
+	return written(tb, name, data)
+}
+
 // The sector of a master boot record, and where its parts stand.
 const (
 	sector     = 512
@@ -143,6 +150,32 @@ func Disk(tb testing.TB, partitions ...[]byte) string {
 		binary.LittleEndian.PutUint32(entry[12:], uint32((len(data)+sector-1)/sector))
 	}
 	return written(tb, "disk.img", disk)
+}
+
+// The boot sector of NTFS: where it gives the size of a sector, how many
+// make a cluster and the cluster its master file table begins at.
+const (
+	sectorSizeAt = 11
+	clusterAt    = 13
+	tableAt      = 48
+	recordSize   = 1024
+)
+
+// WithoutRecords returns an NTFS volume with records of its master file
+// table wiped: the folders still name their files, which cannot be read.
+func WithoutRecords(tb testing.TB, volume []byte, records ...int) []byte {
+	tb.Helper()
+	damaged := bytes.Clone(volume)
+	cluster := int(binary.LittleEndian.Uint16(damaged[sectorSizeAt:])) * int(damaged[clusterAt])
+	table := int(binary.LittleEndian.Uint64(damaged[tableAt:])) * cluster //nolint:gosec // G115: a fixture is a few megabytes.
+	for _, record := range records {
+		at := table + record*recordSize
+		if at+recordSize > len(damaged) {
+			tb.Fatalf("the record %d lies outside the volume", record)
+		}
+		clear(damaged[at : at+recordSize])
+	}
+	return damaged
 }
 
 func written(tb testing.TB, name string, data []byte) string {

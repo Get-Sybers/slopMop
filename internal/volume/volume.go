@@ -12,16 +12,11 @@ import (
 
 	"github.com/Get-Sybers/gomount/fsx"
 	"github.com/Get-Sybers/gomount/image"
-	"github.com/Get-Sybers/gomount/ntfsfs"
 	"github.com/Get-Sybers/gomount/uac"
 )
 
 // ErrNoVolume says a file holds nothing that reads as a volume.
 var ErrNoVolume = errors.New("no partition, file system or collection is recognised in it")
-
-// ownRecords is how many records of the master file table NTFS keeps for
-// itself: $MFT, $LogFile, $Extend and the rest are no files of the host.
-const ownRecords = 16
 
 // The type bits of a POSIX mode, and the one a regular file has.
 const (
@@ -63,6 +58,9 @@ type Entry struct {
 	// Record is the inode, or the record of the master file table.
 	Record                               string
 	Created, Modified, Changed, Accessed time.Time
+	// Lost marks an entry that its folder names and whose own record cannot
+	// be read: its name and its kind are what the folder says of it.
+	Lost bool
 }
 
 // backend is what every file system of gomount is read through.
@@ -227,39 +225,4 @@ func posixEntry(e fsx.Entry) Entry {
 		out.Record = strconv.FormatUint(e.Inode, 10)
 	}
 	return out
-}
-
-// windows reads NTFS, which gomount keeps beside fsx.FS.
-type windows struct{ fs *ntfsfs.FS }
-
-func (w windows) kind() string { return typeNTFS }
-
-func (w windows) list(dir string) ([]Entry, error) {
-	found, err := w.fs.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Entry, len(found))
-	for i, e := range found {
-		out[i] = windowsEntry(e)
-	}
-	return out, nil
-}
-
-func (w windows) stat(path string) (Entry, error) {
-	e, err := w.fs.Stat(path)
-	return windowsEntry(e), err
-}
-
-func (w windows) open(path string) (io.ReadCloser, error) { return w.fs.Open(path) }
-
-// windowsEntry takes the times of $STANDARD_INFORMATION. A record that is
-// not allocated is a deleted file, whose clusters may hold something else.
-func windowsEntry(e ntfsfs.Entry) Entry {
-	listed := !e.Deleted && e.MFTID >= ownRecords
-	return Entry{
-		Name: e.Name, Dir: e.IsDir && listed, Regular: !e.IsDir && listed, Size: e.Size,
-		Record:  strconv.FormatInt(e.MFTID, 10),
-		Created: e.Btime.UTC(), Modified: e.Mtime.UTC(), Changed: e.Ctime.UTC(), Accessed: e.Atime.UTC(),
-	}
 }

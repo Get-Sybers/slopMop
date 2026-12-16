@@ -1,5 +1,5 @@
-github.com/Get-Sybers/gomount v0.4.0 h1:Lg8uOT3Q/Hb3EVC4U2TzglPjDbtXn8huIcNJUePhk/0=
-github.com/Get-Sybers/gomount v0.4.0/go.mod h1:iOLsgbEDFk/gK9Ul3rL+TTS0lVIJVE7wI4YCXr7lCOU=
+github.com/Get-Sybers/gomount v0.4.1 h1:RdYaFi0M619PrPUGv4Wij4BrdgKwn7ZHJdRmHU2ud9s=
+github.com/Get-Sybers/gomount v0.4.1/go.mod h1:ihBpdDQPbkVna6xfAm/ZV7AziZs/MQhr0udTXcjXI+8=
 github.com/Velocidex/go-ewf v0.0.0-20260301075014-ed09cb7887b6 h1:cQlOHhEsxORLNodH/1nQ7Hmtx39L9y3Cf84u/72IOZQ=
 github.com/Velocidex/go-ewf v0.0.0-20260301075014-ed09cb7887b6/go.mod h1:IcxqNLAHspbh8umTGC1zDxZVzkEkTRqtawbg7VFzzFQ=
 github.com/Velocidex/json v0.0.0-20220224052537-92f3c0326e5a h1:AeXPUzhU0yhID/v5JJEIkjaE85ASe+Vh4Kuv1RSLL+4=

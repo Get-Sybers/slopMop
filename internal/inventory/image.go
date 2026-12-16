@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/get-sybers/slopmop/internal/evidence"
@@ -33,6 +34,9 @@ type Volume struct {
 	// recognised and cannot be read, which is a failure of the read.
 	Problem string
 	Failed  bool
+	// Lost is how many entries its folders name that cannot be read: a file of
+	// them is listed as unreadable, and a folder of them is among the skipped.
+	Lost int
 }
 
 // CheckPattern reports a pattern of folders that cannot be read as one.
@@ -121,6 +125,7 @@ func (s Scope) ReadImage(image, pattern string) (Result, error) {
 				r.skipped = append(r.skipped, src.shown(folder))
 			}
 		}
+		volumes[i].Lost = src.lost
 	}
 	res := r.read(s, true)
 	res.Volumes = volumes
@@ -161,6 +166,9 @@ func Describe(volumes []Volume) string {
 			out[i] += " without the folder"
 		case v.Note != "":
 			out[i] += " (" + v.Note + ")"
+		}
+		if v.Lost > 0 {
+			out[i] += " with " + strconv.Itoa(v.Lost) + " of its entries not read"
 		}
 	}
 	return strings.Join(out, ", ")
@@ -237,7 +245,7 @@ func (t volumeTree) list(dir string) ([]node, error) {
 			continue
 		}
 		seen[e.Name] = true
-		n := node{name: e.Name, regular: e.Regular, dir: e.Dir, info: func() facts {
+		n := node{name: e.Name, regular: e.Regular, dir: e.Dir, lost: e.Lost, info: func() facts {
 			return facts{modified: e.Modified, created: e.Created, changed: e.Changed, accessed: e.Accessed, record: e.Record}
 		}}
 		if e.Dir {

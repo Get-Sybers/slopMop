@@ -424,7 +424,7 @@ One row per file, sorted by name in byte order.
 | `accessed` | when the file was last read, as its volume keeps it; empty for a file of a folder |
 | `sha256` | SHA-256 of the raw bytes; empty when the file is unreadable |
 | `name_time` | the timestamp exactly as it stands in the file name; empty when there is none |
-| `note` | `binary`, `oversize`, `unreadable`, or empty |
+| `note` | `binary`, `oversize`, `unreadable`, or empty; a file of an NTFS volume that its folder names and whose record cannot be read is `unreadable`, with its record and no time |
 | `known` | the known tools whose addresses the file holds, by name; empty when it holds none |
 | `image` | the whole path of the image the file was read from; empty for a file of a folder |
 | `volume` | the place of its volume in the image: `p1`, `vg/lv`, `p2/apfs1`, `disk`, or `[root]` and `uac` of a collection |
@@ -670,7 +670,7 @@ One row per line of the report, in six sections.
 | `item` | the name of the count, the value, the impact or the action; on a mitigation, its identifier and name, such as `M1038 Execution Prevention` |
 | `section` | the section |
 | `value` | a number on a summary row, where an `activities <name>` row counts the lines that show the activity; elsewhere `low`, `medium` or `high`: the severity of a value or an impact, the priority of an action; a mitigation takes the highest severity among the activities it addresses |
-| `detail` | on an impact, its statement and the hosts or addresses affected; on a remediation, what to do; on a mitigation, the first sentence of the framework's own description; on the summary row `left out`, what the window left out: `before 2026-10-22T09:10:00Z or after 2026-10-22T09:20:00Z`; on the summary row `volumes`, each volume of the image: `p1 vfat without the folder, p2 ntfs, p3 not read: no file system is recognised`; `null` on any other summary row |
+| `detail` | on an impact, its statement and the hosts or addresses affected; on a remediation, what to do; on a mitigation, the first sentence of the framework's own description; on the summary row `left out`, what the window left out: `before 2026-10-22T09:10:00Z or after 2026-10-22T09:20:00Z`; on the summary row `volumes`, each volume of the image: `p1 vfat without the folder, p2 ntfs with 3 of its entries not read, p3 not read: no file system is recognised`; `null` on any other summary row |
 | `basis` | on an impact or an action, the activities, tool tactics and watchlist attributions that call for it; on a mitigation, the activities it answers, none where only commands show its techniques |
 | `files` | on an impact or an action, the files that show it |
 | `attack` | the ATT&CK techniques an impact shows, by its activities and by the commands of its tool tactics; on an ATT&CK mitigation, the techniques found that it addresses |

@@ -145,7 +145,9 @@ type node struct {
 	name         string
 	regular, dir bool
 	// id names a folder that a tree can list under two names; empty where none can.
-	id   string
+	id string
+	// lost marks an entry that its folder names and that cannot itself be read.
+	lost bool
 	info func() facts
 }
 
@@ -164,6 +166,8 @@ type source struct {
 	origin func(at string) evidence.Origin
 	// walked holds the folders already read, for a tree that names any twice.
 	walked map[string]bool
+	// lost counts the entries the walk met that their folders name and that cannot be read.
+	lost int
 }
 
 // folderTree is a folder of this system, opened as a root.
@@ -262,6 +266,9 @@ func (r *reader) walk(src *source, dir string, level int) error {
 	}
 	for _, e := range entries {
 		at := path.Join(dir, e.name)
+		if e.lost {
+			src.lost++
+		}
 		switch {
 		case e.regular:
 			r.found = append(r.found, found{src: src, at: at, path: src.shown(at), name: e.name, node: e})
