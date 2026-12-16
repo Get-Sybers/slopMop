@@ -45,6 +45,30 @@ All notable changes to this project are recorded in this file. The format follow
   target, scan name and preset or severity from the command line. Source: ARTEX skill
   definitions for bbot-recon, nuclei-scan and api-recon.
 - The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
+- `-m <image>` reads the folder from a disk image or from the archive of a UAC collection, through
+  [gomount](https://github.com/Get-Sybers/gomount) 0.4.0, in the process of the run: the image is
+  opened read-only, nothing is mounted and no privilege is asked for. Every other option,
+  the verb and the sections are as they were. E01, raw, VMDK, VHDX, VHD, QCOW2, VDI, DMG and
+  sparse images are read, with NTFS, ext2 to ext4, XFS, vfat, APFS and HFS+ in their partitions,
+  LVM2 volume groups and APFS containers.
+- With `-m`, `-inputdir` names the folder in the image, from the root of a volume and without
+  regard to case. A part of it may hold `*`, `?` and `[...]`, `**` stands for any number of
+  folders, and a volume and a colon before it keep the run to that volume:
+  `/Users/*/Downloads`, `p2:/tmp`. The folder is read from every volume that holds it, and a
+  file outside it is not opened.
+- A file of an image has the times its volume keeps. The new columns `changed` and `accessed`
+  of `files.csv` hold when its record was last changed and when it was last read, and `image`,
+  `volume` and `record` where it lies: the image, the place of the volume, and the inode or the
+  record of the master file table. `path` is its path in the volume.
+- A file that was made on its volume after it was last modified was brought there. The timeline
+  and a window of time place it when it was made there, and an intent takes the creation time
+  of a file of an image whether it is before the last change or after it.
+- The summary of a run on an image has the row `volumes`: the volumes that were read, and each
+  volume with its file system or with why it was not read. A volume whose file system is known
+  and cannot be read fails the command after the report of the rest is printed and saved.
+- `internal/volume`, which resolves the volumes of an image over the packages of gomount, and the
+  image fixtures: `linux.img.gz`, an ext4 volume, and `windows.img.gz`, an NTFS volume, which
+  `scripts/image.sh` builds, and `lvm.img.gz`, the volume group of gomount's own fixtures.
 - Research under `docs/research/`, read from the repositories of the frameworks and from the
   reports of incident responders, each claim with its source and its standing. `cairn`, `artex`
   and `decepticon` hold what each framework is built to make its workers do to a target, the
@@ -63,6 +87,10 @@ All notable changes to this project are recorded in this file. The format follow
 
 ### Changed
 
+- The module has a dependency: gomount, and through it go-ntfs and go-ewf of Velocidex. The
+  packages of gomount that mount, and go-fuse with them, are not linked, and the build stays
+  `CGO_ENABLED=0` on every platform `make cross` builds for.
+- `files.csv` has five more columns, which are empty for a file of a folder.
 - An address that signs a known tool names no account of anyone the attacker reached. It is no
   indicator, no exposure and no target, and shows no discovery of an email account, and what
   else the line it stands on names, a blog or a site, is no indicator either. The address in the

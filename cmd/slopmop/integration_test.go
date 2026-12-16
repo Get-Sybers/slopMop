@@ -3,7 +3,9 @@
 package main
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -60,22 +62,72 @@ func held(t *testing.T, folder string) map[string]string {
 	return found
 }
 
+// collection packs a folder as the collector UAC does: its log first, then
+// the files of the host under [root].
+func collection(t *testing.T, folder string) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	packed := gzip.NewWriter(&out)
+	w := tar.NewWriter(packed)
+	add := func(name string, data []byte) {
+		if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(data))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("uac.log", []byte("UAC 3.1.0\n"))
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		data, err := os.ReadFile(filepath.Join(folder, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		add("[root]"+evidencetest.ImageFolder+"/"+e.Name(), data)
+	}
+	if err := errors.Join(w.Close(), packed.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
 // TestBinaryWritesOnlyToTheOutputFolder runs the command where every folder
 // it could write to is watched: the evidence, the folder it runs in, the
 // home folder and the folder for temporary files.
 func TestBinaryWritesOnlyToTheOutputFolder(t *testing.T) {
 	bin := build(t)
+	folder := func(string) []string { return nil }
+	// image puts an image into the evidence folder beside the files and names it.
+	image := func(name string, data func(t *testing.T) []byte) func(string) []string {
+		return func(base string) []string {
+			path := filepath.Join(base, "evidence", name)
+			if err := os.WriteFile(path, data(t), 0o400); err != nil {
+				t.Fatal(err)
+			}
+			return []string{"-m", path, "-inputdir", evidencetest.ImageFolder}
+		}
+	}
 	for _, tt := range []struct {
 		name string
-		// args follow the input folder, and all that is written is below under, in base.
+		// from names what is read where it is not the evidence folder itself.
+		from func(base string) []string
+		// args follow what is read, and all that is written is below under, in base.
 		args  func(base string) []string
 		under string
 	}{
-		{"a folder named with -outdir", func(base string) []string {
+		{"a folder named with -outdir", folder, func(base string) []string {
 			return []string{"report", "-outdir", filepath.Join(base, "reports", "case 42")}
 		}, "reports"},
-		{"a folder named from where the command runs", func(string) []string { return []string{"report", "-outdir", filepath.Join("..", "beside")} }, "beside"},
-		{"no folder named", func(string) []string { return []string{"report"} }, "work/slopmop-evidence"},
+		{"a folder named from where the command runs", folder, func(string) []string { return []string{"report", "-outdir", filepath.Join("..", "beside")} }, "beside"},
+		{"no folder named", folder, func(string) []string { return []string{"report"} }, "work/slopmop-evidence"},
+		{"an image", image("disk.img", func(t *testing.T) []byte { return evidencetest.Volume(t, "linux") }),
+			func(string) []string { return []string{"report"} }, "work/slopmop-disk.img"},
+		{"a collection", image("uac-host.tar.gz", func(t *testing.T) []byte { return collection(t, evidencetest.Copy(t, "linux")) }),
+			func(string) []string { return []string{"report"} }, "work/slopmop-uac-host.tar.gz"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			base := t.TempDir()
@@ -88,8 +140,12 @@ func TestBinaryWritesOnlyToTheOutputFolder(t *testing.T) {
 			if err := os.CopyFS(input, os.DirFS(evidencetest.Copy(t, "linux"))); err != nil {
 				t.Fatal(err)
 			}
+			read := tt.from(base)
+			if read == nil {
+				read = []string{"-inputdir", input}
+			}
 			before := held(t, base)
-			cmd := exec.Command(bin, append([]string{"-inputdir", input}, tt.args(base)...)...)
+			cmd := exec.Command(bin, append(read, tt.args(base)...)...)
 			cmd.Dir = filepath.Join(base, "work")
 			home, temp := filepath.Join(base, "home"), filepath.Join(base, "temp")
 			cmd.Env = append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "TMPDIR="+temp, "TMP="+temp, "TEMP="+temp)
@@ -159,6 +215,9 @@ func TestBinary(t *testing.T) {
 		{name: "help with a section", args: []string{"-inputdir", "case42", "report", "impact", "--help"}, code: 0,
 			golden: "help-report-impact"},
 		{name: "help with a verb and no folder", args: []string{"report", "--help"}, code: 0, golden: "help-report-bare"},
+		{name: "help on the image option", args: []string{"-m", "--help"}, code: 0, golden: "help-image"},
+		{name: "help with an image", args: []string{"-m", "disk.E01", "-inputdir", "/Users/*/Downloads", "report", "--help"}, code: 0,
+			golden: "help-report-image"},
 		{name: "no verb", args: []string{"-inputdir", folder}, code: 2, stderr: "error: slopmop needs a verb (verbs: report)"},
 		{name: "unknown verb", args: []string{"-inputdir", folder, "list"}, code: 2, stderr: `error: unknown verb "list" (verbs: report)`},
 		{name: "no input folder", args: []string{"report"}, code: 2, stderr: "error: report needs -inputdir <folder>"},
@@ -166,6 +225,10 @@ func TestBinary(t *testing.T) {
 			stderr: `error: report has no section "bogus"`},
 		{name: "not a folder", args: []string{"-inputdir", filepath.Join(folder, "missing"), "report"}, code: 1,
 			stderr: "not a folder"},
+		{name: "not an image", args: []string{"-m", filepath.Join(folder, "missing.E01"), "-inputdir", "/", "report"}, code: 1,
+			stderr: "error: not an image"},
+		{name: "an image and no folder", args: []string{"-m", filepath.Join(folder, "missing.E01"), "report"}, code: 2,
+			stderr: "error: report needs -inputdir <folder>"},
 		{name: "output folder in the evidence", args: []string{"-inputdir", folder, "report", "-outdir", filepath.Join(folder, "out")}, code: 2,
 			stderr: "error: -outdir is inside the folder that is read"},
 	}

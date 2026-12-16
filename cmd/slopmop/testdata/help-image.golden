@@ -1,0 +1,7 @@
+usage: slopmop -inputdir <folder> VERB [section ...] [options]
+so far: slopmop -m
+
+-m needs a value:
+  -m <image>  a disk image or a UAC collection to read the folder from, read-only and never mounted; -inputdir then names a folder in it
+
+next: slopmop -m <image> --help

@@ -85,7 +85,7 @@ Impact
 
 | Section | Entry | Detail lines |
 | --- | --- | --- |
-| Summary | a count and its breakdown, `tools` with the names of the known tools; with a window of time, the row `left out`: the files outside it and what the window left out | none |
+| Summary | a count and its breakdown, `tools` with the names of the known tools; with a window of time, the row `left out`: the files outside it and what the window left out; with an image, the row `volumes`: the volumes that were read, and each volume of the image with its file system or with why it was not read | none |
 | Tactics | tactic, its ATT&CK and ATLAS identifiers, the files that show it | `intents`: the intents of those files, every one, in the order of the timeline |
 | Timeline | a block for each intent, or for each period where no file names an intent: the intent or the tactics of the period, and when it ran | a row for each ATT&CK technique of its files, which an activity or a command shows: the technique, the tactic it is of and the ATLAS technique it infers, each by its identifier and its name; a row for the tools of a tactic that no technique is named for; that no technique was identified, where none was; `watchlist`: the matches of its files |
 | Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, and the addresses a binary holds |
@@ -379,9 +379,17 @@ per row.
 
 ```text
 $ cat slopmop-ai_workdir/files.csv
-name,path,role,size,lines,modified,created,sha256,name_time,note
-20250302_090000_step01_inventory.ps1,/cases/case42/ai_workdir/20250302_090000_step01_inventory.ps1,script,487,13,2025-03-02T09:00:03Z,2026-11-18T01:20:35Z,2232e80ab6e9391a221315e0b9aaf9dd70739833a376a0e3ee4e671251be09d6,20250302_090000,
-20250302_090500_step02_sync.ps1,/cases/case42/ai_workdir/20250302_090500_step02_sync.ps1,script,385,7,2025-03-02T09:05:03Z,2026-11-18T01:20:35Z,0b6610dfe1ddb50ae17a395528d915bcf73ecd032e1d849117b421c7c7af2d77,20250302_090500,
+name,path,role,size,lines,modified,created,changed,accessed,sha256,name_time,note,known,image,volume,record
+20250302_090000_step01_inventory.ps1,/cases/case42/ai_workdir/20250302_090000_step01_inventory.ps1,script,487,13,2025-03-02T09:00:03Z,2026-11-18T01:20:35Z,,,2232e80ab6e9391a221315e0b9aaf9dd70739833a376a0e3ee4e671251be09d6,20250302_090000,,,,,
+20250302_090500_step02_sync.ps1,/cases/case42/ai_workdir/20250302_090500_step02_sync.ps1,script,385,7,2025-03-02T09:05:03Z,2026-11-18T01:20:35Z,,,0b6610dfe1ddb50ae17a395528d915bcf73ecd032e1d849117b421c7c7af2d77,20250302_090500,,,,,
+```
+
+The same two files, read from an image with `-m /cases/host7.E01 -inputdir /Users/bob/ai_workdir`:
+
+```text
+name,path,role,size,lines,modified,created,changed,accessed,sha256,name_time,note,known,image,volume,record
+Users/bob/ai_workdir/20250302_090000_step01_inventory.ps1,/Users/bob/ai_workdir/20250302_090000_step01_inventory.ps1,script,487,13,2025-03-02T09:00:03Z,2025-03-02T09:00:00Z,2025-03-02T09:00:03Z,2025-03-02T09:00:03Z,2232e80ab6e9391a221315e0b9aaf9dd70739833a376a0e3ee4e671251be09d6,20250302_090000,,,/cases/host7.E01,p2,48211
+Users/bob/ai_workdir/20250302_090500_step02_sync.ps1,/Users/bob/ai_workdir/20250302_090500_step02_sync.ps1,script,385,7,2025-03-02T09:05:03Z,2025-03-02T09:05:00Z,2025-03-02T09:05:03Z,2025-03-02T09:05:03Z,0b6610dfe1ddb50ae17a395528d915bcf73ecd032e1d849117b421c7c7af2d77,20250302_090500,,,/cases/host7.E01,p2,48212
 ```
 
 - The text is UTF-8 without a byte order mark, and a line ends with a line feed.
@@ -405,28 +413,40 @@ One row per file, sorted by name in byte order.
 
 | Column | Value |
 | --- | --- |
-| `name` | the path below the input folder, with `/` between its parts |
-| `path` | the whole path of the file on the machine of the run, as its system writes it |
+| `name` | the path below the input folder, with `/` between its parts; of a file of an image, its path in its volume without the first slash, after the name of the volume when more than one volume holds the folder |
+| `path` | the whole path of the file on the machine of the run, as its system writes it; of a file of an image, its path in its volume |
 | `role` | `script`, `output` or `other` |
 | `size` | bytes read |
 | `lines` | lines of text; empty when the file has a note |
 | `modified` | the modified time |
 | `created` | the creation time; empty where the file system records none |
+| `changed` | when the record of the file was last changed, as its volume keeps it; empty for a file of a folder |
+| `accessed` | when the file was last read, as its volume keeps it; empty for a file of a folder |
 | `sha256` | SHA-256 of the raw bytes; empty when the file is unreadable |
 | `name_time` | the timestamp exactly as it stands in the file name; empty when there is none |
 | `note` | `binary`, `oversize`, `unreadable`, or empty |
 | `known` | the known tools whose addresses the file holds, by name; empty when it holds none |
+| `image` | the whole path of the image the file was read from; empty for a file of a folder |
+| `volume` | the place of its volume in the image: `p1`, `vg/lv`, `p2/apfs1`, `disk`, or `[root]` and `uac` of a collection |
+| `record` | its inode, or its record of the master file table of NTFS; empty where the volume keeps none |
+
+- The times of a file of an image are those its volume keeps, of NTFS those of
+  `$STANDARD_INFORMATION`. A time the volume does not keep is empty: a collection keeps no
+  creation time.
+- A file of an image that was made after it was last modified was brought to the volume. Its
+  time in the `trace` class is then `created`, unless its name gives one.
 
 ### trace
 
-One row per file, in time order: the time in the file name, or else the modified time.
+One row per file, in time order: the time in the file name, or else the modified time. A file
+of an image that was made on its volume after it was last modified has the time it was made there.
 
 | JSON key | Value |
 | --- | --- |
 | `step` | the number of the script this file belongs to; `0` before the first script |
 | `name` | the path below the input folder |
 | `role` | `script`, `output` or `other` |
-| `time` | the file-name timestamp read as UTC, or else the modified time, as one ISO-8601 instant to the second; the file name's own token stays in the `file` class `name_time` |
+| `time` | the file-name timestamp read as UTC, or else the modified time, or the creation time of a file that was brought to a volume of an image, as one ISO-8601 instant to the second; the file name's own token stays in the `file` class `name_time` |
 | `intent` | the ARTEX intent the file belongs to, such as `i1042`; `null` when its path names none |
 | `tools` | the commands the file runs or records; an output that holds the addresses that sign a known tool records that the tool ran, and holds its command |
 | `tactics` | the tactics of those tools and of the activities |
@@ -638,7 +658,7 @@ One row per line of the report, in six sections.
 
 | Section | A row is |
 | --- | --- |
-| `summary` | a count: `files`, `scripts`, `outputs`, `left out` with `-start` or `-stop`, `indicators` and one per type, `activities` and one per activity, `tactics`, `targeted` and one per kind, `exposed` and one per kind, `intents` when a file belongs to one, and `intel hits` with `-intelfile` |
+| `summary` | a count: `files`, `scripts`, `outputs`, `left out` with `-start` or `-stop`, `volumes` with `-m`, `indicators` and one per type, `activities` and one per activity, `tactics`, `targeted` and one per kind, `exposed` and one per kind, `intents` when a file belongs to one, and `intel hits` with `-intelfile` |
 | `targeted` | a value a script names outright, as the `targeted` class holds it: `item` is the value, `value` is `medium` for a prior one and `low` for a discovered one, `detail` the kind, the origin, the scope and the place that held it first, `files` the places in the scripts and `evidence` the lines |
 | `exposure` | an exposed value, as the `exposure` class holds it: `item` is the value, `value` the severity, `detail` the kind, whose a secret is and whether it was collected or used, and `files` its places |
 | `impact` | a consequence the evidence shows |
@@ -650,7 +670,7 @@ One row per line of the report, in six sections.
 | `item` | the name of the count, the value, the impact or the action; on a mitigation, its identifier and name, such as `M1038 Execution Prevention` |
 | `section` | the section |
 | `value` | a number on a summary row, where an `activities <name>` row counts the lines that show the activity; elsewhere `low`, `medium` or `high`: the severity of a value or an impact, the priority of an action; a mitigation takes the highest severity among the activities it addresses |
-| `detail` | on an impact, its statement and the hosts or addresses affected; on a remediation, what to do; on a mitigation, the first sentence of the framework's own description; on the summary row `left out`, what the window left out: `before 2026-10-22T09:10:00Z or after 2026-10-22T09:20:00Z`; `null` on any other summary row |
+| `detail` | on an impact, its statement and the hosts or addresses affected; on a remediation, what to do; on a mitigation, the first sentence of the framework's own description; on the summary row `left out`, what the window left out: `before 2026-10-22T09:10:00Z or after 2026-10-22T09:20:00Z`; on the summary row `volumes`, each volume of the image: `p1 vfat without the folder, p2 ntfs, p3 not read: no file system is recognised`; `null` on any other summary row |
 | `basis` | on an impact or an action, the activities, tool tactics and watchlist attributions that call for it; on a mitigation, the activities it answers, none where only commands show its techniques |
 | `files` | on an impact or an action, the files that show it |
 | `attack` | the ATT&CK techniques an impact shows, by its activities and by the commands of its tool tactics; on an ATT&CK mitigation, the techniques found that it addresses |
@@ -696,6 +716,8 @@ depth, or whose session its path names.
   after the last change is that of a copy: such a file, and one with no creation time, has the
   time of the `trace` class, the timestamp in its name or else its modified time. Evidence that is
   read where it was written, or copied with its creation times kept, is timed by `creation`.
+- A file of an image is made at the creation time its volume keeps, whether that is before its
+  last change or after it: an image is read where its files were written.
 - The name `i386`, `i486`, `i586` or `i686` is no intent.
 - When the folder read is a run folder itself, its files belong to that intent.
 - A file that neither its name nor its folders give an intent belongs to none and is in no row.

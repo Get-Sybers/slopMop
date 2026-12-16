@@ -3,7 +3,6 @@ package command
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -118,7 +117,7 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		return nil, err
 	}
 	options := doc.options(v)
-	for _, name := range []string{inputDir, intelFile, outDir, coresOption, memoryOption, progressOption, startOption, stopOption} {
+	for _, name := range []string{inputDir, imageOption, intelFile, outDir, coresOption, memoryOption, progressOption, startOption, stopOption} {
 		if !slices.ContainsFunc(options, func(o cli.Option) bool { return o.Name == name }) {
 			return nil, fmt.Errorf("commands.json: it reads the option %q, which it does not name", name)
 		}
@@ -139,9 +138,12 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		words[i] = cli.Word{Name: s.Name, Summary: s.Summary}
 	}
 	run := func(a *cli.Args) error {
-		folder := a.Options[inputDir]
+		from, err := readSource(a)
+		if err != nil {
+			return err
+		}
 		// A folder that cannot be written to is refused before the work is done.
-		dir, err := outputDir(folder, a.Options[outDir], e.WorkDir, v.Saved.Prefix)
+		dir, err := outputDir(from.evidence(), a.Options[outDir], e.WorkDir, v.Saved.Prefix)
 		if err != nil {
 			return err
 		}
@@ -157,9 +159,9 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		if err != nil {
 			return err
 		}
-		whole, err := filepath.Abs(folder)
+		whole, err := from.whole()
 		if err != nil {
-			return fmt.Errorf("input folder: %w", err)
+			return err
 		}
 		restore, err := limit(cores, memory)
 		if err != nil {
@@ -172,7 +174,7 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		}
 		// The line of the meter is taken off before anything else is written.
 		defer meter.Stop()
-		result, err := pipe.read(folder, inventory.MaxDepth, period, a.Options[intelFile], meter)
+		result, err := pipe.read(from, inventory.MaxDepth, period, a.Options[intelFile], meter)
 		if err != nil {
 			return err
 		}
@@ -184,7 +186,7 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		rows, shown := pipe.report(result, every)
 		run := reportRun{pipe: pipe, result: result, rows: rows, shown: shown, found: pipe.listFindings(result), folder: whole}
 		// The disk holds every section; the screen holds those asked for.
-		full := render.Readout{Title: "slopmop report   " + folder, Banner: run.banner(), Hints: v.Hints}
+		full := render.Readout{Title: "slopmop report   " + from.String(), Banner: run.banner(), Hints: v.Hints}
 		screen := full
 		for _, s := range v.Sections {
 			section := render.Section{Title: s.Title, Note: s.Note, Groups: builders[s.Name](run)}
@@ -206,7 +208,7 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		if err := render.WriteReadout(e.Stdout, screen, e.Colour); err != nil {
 			return err
 		}
-		return errors.Join(saveErr, skippedError(result.skipped, inventory.MaxDepth))
+		return errors.Join(saveErr, skippedError(result.skipped, inventory.MaxDepth), volumeError(result.volumes))
 	}
 	return &cli.Verb{Name: v.Name, Summary: v.Summary, Kind: kindSections, Words: words, Options: options, Run: run}, nil
 }

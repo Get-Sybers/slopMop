@@ -2,6 +2,7 @@
   "usage": "-inputdir <folder> VERB [section ...] [options]",
   "options": [
     {"name": "inputdir", "hint": "<folder>", "summary": "the folder of scripts and outputs to read"},
+    {"name": "m", "hint": "<image>", "summary": "a disk image or a UAC collection to read the folder from, read-only and never mounted; -inputdir then names a folder in it"},
     {"name": "intelfile", "hint": "<file>", "summary": "a watchlist, JSON or STIX 2.1, to attribute the indicators to"},
     {"name": "outdir", "hint": "<folder>", "summary": "where the output is saved; slopmop-<name> in the current directory when not given"},
     {"name": "cores", "hint": "<percent>", "summary": "how much of the processors of this machine the run may use, 1 to 100; all of them when not given"},
@@ -15,7 +16,7 @@
       "name": "report",
       "summary": "reads the folder and everything below it, runs nothing, prints the report and saves it",
       "requires": ["inputdir"],
-      "takes": ["intelfile", "outdir", "cores", "memory", "progress", "start", "stop"],
+      "takes": ["m", "intelfile", "outdir", "cores", "memory", "progress", "start", "stop"],
       "sections": [
         {"name": "summary", "title": "Summary", "summary": "the counts"},
         {"name": "tactics", "title": "Tactics", "summary": "each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers and the intents that show it", "note": "tactic, identifiers, files"},
@@ -61,10 +62,15 @@
         {"header": "LINES", "key": "lines"},
         {"header": "MODIFIED", "key": "modified"},
         {"header": "CREATED", "key": "created"},
+        {"header": "CHANGED", "key": "changed", "wide": true},
+        {"header": "ACCESSED", "key": "accessed", "wide": true},
         {"header": "SHA256", "key": "sha256", "wide": true},
         {"header": "NAME TIME", "key": "name_time", "wide": true},
         {"header": "NOTE", "key": "note", "wide": true},
-        {"header": "KNOWN", "key": "known", "wide": true}
+        {"header": "KNOWN", "key": "known", "wide": true},
+        {"header": "IMAGE", "key": "image", "wide": true},
+        {"header": "VOLUME", "key": "volume", "wide": true},
+        {"header": "RECORD", "key": "record", "wide": true}
       ]
     },
     {

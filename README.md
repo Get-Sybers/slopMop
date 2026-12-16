@@ -7,6 +7,8 @@
 `slopmop` is a static-analysis tool for incident response. It reads a folder of scripts an
 attacker's AI agent, such as ARTEX, wrote and the outputs those scripts produced. It never
 executes anything from it, never hands a script to an interpreter and never writes into it.
+The folder is one of the machine of the run, or one inside a disk image or a UAC collection of a
+host the attacker reached.
 
 ## Build
 
@@ -81,17 +83,27 @@ hold all of them.
 | `slopmop -inputdir <folder> report -start 2026-10-22T09:30` | looks forward from that time; `-stop` alone looks back from it |
 | `slopmop -inputdir <folder> report -progress hidden` | says nothing of how far the run is; on a terminal a run says so on one line when this is not given |
 | `slopmop -inputdir <folder> --help` | says what the line holds so far and what can follow it; `--help` works at every point |
+| `slopmop -m <image> -inputdir <folder> report` | reads the folder from a disk image or a UAC collection: `-inputdir` then names a folder in the image, such as `/Users/*/Downloads` |
 
-The output is saved to `slopmop-<folder name>` in the current directory, never into the folder
-that is read. A password, a hash, a token and a key are written as they stand in the evidence,
-so the output folder is to be kept as the evidence is.
+`-m` reads an image through [gomount](https://github.com/Get-Sybers/gomount): E01, raw, VMDK, VHDX,
+VHD, QCOW2, VDI, DMG and sparse images, and the archive of a UAC collection, with NTFS, ext2 to
+ext4, XFS, vfat, APFS and HFS+ in their partitions, LVM2 volume groups and APFS containers. The
+image is opened read-only and nothing is mounted, so no privilege is needed. Each file keeps the
+times its volume records and where it lies: the image, the volume, the path and the inode or the
+record of the master file table. The [command grammar](docs/01-Command-Grammar.md) sets out the
+folders `-inputdir` names in an image.
+
+The output is saved to `slopmop-<folder name>` in the current directory, or to `slopmop-<image
+name>` with `-m`, never into the folder or the image that is read. A password, a hash, a token and a
+key are written as they stand in the evidence, so the output folder is to be kept as the evidence
+is.
 
 | File | Holds |
 | --- | --- |
 | `report.html` | the report, every section, as one page for a browser |
 | `report.md` | the report, every section, as Markdown |
 | `report.txt` | the report, every section, as plain text |
-| `files.csv` | every file with its whole path, role, size, line count, times, SHA-256 and the known tools it holds the addresses of |
+| `files.csv` | every file with its whole path, role, size, line count, times, SHA-256 and the known tools it holds the addresses of; a file of an image with its image, its volume and its inode or record |
 | `trace.json` | the timeline |
 | `intents.csv` | the ARTEX intents: the period, the techniques and the files of each |
 | `findings.csv` | the activities, indicators and tactics, each with when it was seen, its lines of evidence and what it names in a column of its kind: addresses, hosts, URLs, shares, accounts, tenants, tasks, files, archives and the rest |
@@ -106,7 +118,7 @@ so the output folder is to be kept as the evidence is.
 | --- | --- |
 | `cmd/slopmop/` | the command: wiring and exit codes |
 | `internal/` | the packages, each described in the [architecture](docs/03-Architecture.md) |
-| `scripts/` | the structural lint, the pinned-linter build, the upgrade and the MITRE catalogue builder |
+| `scripts/` | the structural lint, the pinned-linter build, the upgrade, the MITRE catalogue builder and the builder of the image fixtures |
 | `docs/` | command grammar, output schema, architecture, conformance |
 
 ## Documents
@@ -125,3 +137,7 @@ Licence: MIT. The text is in [LICENSE](LICENSE).
 
 `internal/mitre/catalogue.json` is derived from MITRE ATT&CK and MITRE ATLAS. Their licences are
 beside it, in `LICENSE-ATTACK.txt` and `LICENSE-ATLAS.txt`.
+
+The binary links [gomount](https://github.com/Get-Sybers/gomount) and what gomount reads an image
+with, among it go-ntfs and go-ewf of Velocidex, which are under the Apache License 2.0. `go.mod`
+lists each module.

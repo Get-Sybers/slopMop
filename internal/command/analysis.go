@@ -28,6 +28,8 @@ type analysis struct {
 	watchlist *intel.Watchlist
 	// skipped names the sub-folders a recursive read left out.
 	skipped []string
+	// volumes are those of the image that was read; a folder has none.
+	volumes []inventory.Volume
 	// window is the stretch of time the run read, and outside how many files
 	// were not read because their time is not in it.
 	window  window
@@ -312,12 +314,12 @@ func loadAssessment(tactics tactic.Table, activities activity.Table, patterns in
 	return table, nil
 }
 
-// read analyses a folder, levels deep, against the watchlist at path, if any.
-func (p pipeline) read(folder string, levels int, period window, path string, meter *progress.Meter) (analysis, error) {
+// read analyses what a run reads, levels deep, against the watchlist at path, if any.
+func (p pipeline) read(from source, levels int, period window, path string, meter *progress.Meter) (analysis, error) {
 	meter.Stage(stageRead, 0, 0)
-	res, err := inventory.Scope{
+	res, err := from.read(inventory.Scope{
 		Depth: levels, From: period.start, Until: period.stop, Watch: meter.Begin, Addresses: p.tooling.Addresses(),
-	}.ReadAll(folder)
+	})
 	if err != nil {
 		return analysis{}, err
 	}
@@ -353,13 +355,14 @@ func (p pipeline) read(folder string, levels int, period window, path string, me
 	}
 	found, named := p.collectExposed(timeline.Steps, res.Texts, held)
 	p.discover(timeline.Steps, res.Texts, found)
-	intents, intentOf := p.collectIntents(folder, timeline.Steps)
+	intents, intentOf := p.collectIntents(from.above(), timeline.Steps)
 	return analysis{
 		intents:   intents,
 		intentOf:  intentOf,
 		timeline:  timeline,
 		watchlist: watchlist,
 		skipped:   res.Skipped,
+		volumes:   res.Volumes,
 		window:    period,
 		outside:   res.Outside,
 		exposed:   found,

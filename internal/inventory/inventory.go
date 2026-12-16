@@ -32,6 +32,8 @@ type Result struct {
 	Skipped []string
 	// Outside is how many files were not read: their time is not in the scope.
 	Outside int
+	// Volumes holds the volumes of an image that was read, in the order of its stack.
+	Volumes []Volume
 }
 
 // Scope says how much of a folder is read.
@@ -71,19 +73,31 @@ func (s Scope) ReadAll(folder string) (Result, error) {
 }
 
 func readAll(folder string, limit int64, scope Scope, keepText bool) (Result, error) {
-	roles, err := LoadRoles()
-	if err != nil {
-		return Result{}, err
-	}
 	root, err := os.OpenRoot(folder)
 	if err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrNotFolder, err)
 	}
 	defer root.Close()
-	r := reader{root: root, limit: limit, depth: scope.Depth, roles: newClassifier(roles), addresses: indexAddresses(scope.Addresses)}
-	if err := r.walk(".", 0); err != nil {
+	r, err := newReader(limit, scope)
+	if err != nil {
+		return Result{}, err
+	}
+	if err := r.walk(&source{tree: folderTree{root: root}, shown: func(at string) string { return at }}, ".", 0); err != nil {
 		return Result{}, fmt.Errorf("%w: %w", ErrNotFolder, err)
 	}
+	return r.read(scope, keepText), nil
+}
+
+func newReader(limit int64, scope Scope) (*reader, error) {
+	roles, err := LoadRoles()
+	if err != nil {
+		return nil, err
+	}
+	return &reader{limit: limit, depth: scope.Depth, roles: newClassifier(roles), addresses: indexAddresses(scope.Addresses)}, nil
+}
+
+// read reads the files the walk listed that are in the scope.
+func (r *reader) read(scope Scope, keepText bool) Result {
 	outside := r.keep(scope)
 	// Each file is read on its own goroutine, into its own slot; the order of
 	// the result is that of the path, not of when a read finished.
@@ -92,7 +106,7 @@ func readAll(folder string, limit int64, scope Scope, keepText bool) (Result, er
 		if scope.Watch != nil {
 			defer scope.Watch(r.found[i].path)()
 		}
-		reads[i].file, reads[i].text = r.fileWithText(r.found[i].path, r.found[i].name)
+		reads[i].file, reads[i].text = r.fileWithText(r.found[i])
 	})
 	res := Result{Files: make([]evidence.File, len(reads)), Skipped: r.skipped, Outside: outside}
 	if keepText {
@@ -106,11 +120,10 @@ func readAll(folder string, limit int64, scope Scope, keepText bool) (Result, er
 	}
 	sort.Slice(res.Files, func(i, j int) bool { return res.Files[i].Path < res.Files[j].Path })
 	sort.Strings(res.Skipped)
-	return res, nil
+	return res
 }
 
 type reader struct {
-	root      *os.Root
 	limit     int64
 	depth     int
 	roles     classifier
@@ -119,15 +132,100 @@ type reader struct {
 	skipped   []string
 }
 
+// tree is a folder of evidence and all below it: a folder of this system,
+// or a folder of a volume of an image. It is only ever read.
+type tree interface {
+	list(dir string) ([]node, error)
+	// open opens the file that list gave as listed.
+	open(at string, listed node) (io.ReadCloser, facts, error)
+}
+
+// node is an entry of a folder, and what is known of it before it is opened.
+type node struct {
+	name         string
+	regular, dir bool
+	// id names a folder that a tree can list under two names; empty where none can.
+	id   string
+	info func() facts
+}
+
+// facts are what a file system says of a file.
+type facts struct {
+	modified, created, changed, accessed time.Time
+	record                               string
+}
+
+// source is a tree that is read and how its files are known.
+type source struct {
+	tree tree
+	// shown gives the path a file is known by from its path in the tree.
+	shown func(at string) string
+	// origin says where a file of an image lies in it; a folder has none.
+	origin func(at string) evidence.Origin
+	// walked holds the folders already read, for a tree that names any twice.
+	walked map[string]bool
+}
+
+// folderTree is a folder of this system, opened as a root.
+type folderTree struct{ root *os.Root }
+
+func (t folderTree) list(dir string) ([]node, error) {
+	h, err := t.root.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer h.Close()
+	entries, err := h.ReadDir(-1)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]node, len(entries))
+	for i, e := range entries {
+		out[i] = node{name: e.Name(), regular: e.Type().IsRegular(), dir: e.IsDir(), info: func() facts {
+			if info, err := e.Info(); err == nil {
+				return facts{modified: info.ModTime().UTC()}
+			}
+			return facts{}
+		}}
+	}
+	return out, nil
+}
+
+func (t folderTree) open(at string, _ node) (io.ReadCloser, facts, error) {
+	h, err := t.root.Open(at)
+	if err != nil {
+		return nil, facts{}, err
+	}
+	info, err := h.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		h.Close()
+		return nil, facts{}, errors.Join(errNotRegular, err)
+	}
+	return h, facts{modified: info.ModTime().UTC(), created: created(h, info)}, nil
+}
+
+var errNotRegular = errors.New("not a regular file")
+
 // found is a regular file the walk listed, read in the second pass.
 type found struct {
-	path, name string
-	entry      os.DirEntry
+	src *source
+	// at is the path in the tree, and path the one the file is known by.
+	at, path, name string
+	node           node
+}
+
+// placed gives a file the times and the origin that say when it is placed.
+func (f found) placed(file *evidence.File, known facts) {
+	file.Modified, file.Created, file.Changed, file.Accessed = known.modified, known.created, known.changed, known.accessed
+	if f.src.origin != nil {
+		file.Origin = f.src.origin(f.at)
+		file.Origin.Record = known.record
+	}
 }
 
 // keep drops the files whose time is not in the scope, before any is
 // opened, and returns how many it dropped. The time is the one the file is
-// placed at once read: that of its name, or else when it was last modified.
+// placed at once read, by evidence.File.Time.
 func (r *reader) keep(scope Scope) (outside int) {
 	if scope.From.IsZero() && scope.Until.IsZero() {
 		return 0
@@ -135,9 +233,8 @@ func (r *reader) keep(scope Scope) (outside int) {
 	kept := r.found[:0]
 	for _, f := range r.found {
 		file := evidence.File{}
-		file.Stamp, file.Stamped = nametime.Detect(f.name)
-		if info, err := f.entry.Info(); err == nil && !file.Stamped {
-			file.Modified = info.ModTime().UTC()
+		if file.Stamp, file.Stamped = nametime.Detect(f.name); !file.Stamped {
+			f.placed(&file, f.node.info())
 		}
 		if file.Within(scope.From, scope.Until) {
 			kept = append(kept, f)
@@ -155,52 +252,57 @@ type read struct {
 	text string
 }
 
-// walk lists one folder, level folders below the root, collecting the regular
-// files to read. A symbolic link is never a folder here, so the walk cannot
-// loop or follow one.
-func (r *reader) walk(dir string, level int) error {
-	entries, err := r.list(dir)
+// walk lists one folder, level folders below the one named, collecting the
+// regular files to read. A symbolic link is never a folder here, so the walk
+// cannot loop or follow one.
+func (r *reader) walk(src *source, dir string, level int) error {
+	entries, err := src.tree.list(dir)
 	if err != nil {
 		return err
 	}
 	for _, e := range entries {
-		p := path.Join(dir, e.Name())
+		at := path.Join(dir, e.name)
 		switch {
-		case e.Type().IsRegular():
-			r.found = append(r.found, found{path: p, name: e.Name(), entry: e})
-		case e.IsDir() && r.depth > 0:
-			if level == r.depth || r.walk(p, level+1) != nil {
-				r.skipped = append(r.skipped, p)
+		case e.regular:
+			r.found = append(r.found, found{src: src, at: at, path: src.shown(at), name: e.name, node: e})
+		case e.dir && r.depth > 0 && !src.again(e.id):
+			if level == r.depth || r.walk(src, at, level+1) != nil {
+				r.skipped = append(r.skipped, src.shown(at))
 			}
 		}
 	}
 	return nil
 }
 
-func (r *reader) list(dir string) ([]os.DirEntry, error) {
-	h, err := r.root.Open(dir)
-	if err != nil {
-		return nil, err
+// again reports a folder that was walked before, and notes one that was not.
+func (s *source) again(id string) bool {
+	if id == "" {
+		return false
 	}
-	defer h.Close()
-	return h.ReadDir(-1)
+	if s.walked[id] {
+		return true
+	}
+	if s.walked == nil {
+		s.walked = map[string]bool{}
+	}
+	s.walked[id] = true
+	return false
 }
 
-func (r *reader) fileWithText(p, name string) (evidence.File, string) {
-	f := evidence.File{Path: p, Name: name, Role: r.roles.byName(name), Note: evidence.Unreadable}
-	f.Stamp, f.Stamped = nametime.Detect(name)
-	h, err := r.root.Open(p)
+func (r *reader) fileWithText(at found) (evidence.File, string) {
+	f := evidence.File{Path: at.path, Name: at.name, Role: r.roles.byName(at.name), Note: evidence.Unreadable}
+	f.Stamp, f.Stamped = nametime.Detect(at.name)
+	// What an image lists of a file stands whether or not the file can be read.
+	if at.src.origin != nil {
+		at.placed(&f, at.node.info())
+	}
+	h, known, err := at.src.tree.open(at.at, at.node)
 	if err != nil {
 		return f, ""
 	}
-	defer h.Close()
-	info, err := h.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		return f, ""
-	}
-	f.Modified = info.ModTime().UTC()
-	f.Created = created(h, info)
-
+	// The handle was only read, so its close has no error to act on.
+	defer func() { _ = h.Close() }()
+	at.placed(&f, known)
 	sum := sha256.New()
 	kept := &capped{limit: r.limit}
 	look := r.addresses.scan()

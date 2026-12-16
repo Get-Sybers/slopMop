@@ -35,6 +35,8 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | the grammar or an error message | `internal/cli` and [docs/01-Command-Grammar.md](docs/01-Command-Grammar.md) |
 | how a value prints | `internal/render` and [docs/02-Output-Schema.md](docs/02-Output-Schema.md) |
 | how evidence is read | `internal/inventory` and [docs/03-Architecture.md](docs/03-Architecture.md) |
+| how an image and its volumes are read | `internal/volume` and [docs/03-Architecture.md](docs/03-Architecture.md) |
+| an image fixture | `scripts/image.sh`, then `make golden-update` |
 | a golden file | `make golden-update`, then read the diff |
 | a linter or Go version | `.pre-commit-config.yaml`, `go.mod` |
 | a research document | read [docs/research/research-rules.md](docs/research/research-rules.md) in full, then the `trace-back.md` of the framework's folder |

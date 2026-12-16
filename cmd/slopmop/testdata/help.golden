@@ -5,6 +5,7 @@ verbs:
 
 options (one dash or two; each takes a value):
   -inputdir <folder>      the folder of scripts and outputs to read
+  -m <image>              a disk image or a UAC collection to read the folder from, read-only and never mounted; -inputdir then names a folder in it
   -intelfile <file>       a watchlist, JSON or STIX 2.1, to attribute the indicators to
   -outdir <folder>        where the output is saved; slopmop-<name> in the current directory when not given
   -cores <percent>        how much of the processors of this machine the run may use, 1 to 100; all of them when not given
