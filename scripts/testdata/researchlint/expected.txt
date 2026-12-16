@@ -1,0 +1,49 @@
+docs/research/broken/cited-resources.md:5: summary has 3 sentences; at most two
+docs/research/broken/cited-resources.md:8: **Date:** is not in the form of the template
+docs/research/broken/cited-resources.md:9: **URL:** is not in the form of the template
+docs/research/broken/cited-resources.md:16: entry heading is not `## <n>. <publisher>: <title>`
+docs/research/broken/cited-resources.md:16: entry lacks **Standing:**
+docs/research/broken/cited-resources.md:16: entry has no summary
+docs/research/broken/cited-resources.md:24: entry is numbered 4 where 3 follows
+docs/research/broken/cited-resources.md:29: **Standing:** is not in the form of the template
+docs/research/broken/cited-resources.md:30: **Language:** is no line of an entry
+docs/research/broken/cited-resources.md:34: an entry holds a summary and no part of its own
+docs/research/broken/cited-resources.md:40: **Date:** stands where **Publisher:** belongs
+docs/research/broken/cited-resources.md:41: **Publisher:** stands where **Date:** belongs
+docs/research/broken/framework.md:5: says a source was not reached; a document names only sources that were read
+docs/research/broken/framework.md:6: a placeholder of the template is left
+docs/research/broken/framework.md:1: the first line is not a title
+docs/research/broken/framework.md: no opening paragraph says what the document holds
+docs/research/broken/framework.md: no section '## 2. How workers network to targets'
+docs/research/broken/framework.md:8: section '## 3. Extras' is not in the template
+docs/research/broken/framework.md:20: row of Sources names no entry of cited-resources.md
+docs/research/broken/framework.md:21: row of Sources names no entry of cited-resources.md
+docs/research/broken/incidents.md:13: says a source was not reached; a document names only sources that were read
+docs/research/broken/incidents.md: sections are not in the order of the template
+docs/research/broken/incidents.md: Sources names no entry of cited-resources.md
+docs/research/broken/incidents.md:7: table does not carry the columns of the template: | Stage | Observed behaviour | Exact artefact as published | Reports |
+docs/research/broken/indicators.md:9: entry holds no table of parts
+docs/research/broken/indicators.md:19: **What caused it** is out of the order of section 4 of the rules
+docs/research/broken/indicators.md:19: **What caused it** names neither framework.md nor tools.md
+docs/research/broken/indicators.md:20: **Visible to the victim** does not begin with yes, no or only
+docs/research/broken/indicators.md:21: **Condition and strength** holds none of strong, medium and weak
+docs/research/broken/indicators.md:22: **Technique** holds neither an ATT&CK identifier nor none
+docs/research/broken/indicators.md:23: **Seen by** is no part of an entry
+docs/research/broken/indicators.md:24: part **In the framework's own folder** is empty
+docs/research/broken/indicators.md:26: entry has no part **What caused it**
+docs/research/broken/indicators.md:26: entry has no part **Why**
+docs/research/broken/indicators.md:26: entry has no part **Visible to the victim**
+docs/research/broken/indicators.md:26: entry has no part **Condition and strength**
+docs/research/broken/indicators.md:26: entry has no part **Technique**
+docs/research/broken/indicators.md:26: entry has no part **In the framework's own folder**
+docs/research/broken/report-2026-03-01-acme-labs.md: does not close with '## Not confirmed' and '## Sources'
+docs/research/broken/report-2026-03-01-acme-labs.md: no entry its Sources names was posted on 2026-03-01
+docs/research/broken/tools.md:7: table does not carry the columns of the template: | Tool | Named in | Arguments as written | In slopMop |
+docs/research/incomplete/incidents.md: missing
+docs/research/incomplete/indicators.md: missing
+docs/research/incomplete/tools.md: missing
+docs/research/incomplete/README.md: not a file of the template; a report is named report-<YYYY-MM-DD>-<source>.md
+docs/research/incomplete/notes/extra.md: not a file of the template; a report is named report-<YYYY-MM-DD>-<source>.md
+docs/research/incomplete/report-acme.md: not a file of the template; a report is named report-<YYYY-MM-DD>-<source>.md
+docs/research/incomplete/trace-back.md: not a file of the template; a report is named report-<YYYY-MM-DD>-<source>.md
+researchlint: 48 failure(s)

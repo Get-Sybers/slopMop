@@ -19,6 +19,8 @@ same command.**
 | `cross` | `go build ./...` for windows/amd64, windows/arm64, darwin/amd64, darwin/arm64, linux/arm64 | a platform-specific break |
 | `structlint` | `scripts/structlint.sh` | the structural rules of section 3 |
 | `structlint-test` | the structural lint over `scripts/testdata/structlint/tree` | a lint that stops reporting; the output must equal `expected.txt` |
+| `researchlint` | `scripts/researchlint.sh` | a research folder that departs from the template; section 4 |
+| `researchlint-test` | the research lint over `scripts/testdata/researchlint/tree` | a lint that stops reporting; the output must equal `expected.txt` |
 | `lint` | `golangci-lint config verify`, `golangci-lint run` | the linters of `.golangci.yml` |
 
 The build runs with `CGO_ENABLED=0` and `GOWORK=off`.
@@ -53,7 +55,41 @@ The build runs with `CGO_ENABLED=0` and `GOWORK=off`.
 
 Paths under a `testdata` directory are exempt from every check.
 
-## 4. Version pins
+## 4. Research lint
+
+`scripts/researchlint.sh` holds each folder under `docs/research/` to `docs/research/Template`,
+whose `README.md` states the rules.
+
+- A folder holds `framework.md`, `incidents.md`, `indicators.md`, `tools.md` and
+  `cited-resources.md`, and beside them only reports named `report-<YYYY-MM-DD>-<source>.md`.
+- The `## ` headings of the four named documents are those of the template, in its order.
+- Every document begins with a title and an opening paragraph. Every document but
+  `cited-resources.md` closes with `## Not confirmed` and `## Sources`, and each row of `Sources`
+  begins with the number of an entry of `cited-resources.md`.
+- The entries of `cited-resources.md` are numbered in sequence. Each is headed
+  `## <n>. <publisher>: <title>`, carries `**Publisher:**`, `**Date:**`, `**URL:**` and
+  `**Standing:**` in that order, then `**Retrieved:**` and `**SHA-256:**` where it has them, and
+  a summary of at most two sentences.
+- The date in the name of a report is the date of an entry its `Sources` names.
+- Each `####` entry of section 1 of `indicators.md` holds the seven parts of section 4 of
+  `docs/research/research-rules.md` in their order, none empty. **What caused it** names
+  `framework.md` or `tools.md`; **Visible to the victim** begins with `yes`, `no` or `only`;
+  **Condition and strength** holds `strong`, `medium` or `weak`; **Technique** holds an ATT&CK
+  identifier or `none`. A part that says `not known` passes.
+- Each table in the numbered sections of `tools.md`, and the consolidated table of `incidents.md`,
+  carries the header row of the template's.
+- No document says that a source was not reached: `host refused`, `page not read`,
+  `not read in full`, `search summary` and wording of that kind.
+- No placeholder of the template, text between `{{` and `}}`, is left.
+
+Fenced blocks are exempt from every check, and code spans from the last two. In the template
+itself a placeholder stands for a value, so the forms of dates, addresses and the parts of an
+entry are checked in the other folders only.
+
+The folders `artex`, `cairn`, `decepticon` and `nemesiis` are older than the template. The lint
+reads one of them only when it is named: `scripts/researchlint.sh . artex`.
+
+## 5. Version pins
 
 | Pin | Lives in |
 | --- | --- |
@@ -67,7 +103,7 @@ Paths under a `testdata` directory are exempt from every check.
 the module's Go version, because the linter refuses a module newer than the Go that built it. It
 rebuilds when either version changes.
 
-## 5. CI
+## 6. CI
 
 `.github/workflows/ci.yml` runs on pull requests, on pushes to `main`, weekly and on demand, with
 read-only permissions.
@@ -84,13 +120,13 @@ on the other two operating systems.
 
 Dependabot raises the GitHub Actions and Go module pins weekly, seven days after a release.
 
-## 6. Upgrade
+## 7. Upgrade
 
 `make upgrade` moves the `go` directive and every dependency to the newest version, re-applies each
 ceiling in `upgrade.limits`, runs `go mod tidy`, then runs the gate. When the gate fails, `go.mod`
 and `go.sum` are restored.
 
-## 7. Release
+## 8. Release
 
 `.github/workflows/release.yml` is run by hand. It builds the Windows binary from any branch and
 keeps it with the run for 14 days; run with `publish` on `main`, it publishes that build as a
