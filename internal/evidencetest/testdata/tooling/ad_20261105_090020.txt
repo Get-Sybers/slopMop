@@ -1,0 +1,14 @@
+
+AdFind V01.62.00cpp Joe Richards (support@joeware.net) October 2023
+
+Using server: DC01.corp.example:389
+Directory: Windows Server 2016
+
+dn:CN=Alice Ward,CN=Users,DC=corp,DC=example
+>sAMAccountName: alice.ward
+>mail: alice.ward@corp.example
+
+dn:CN=Print Service,CN=Users,DC=corp,DC=example
+>sAMAccountName: svc_print
+
+2 Objects returned

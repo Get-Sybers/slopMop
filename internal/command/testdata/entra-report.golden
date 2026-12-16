@@ -7,6 +7,7 @@ Summary
   indicators  32  6 Domain, 2 Email, 1 EntraLoginEndpoint, 4 GUID, 11 GraphEndpoint, 2 IPv4, 3 KeyVaultEndpoint, 1 OAuthScope, 2 URL
   activities  14
   tactics     6
+  tools       0
   targeted    5   Email addresses 2, Hostnames 2, IP addresses 1
   exposed     7   Email addresses 2, Tenants 1, Applications 1, Cloud resources 1, IP addresses 2
 

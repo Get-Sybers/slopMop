@@ -7,6 +7,7 @@ Summary
   indicators  20  5 Domain, 1 EncodedCommand, 3 IPv4, 11 URL
   activities  16
   tactics     6
+  tools       0
   targeted    4   Hostnames 1, IP addresses 3
   exposed     4   Usernames 1, IP addresses 3
 

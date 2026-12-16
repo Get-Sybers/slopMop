@@ -13,7 +13,6 @@ import (
 	"unicode"
 
 	"github.com/get-sybers/slopmop/internal/cli"
-	"github.com/get-sybers/slopmop/internal/evidence"
 	"github.com/get-sybers/slopmop/internal/parallel"
 	"github.com/get-sybers/slopmop/internal/progress"
 	"github.com/get-sybers/slopmop/internal/render"
@@ -116,7 +115,7 @@ func checkSaved(s savedSpec, doc commandsDoc, named entities) (map[string][]rend
 	}
 	// A row fills every declared column, or the table cannot be written.
 	checks := map[string]func([]render.Column) ([]render.Value, error){
-		"file":     func(c []render.Column) ([]render.Value, error) { return fileRow(evidence.File{}, "", c) },
+		"file":     func(c []render.Column) ([]render.Value, error) { return fileRow(trace.Step{}, "", c) },
 		"trace":    func(c []render.Column) ([]render.Value, error) { return traceRow(trace.Step{}, "", c) },
 		"intent":   func(c []render.Column) ([]render.Value, error) { return intentRow(intentRun{}, c) },
 		"finding":  func(c []render.Column) ([]render.Value, error) { return findingRow(finding{}, named, c) },
@@ -136,7 +135,7 @@ func (w reportRun) fileTable(columns []render.Column, add func([]render.Value) e
 	steps := append([]trace.Step(nil), w.result.timeline.Steps...)
 	sort.SliceStable(steps, func(i, j int) bool { return steps[i].File.Path < steps[j].File.Path })
 	for _, s := range steps {
-		row, err := fileRow(s.File, w.folder, columns)
+		row, err := fileRow(s, w.folder, columns)
 		if err != nil {
 			return err
 		}

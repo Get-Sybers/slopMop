@@ -6,8 +6,40 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- A known tool is named by the addresses that sign its files. `internal/tooling/tools.json`
+  lists 29 tools with the addresses their binaries and sources carry as their maker's, the
+  identifier ATT&CK gives each it lists among its software, and the command `tactics.json`
+  files each under. 23 are made to attack: mimikatz, kekeo, Responder, Impacket, NetExec,
+  CrackMapExec, BloodHound.py, ROADtools, pypykatz, lsassy, msldap, aiosmb, minikerberos,
+  Medusa, Hydra, SMBMap, enum4linux, theHarvester, Evil-WinRM, Coercer, mitm6, ldapdomaindump
+  and pywerview. 6 are grey, made for administrators and used by attackers too: Nmap, Wget,
+  OpenLDAP, AdFind, PingCastle and iodine.
+- A file that holds such an address is of the tool: a binary dropped on a host, renamed or
+  not, a script that is the tool, such as `Invoke-Mimikatz.ps1`, and what the tool printed.
+  The bytes of a binary and of a file over 64 MiB are searched for the addresses, as ASCII and
+  as UTF-16, in the one pass that reads them. An address that two tools share names the one the
+  other addresses of the file point to, then the one the file names.
+- An output a tool printed records that the tool ran: its command joins those of the file, and
+  its tactics follow. The banner of mimikatz shows `T1003`, and that of Responder `T1557.001`.
+- A finding for each known tool: its files, the lines that hold its addresses, `attack` or
+  `grey` in the new column `tool` of the findings, and its identifier among the software of
+  ATT&CK. The readout lists the tools under Findings, the summary counts them, and the new
+  column `known` of `files.csv` names those of each file.
+- `tactics.json` files `kekeo` under `T1558` and `responder` under `T1557.001`.
+- The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
+
 ### Changed
 
+- An address that signs a known tool names no account of anyone the attacker reached. It is no
+  indicator, no exposure and no target, and shows no discovery of an email account, and what
+  else the line it stands on names, a blog or a site, is no indicator either. The address in the
+  banner of mimikatz, `benjamin@gentilkiwi.com`, was an exposed email address and showed
+  `T1087.003`.
+- A name SSH writes as an address, `chacha20-poly1305@openssh.com` in the output of `ssh -v`,
+  is no address and no indicator, nor is its domain. `tools.json` lists the names of that form
+  that OpenSSH uses.
 - `.gitignore` keeps out of the tree what a run saves, `slopmop-*/`; evidence: disk images,
   memory, captures and folders of cases; secrets and per-user settings; and what
   `scripts/mitre.py` reads and runs with.

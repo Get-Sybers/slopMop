@@ -17,6 +17,7 @@ Summary
   indicators  13  1 Base64Blob, 4 Domain, 1 EncodedCommand, 1 GUID, 3 IPv4, 3 SHA1
   activities  1
   tactics     4
+  tools       0
   targeted    6   Hostnames 3, IP addresses 3
   exposed     10  Usernames 2, Tenants 2, Devices 3, IP addresses 3
 
@@ -84,10 +85,10 @@ Impact
 
 | Section | Entry | Detail lines |
 | --- | --- | --- |
-| Summary | a count and its breakdown; with a window of time, the row `left out`: the files outside it and what the window left out | none |
+| Summary | a count and its breakdown, `tools` with the names of the known tools; with a window of time, the row `left out`: the files outside it and what the window left out | none |
 | Tactics | tactic, its ATT&CK and ATLAS identifiers, the files that show it | `intents`: the intents of those files, every one, in the order of the timeline |
 | Timeline | a block for each intent, or for each period where no file names an intent: the intent or the tactics of the period, and when it ran | a row for each ATT&CK technique of its files, which an activity or a command shows: the technique, the tactic it is of and the ATLAS technique it infers, each by its identifier and its name; a row for the tools of a tactic that no technique is named for; that no technique was identified, where none was; `watchlist`: the matches of its files |
-| Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery` | `what`: the lines that show it, each with its place |
+| Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, and the addresses a binary holds |
 | Targeted, a group per kind | the value, for an address whether it is private or public, whether it is prior or discovered, the places in the scripts | `from`: the output that held a discovered value first; `what`: the script lines that name it |
 | Targeted, a group per thing the activities acted on | the thing, such as a task, an archive or a file, and the activities that acted on it; a task also with what it runs; a resource after the activities that acted on it | `what`: the lines that act on it |
 | Exposure, a group per kind, then one per service that has a group of its own | the value; where the evidence says so, what the value is, whose it is and what it is for; whether it was collected or used; the places. A password or another secret is listed by what it is first: what, collected or used, the value, the places | none |
@@ -414,6 +415,7 @@ One row per file, sorted by name in byte order.
 | `sha256` | SHA-256 of the raw bytes; empty when the file is unreadable |
 | `name_time` | the timestamp exactly as it stands in the file name; empty when there is none |
 | `note` | `binary`, `oversize`, `unreadable`, or empty |
+| `known` | the known tools whose addresses the file holds, by name; empty when it holds none |
 
 ### trace
 
@@ -426,7 +428,7 @@ One row per file, in time order: the time in the file name, or else the modified
 | `role` | `script`, `output` or `other` |
 | `time` | the file-name timestamp read as UTC, or else the modified time, as one ISO-8601 instant to the second; the file name's own token stays in the `file` class `name_time` |
 | `intent` | the ARTEX intent the file belongs to, such as `i1042`; `null` when its path names none |
-| `tools` | the commands the file runs or records |
+| `tools` | the commands the file runs or records; an output that holds the addresses that sign a known tool records that the tool ran, and holds its command |
 | `tactics` | the tactics of those tools and of the activities |
 | `transforms` | encodings and ciphers applied |
 | `activities` | the activities the file shows, in the order of `activities.json` |
@@ -437,22 +439,23 @@ One row per file, in time order: the time in the file name, or else the modified
 
 ### finding
 
-One row per activity, per distinct indicator and per tactic.
+One row per activity, per distinct indicator, per tactic and per known tool.
 
 | JSON key | Value |
 | --- | --- |
-| `finding` | the activity's name, the indicator's type, or `tactic` |
-| `severity` | the highest severity among the tactics; `high` for a watchlist match |
-| `tactic` | the tactics of the activity, or of the files that hold the indicator |
-| `indicator` | the indicator's value; `null` on an activity or tactic row |
+| `finding` | the activity's name, the indicator's type, the known tool's name, or `tactic` |
+| `severity` | the highest severity among the tactics; `high` for a watchlist match; `medium` at least for a tool made to attack |
+| `tactic` | the tactics of the activity, of the files that hold the indicator, or of the command of the known tool |
+| `indicator` | the indicator's value; `null` on an activity, tactic or tool row |
+| `tool` | on a known tool, `attack` for a tool made to attack and `grey` for one administrators use too; `null` otherwise |
 | `files` | the files that show it |
 | `attribution` | the watchlist attributions of an indicator; `null` otherwise |
 | `first` | the time of the earliest file that shows it; `null` when none of its files has a time |
 | `last` | the time of the latest file that shows it; `null` when none of its files has a time |
-| `attack` | on an activity, its MITRE ATT&CK techniques; on a tactic, its ATT&CK tactic; `null` on an indicator |
+| `attack` | on an activity, its MITRE ATT&CK techniques; on a tactic, its ATT&CK tactic; on a known tool, its identifier among the software of ATT&CK, where ATT&CK lists it; `null` on an indicator |
 | `atlas` | on an activity, its MITRE ATLAS techniques; on a tactic, its ATLAS tactic; `null` on an indicator |
-| `evidence` | on an activity, the first 24 lines that show it, in the order of the timeline; `null` otherwise |
-| `what` | on an activity, those lines as the report writes them under `what`, each with its place and every one of them; `null` otherwise |
+| `evidence` | on an activity, the first 24 lines that show it, in the order of the timeline; on a known tool, the first 24 lines that hold its addresses, and for a file whose text is not read the addresses it holds, with no line; `null` otherwise |
+| `what` | on an activity or a known tool, those lines as the report writes them under `what`, each with its place and every one of them; `null` otherwise |
 | `targets` | on an activity, what those lines act on, each with its kind, as the `targets` of the `report` class: `account svc; unit sync.service`; `null` otherwise |
 | `ip` | the IP addresses the lines name; on an `IPv4` indicator, its value |
 | `host` | the hosts the lines act on or name: a device, and a domain that a script names; on a `Domain` indicator, its value |

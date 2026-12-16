@@ -18,6 +18,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/structured"
 	"github.com/get-sybers/slopmop/internal/tactic"
+	"github.com/get-sybers/slopmop/internal/tooling"
 	"github.com/get-sybers/slopmop/internal/trace"
 )
 
@@ -52,6 +53,7 @@ type pipeline struct {
 	catalogue  mitre.Catalogue
 	exposures  exposure.Table
 	intents    intent.Table
+	tooling    tooling.Table
 	// entities says where a finding lists what its lines name; a pipeline
 	// that was given none lists nothing.
 	entities entities
@@ -99,10 +101,29 @@ func loadPipeline() (pipeline, error) {
 	if err != nil {
 		return pipeline{}, err
 	}
+	tools, err := loadTooling(tactics)
+	if err != nil {
+		return pipeline{}, err
+	}
 	return pipeline{
 		tactics: tactics, activities: activities, patterns: patterns, formats: formats,
 		assessment: assessment, catalogue: catalogue, exposures: exposures, intents: intents,
+		tooling: tools,
 	}, nil
+}
+
+// loadTooling checks that the command of each known tool is one tactics.json files.
+func loadTooling(tactics tactic.Table) (tooling.Table, error) {
+	table, err := tooling.Load()
+	if err != nil {
+		return tooling.Table{}, err
+	}
+	for _, tool := range table.Tools() {
+		if tool.Command != "" && len(tactics.Tactics(tool.Command)) == 0 {
+			return tooling.Table{}, fmt.Errorf("tools.json gives %s the command %q, which tactics.json does not file", tool.Name, tool.Command)
+		}
+	}
+	return table, nil
 }
 
 // loadExposures checks that the exposure table names only indicator types
@@ -294,7 +315,9 @@ func loadAssessment(tactics tactic.Table, activities activity.Table, patterns in
 // read analyses a folder, levels deep, against the watchlist at path, if any.
 func (p pipeline) read(folder string, levels int, period window, path string, meter *progress.Meter) (analysis, error) {
 	meter.Stage(stageRead, 0, 0)
-	res, err := inventory.Scope{Depth: levels, From: period.start, Until: period.stop, Watch: meter.Begin}.ReadAll(folder)
+	res, err := inventory.Scope{
+		Depth: levels, From: period.start, Until: period.stop, Watch: meter.Begin, Addresses: p.tooling.Addresses(),
+	}.ReadAll(folder)
 	if err != nil {
 		return analysis{}, err
 	}
@@ -308,6 +331,7 @@ func (p pipeline) read(folder string, levels int, period window, path string, me
 	}
 	tables := trace.Tables{
 		Tactics: p.tactics, Activities: p.activities, Patterns: p.patterns, Formats: p.formats, Watchlist: watchlist,
+		Tooling: p.tooling,
 	}
 	// What the files hold is read while the timeline is built: neither
 	// needs the other, and both read every text.
@@ -317,7 +341,7 @@ func (p pipeline) read(folder string, levels int, period window, path string, me
 	reading.Go(func() {
 		parallel.Each(len(res.Files), func(i int) {
 			defer meter.Begin(res.Files[i].Path)()
-			items[i] = p.exposures.Extract(res.Texts[res.Files[i].Path])
+			items[i] = p.untooled(p.exposures.Extract(res.Texts[res.Files[i].Path]))
 		})
 	})
 	timeline := trace.BuildWatched(res.Files, res.Texts, tables, meter.Begin)
@@ -343,6 +367,15 @@ func (p pipeline) read(folder string, levels int, period window, path string, me
 		// The lines are read here, while the texts are held; the findings are listed without them.
 		named: p.newReader(res.Texts, held).read(timeline.Steps),
 	}, nil
+}
+
+// untooled leaves out what a file holds that is an address a known tool is
+// signed by, or a name a protocol writes as an address: neither is an account
+// of anyone the attacker reached, and the trace keeps the first as a signature.
+func (p pipeline) untooled(items []exposure.Item) []exposure.Item {
+	return slices.DeleteFunc(items, func(it exposure.Item) bool {
+		return p.tooling.Signs(it.Value) || p.tooling.Named(it.Value)
+	})
 }
 
 // orderCells orders a row's cells by the declared columns, so the declaration
