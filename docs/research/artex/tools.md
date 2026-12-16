@@ -88,7 +88,7 @@ device. Frida agent injected into the target process. Network connection between
 client (worker) and server (device) on port 27042. After disconnection, the injected agent
 is unloaded.
 
-**slopMop**: Neither `tools.json` nor `tactics.json` names frida.
+**slopMop**: `tools.json` names Frida (grey). `tactics.json` holds no entry.
 
 ### Android platform-tools (adb)
 
@@ -200,7 +200,7 @@ payload aggressiveness.
 requests with varied parameter values. The user agent identifies sqlmap. Database query logs
 show injected SQL. WAF/IDS have sqlmap-specific signatures.
 
-**slopMop**: `tactics.json` names `sqlmap` under Execution. `tools.json` holds no entry.
+**slopMop**: `tactics.json` names `sqlmap` under Execution. `tools.json` names sqlmap.
 
 ### playwright
 
@@ -240,7 +240,7 @@ depends on bbot's version and configuration.
 **On-host traces**: Whatever bbot's own modules leave — HTTP requests, DNS queries, port
 scans. The import into ARTEX leaves no additional target-side traces.
 
-**slopMop**: `tactics.json` names `bbot` under Discovery. `tools.json` holds no entry.
+**slopMop**: `tactics.json` names `bbot` under Discovery. `tools.json` names bbot.
 
 ### ghidra
 
@@ -327,19 +327,19 @@ dependencies, not direct ARTEX tools.
 | nuclei | no | yes (`nuclei` under Discovery) |
 | httpx | no | yes (`httpx` under Discovery) |
 | subfinder | no | yes (`subfinder` under Discovery) |
-| sqlmap | no | yes (`sqlmap` under Execution) |
+| sqlmap | yes | yes (`sqlmap` under Execution) |
 | naabu | no | yes (`naabu` under Discovery) |
-| bbot | no | yes (`bbot` under Discovery) |
+| bbot | yes | yes (`bbot` under Discovery) |
 | ghidra | no | no |
-| frida | no | no |
+| frida | yes (grey) | no |
 | playwright | no | no |
 | adb | no | no |
 | artex-nmap (custom) | no | no |
 | artex-exec-wrap | no | no |
 
-`tools.json` names tools by the email addresses that sign their binaries. bbot, nuclei,
-httpx, ffuf, sqlmap, subfinder, ghidra, frida and playwright have no entries there because
-they are not identified by signed-binary address matching. `tactics.json` names several of
+`tools.json` names tools by the email addresses that sign their binaries. bbot, sqlmap and
+Frida now have entries. nuclei, httpx, ffuf, subfinder, ghidra and playwright have no entries
+because their binaries carry no address slopMop matches on. `tactics.json` names several of
 them as commands filed under their respective tactics, so slopMop attributes them to
 techniques when their command names appear in scripts.
 

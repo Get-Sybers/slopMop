@@ -262,7 +262,8 @@ documentation is cited from general knowledge where the tool's own site was not 
   Client: `chisel client <server>:<port> R:socks`.
 - **On-host traces**: chisel binary (if dropped on target), persistent TCP connection,
   `chisel` process name. Sysmon Event 1 (process creation), Event 3 (network connection).
-- **slopMop**: `tactics.json` lists `chisel` under Ingress Tool Transfer / tunnelling.
+- **slopMop**: `tools.json` names chisel (grey). `tactics.json` lists `chisel` under
+  Ingress Tool Transfer / tunnelling.
 
 ### Proxychains
 

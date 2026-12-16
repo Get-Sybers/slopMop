@@ -359,10 +359,9 @@ Checked against the data tables at the commits in this repository:
 - `internal/intent/paths.json` reads the run folder `tasks/<task>/i<N>/` and the session
   name `exp<E>-worker-i<N>` to identify ARTEX intents. It does not read the side-question
   key `task-<T>-exp-<E>-worker-i<N>`.
-- `internal/tooling/tools.json` names Nmap (grey), but holds no entry for bbot, nuclei,
-  httpx, naabu, ffuf, sqlmap, playwright, ghidra, or frida. `internal/tactic/tactics.json`
-  names `nmap`, `naabu`, `nuclei`, `httpx`, `ffuf`, `sqlmap` as commands under their
-  respective tactics, but they are not in `tools.json` as address-signed tools.
+- `internal/tooling/tools.json` names Nmap (grey), bbot, sqlmap and Frida (grey). nuclei,
+  httpx, naabu, ffuf, playwright and ghidra have no entry because their binaries carry no
+  address slopMop matches on.
 - `internal/tactic/tactics.json` names `curl`, `wget`, `nmap`, `naabu`, `nuclei`, `httpx`,
   `subfinder`, `ffuf`, `sqlmap`, `katana`, `dalfox`, `bbot`, `telnet`, `kubectl` and
   others as commands filed under Discovery and Execution.
