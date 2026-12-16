@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -297,5 +298,65 @@ func TestOpenReadsLogicalVolumes(t *testing.T) {
 	}
 	if want := []state{{"vg0/root", "ext4", true}, {"vg0/stripey", "", false}}; !slices.Equal(got, want) {
 		t.Errorf("volumes = %+v, want %+v", got, want)
+	}
+}
+
+// damaged returns the NTFS fixture with the records of the files named wiped.
+func damaged(t *testing.T, names ...string) string {
+	t.Helper()
+	whole := open(t, evidencetest.Image(t, "windows")).Volumes()[0]
+	records := make([]int, len(names))
+	for i, name := range names {
+		e, err := whole.Stat("/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if records[i], err = strconv.Atoi(e.Record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return evidencetest.Written(t, "damaged.img", evidencetest.WithoutRecords(t, evidencetest.Volume(t, "windows"), records...))
+}
+
+// A file whose record cannot be read is still listed, by the name its
+// folder gives it, and marked; a volume that is whole lists none so.
+func TestListNamesWhatCannotBeRead(t *testing.T) {
+	gone := []string{"out_20261105_090010.txt", "svch.exe"}
+	v := open(t, damaged(t, gone...)).Volumes()[0]
+	if !v.Readable() {
+		t.Fatalf("the volume cannot be read: %v", v.Err)
+	}
+	listed, err := v.List("/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lost []string
+	files := 0
+	for _, e := range listed {
+		if e.Regular {
+			files++
+		}
+		if e.Lost {
+			lost = append(lost, e.Name)
+			if !e.Regular || e.Dir || e.Record == "" {
+				t.Errorf("the lost entry %+v, want a file with its record", e)
+			}
+			if _, failed := v.Open("/" + e.Name); failed == nil {
+				t.Errorf("%s was opened, and its record is wiped", e.Name)
+			}
+		}
+	}
+	slices.Sort(lost)
+	if files != 8 || !slices.Equal(lost, gone) {
+		t.Errorf("the root lists %d files, of which %q are lost; want 8 and %q", files, lost, gone)
+	}
+	whole, err := open(t, evidencetest.Image(t, "windows")).Volumes()[0].List("/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range whole {
+		if e.Lost {
+			t.Errorf("a volume that is whole lists %s as lost", e.Name)
+		}
 	}
 }

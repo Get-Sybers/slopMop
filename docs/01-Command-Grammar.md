@@ -158,6 +158,11 @@ are as they are without it.
   file system is known and cannot be read is named there too: the rest of the image is read,
   the report prints and is saved, then the command fails with exit code 1 and an error that
   names each such volume.
+- A folder of NTFS can name a file whose own record cannot be read. The file is listed with the
+  note `unreadable`, and a folder so named is one of the folders not read. The row `volumes`
+  says how many such entries a volume has, `p2 ntfs with 3 of its entries not read`, and the
+  command fails with exit code 1 after the report is printed and saved, with an error that
+  names the volume and the number.
 - The output folder is `slopmop-<name of the image>` in the current directory.
 
 ## 6. Works

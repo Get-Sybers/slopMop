@@ -61,7 +61,8 @@ progress    -> render
 
 `volume` is the one package that imports another module:
 [gomount](https://github.com/Get-Sybers/gomount), with the readers of NTFS and of EWF images it
-is built on. Every other package uses the standard library alone.
+is built on, and go-ntfs itself for the index of a folder. Every other package uses the
+standard library alone.
 
 ## 2. Data files
 
@@ -188,6 +189,15 @@ folder lists, and a file opened to be read. Everything after the read is the sam
   goroutine as before, between the reads.
 - A fault inside a reader of gomount is caught and given as an error of the volume or of the
   file: an image is evidence, and what it holds does not stop the run.
+- `ntfsfs` of gomount lists a name of a folder only where the record it names can be read, and
+  says nothing of the others. `volume` opens an NTFS volume a second time with go-ntfs, over
+  the same reader, and reads the index of each folder it lists: a name whose record cannot be
+  read is an `Entry` marked `Lost`, a file or a folder as the index says. `inventory` lists
+  such a file as `unreadable`, has such a folder among the skipped, and counts both in
+  `Volume.Lost`; `report` fails after its output is written when a volume has any.
+- The readers of ext4, XFS and APFS in gomount leave an entry they cannot read out of a listing
+  in the same way, and give no other means to see what a folder names. Such an entry of
+  those file systems is not listed and not counted.
 - `Scope.ReadImage` finds the folders a pattern names in each volume, without regard to case,
   and walks each as a folder is walked. A name an image gives that is no single part of a path
   is left out, a name a folder lists twice is read once, and a folder a volume lists under two

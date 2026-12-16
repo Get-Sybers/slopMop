@@ -15,8 +15,6 @@ import (
 	_ "github.com/Get-Sybers/gomount/fsx/vfat"
 	_ "github.com/Get-Sybers/gomount/fsx/xfs"
 	"github.com/Get-Sybers/gomount/lvm"
-	"github.com/Get-Sybers/gomount/ntfsfs"
-	"github.com/Get-Sybers/gomount/ntfsvol"
 	"github.com/Get-Sybers/gomount/partition"
 	"github.com/Get-Sybers/gomount/uac"
 )
@@ -220,15 +218,7 @@ func (r ref) open() (backend, func(), error) {
 		}
 		return posix{v}, nil, nil
 	case typeNTFS:
-		geometry, err := ntfsvol.ReadNTFSGeometry(r.ra, 0, r.size)
-		if err != nil {
-			return nil, nil, err
-		}
-		fs, err := ntfsfs.Open(ntfsvol.VolumeReader(r.ra, 0, geometry), 0)
-		if err != nil {
-			return nil, nil, err
-		}
-		return windows{fs}, fs.Close, nil
+		return openNTFS(r.ra, r.size)
 	}
 	fs, err := fsx.Open(r.ra, r.size)
 	if err != nil {

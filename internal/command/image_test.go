@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -181,6 +182,44 @@ func TestReportReadsTheRestOfABrokenImage(t *testing.T) {
 	// A disk with nothing but an unknown volume beside the good one is no failure.
 	if _, _, err := imageReport(t, evidencetest.Disk(t, good, make([]byte, 1<<20)), evidencetest.ImageFolder, "summary"); err != nil {
 		t.Errorf("a volume with no known file system failed the command: %v", err)
+	}
+}
+
+// A volume whose folders name files that cannot be read gives the report of
+// the rest, lists those files as unreadable, and fails the command after it.
+func TestReportNamesAVolumeReadInPart(t *testing.T) {
+	_, whole, err := imageReport(t, evidencetest.Image(t, "windows"), "/", "summary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := map[string]bool{"out_20261105_090010.txt": true, "svch.exe": true}
+	var records []int
+	for _, row := range rows(t, filepath.Join(whole, "files.csv")) {
+		if name, _ := row["name"].(string); gone[name] {
+			text, _ := row["record"].(string)
+			record, failed := strconv.Atoi(text)
+			if failed != nil {
+				t.Fatal(failed)
+			}
+			records = append(records, record)
+		}
+	}
+	image := evidencetest.Written(t, "damaged.img", evidencetest.WithoutRecords(t, evidencetest.Volume(t, "windows"), records...))
+	readout, saved, err := imageReport(t, image, "/", "summary")
+	const want = "1 volume(s) read in part, with entries their folders name that cannot be read: p1 ntfs: 2"
+	if err == nil || errors.Is(err, cli.ErrUsage) || !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want one containing %q", err, want)
+	}
+	for _, line := range []string{"  files       8   ", "p1 ntfs with 2 of its entries not read"} {
+		if !strings.Contains(readout, line) {
+			t.Errorf("the readout lacks %q:\n%s", line, readout)
+		}
+	}
+	for _, row := range rows(t, filepath.Join(saved, "files.csv")) {
+		name, _ := row["name"].(string)
+		if unreadable := row["note"] == "unreadable"; unreadable != gone[name] {
+			t.Errorf("%s has the note %v", name, row["note"])
+		}
 	}
 }
 

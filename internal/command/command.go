@@ -11,6 +11,7 @@ import (
 	"io"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/get-sybers/slopmop/internal/cli"
@@ -223,19 +224,27 @@ func (doc commandsDoc) entities(class string) []entitySpec {
 	return nil
 }
 
-// volumeError reports the volumes of an image whose file system is known and
-// could not be read, after the output is written.
+// volumeError reports, after the output is written, the volumes of an image
+// whose file system is known and could not be read, and those whose folders
+// name entries that could not be read.
 func volumeError(volumes []inventory.Volume) error {
-	var failed []string
+	var failed, partial []string
 	for _, v := range volumes {
-		if v.Failed {
+		switch {
+		case v.Failed:
 			failed = append(failed, v.Name+" "+v.Type+": "+v.Problem)
+		case v.Lost > 0:
+			partial = append(partial, v.Name+" "+v.Type+": "+strconv.Itoa(v.Lost))
 		}
 	}
-	if len(failed) == 0 {
-		return nil
+	var out []error
+	if len(failed) > 0 {
+		out = append(out, fmt.Errorf("%d volume(s) not read: %s", len(failed), strings.Join(failed, "; ")))
 	}
-	return fmt.Errorf("%d volume(s) not read: %s", len(failed), strings.Join(failed, "; "))
+	if len(partial) > 0 {
+		out = append(out, fmt.Errorf("%d volume(s) read in part, with entries their folders name that cannot be read: %s", len(partial), strings.Join(partial, "; ")))
+	}
+	return errors.Join(out...)
 }
 
 // skippedError reports the sub-folders a read left out, after the output is written.
