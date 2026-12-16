@@ -30,12 +30,14 @@ All notable changes to this project are recorded in this file. The format follow
 - `tactics.json` files `kekeo` under `T1558` and `responder` under `T1557.001`.
 - The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
 - Research under `docs/research/`, read from the repositories of the frameworks and from the
-  reports of incident responders, each claim with its source and its standing. `cairn` and
-  `artex` hold what each framework is built to make its workers do to a target, the tools it
-  ships with their arguments, the incidents it is reported in and their published indicators.
-  `nemesiis` holds what responders published about the December 2026 campaign against IIS: what
-  it leaves on a server, what outlasts the fix, and the formats that carry the evidence. Each
-  says what the tables of slopMop read of it now.
+  reports of incident responders, each claim with its source and its standing. `cairn`, `artex`
+  and `decepticon` hold what each framework is built to make its workers do to a target, the
+  tools it ships with their arguments, the incidents it is reported in and their published
+  indicators. `nemesiis` holds what responders published about the December 2026 campaign
+  against IIS: what it leaves on a server, what outlasts the fix, the formats that carry the
+  evidence, and what the Velociraptor artifacts for it collect from a host. `artex` holds also
+  the published cases of an intent identifier in a name the agent made. Each says what the
+  tables of slopMop read of it now.
 
 ### Changed
 
