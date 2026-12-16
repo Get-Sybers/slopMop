@@ -239,6 +239,10 @@ var linuxCases = []struct {
 	{`REQUESTS_CA_BUNDLE=/opt/mitmproxy/certs/ca.pem python3 scan.py`, []string{"InterceptingProxyCertificateInstall"}},
 	{`NODE_EXTRA_CA_CERTS=mitmproxy-ca-cert.pem node probe.js`, []string{"InterceptingProxyCertificateInstall"}},
 	{`export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`, nil},
+	{`export HTTP_PROXY=http://127.0.0.1:8788`, []string{"LocalProxyConfiguration"}},
+	{`HTTP_PROXY=http://artex-pace:artex-pace@127.0.0.1:8788 curl $URL`, []string{"LocalProxyConfiguration"}},
+	{`HTTPS_PROXY=http://localhost:8080 python3 recon.py`, []string{"LocalProxyConfiguration"}},
+	{`export HTTP_PROXY=http://proxy.corp.example.com:3128`, nil},
 	{`setenforce 0`, []string{"SecurityToolDisabling"}},
 	{`systemctl stop auditd`, []string{"SecurityToolDisabling"}},
 	{`service rsyslog stop`, []string{"SecurityToolDisabling"}},
@@ -931,6 +935,9 @@ func TestDetectSubjects(t *testing.T) {
 		{"NetworkShareCollection", `smbget -R smb://fs01/finance`, []Subject{{"share", "smb://fs01/finance"}}},
 		{"LateralToolTransfer", `copy C:\Users\Public\a.exe \\10.20.1.5\C$\Windows\Temp\a.exe`, []Subject{{"share", `\\10.20.1.5\C$`}, {"file", `C:\Users\Public\a.exe`}}},
 		{"NetworkShareConnectionRemoval", `net use \\10.20.1.5\C$ /delete /y`, []Subject{{"share", `\\10.20.1.5\C$`}}},
+		{"InterceptingProxyCertificateInstall", `export SSL_CERT_FILE=/data/traffic/_ca/mitmproxy-ca-cert.pem`, []Subject{{"file", "/data/traffic/_ca/mitmproxy-ca-cert.pem"}}},
+		{"LocalProxyConfiguration", `export HTTP_PROXY=http://127.0.0.1:8788`, []Subject{{"url", "http://127.0.0.1:8788"}}},
+		{"LocalProxyConfiguration", `HTTP_PROXY=http://artex-pace:artex-pace@127.0.0.1:8788 curl $URL`, []Subject{{"url", "http://artex-pace:artex-pace@127.0.0.1:8788"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.text, func(t *testing.T) {
