@@ -227,8 +227,8 @@ attacks like ARTEX" (both 2026-12-11; read in full)
 
 ### 3.9 SOCRadar
 
-Page not read (host refused). The following claims from the first pass remain not
-confirmed from primary sources:
+Page not read (host refused). The following claims remain not confirmed from primary
+sources:
 
 - 532 servers in 56 countries, 23 organisations, with hidden loaders (not confirmed).
 - Mass run against 25,405 IIS endpoints on 2026-12-10 (not confirmed).

@@ -80,6 +80,11 @@ to identifying ARTEX-driven post-exploitation on NemesIIS-compromised hosts, and
 recorded in full in the ARTEX `additional-reports.md`.
 
 
+## Not confirmed
+
+No claim in this file rests on a source that was not read.
+
+
 ## Sources
 
 | # | Publisher | Date | URL | Read in full |

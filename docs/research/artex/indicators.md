@@ -94,11 +94,12 @@ These are campaign-specific indicators, not framework fingerprints.
 | IP | `103.54.154.32` | Zeofast Network |
 | IP | `45.145.228.25` | LUCIDACLOUD |
 
-### Sophos financial campaign (Sophos, Nov 2026)
+### Sophos financial campaign (Sophos, 2 Dec 2026)
 
 | Type | Value | Context |
 |---|---|---|
-| IP | `85.202.161[.]25` | Primary operational host (exposed server) -- not confirmed from primary (Sophos host refused; IP not found in any secondary search result) |
+| IP | `85.202.161[.]25` | Claimed as primary operational host in earlier secondary summaries -- not confirmed; not found in any search result for the Sophos report |
+| IP | `45.249.89[.]172` | Second operator host, ran AdaptixC2 listeners on port 8888 (reported, Sophos via search summaries) |
 
 ### Storm-3358 (Microsoft, 6 Nov 2026)
 
@@ -136,6 +137,24 @@ These are campaign-specific indicators, not framework fingerprints.
 | Symbol | `github.com/Autumn-27/artex/server.verifyCaptcha` | Injected function (0 hits in upstream source) |
 | Endpoint | `POST /api/auth/login` with `captcha = "!<cmd>"` | Unauthenticated root RCE |
 | Response | `{"captcha": "验证码错误"}` | Decoy response for non-`!` captcha values |
+
+### eSentire NemesIIS campaign (eSentire, 10 Dec 2026)
+
+| Type | Value | Context |
+|---|---|---|
+| IP | `179.43.140[.]215` | ARTEX panel and exploit source (AS 51852 Private Layer INC) |
+| IP | `179.43.175[.]22` | FleetAgent V8 C2 |
+| IP | `103.96.1[.]40` | Cobalt Strike exploit source (AS152475 BGPNET PTE. LTD.) |
+| IP | `38.33.137[.]165` | Cobalt Strike C2 (AS 398993 PEG TECH INC) |
+| IP | `180.71.194[.]241` | XMRig dropper download (AS9318 SK Broadband Co Ltd) |
+| SHA-256 (file) | `958313a5d79f9746dfc993f86b27f14a5b1afde8828c4ce6b1a250317eb2a93e` | FleetAgent V8 RAT (`winsvc.exe`) |
+| SHA-256 (file) | `64e12790ce9c2034a88f5ab07bbce5ff7f44a0709e06b908a52df239b0ab8cdb` | FleetAgent V8 RAT |
+| SHA-256 (file) | `02ffab86036c1ba034e8b040f07728a27d2a3e8b554c73f47362a730d8a0cae4` | Cobalt Strike Beacon (XOR key `0x2E`) |
+| SHA-256 (file) | `29034afdc04c9ba19b0c14c4f62ac3adecebd161366f4dcb511f170b47bc4faa` | XMRig payload |
+| TLS CN | `artex-panel` | Self-signed certificate on the ARTEX panel, issued 2 Dec 2026 |
+| Marker | `ARTEX-P5` | Status markers in stager output |
+| Domain | `plexmex1bcd[.]tech` | EtherSnake C2 (from Ethereum smart contract) |
+| Ethereum contract | `0xe2204a0869ace9db931fb79730ae9fa867a67de8` | EtherSnake C2 address source |
 
 ### FBI PSA (5 Dec 2026)
 
@@ -201,8 +220,8 @@ Checked against the data tables and parsers at the current commit.
 | `/etc/shadow` reads | `ShadowFileRead` activity (T1003.008) | `activities.json` |
 | SSH key exposure (`id_rsa`, `id_ecdsa`, `id_ed25519`) | `exposures.json` `sshkey` exposure detects private-key headers and `-i` arguments | `exposures.json` |
 | Secrets in `web.config` | `exposures.json` extracts secret values from XML `<add key= value=>` patterns | `exposures.json` |
-| AWS CLI commands (`aws ec2 describe-*`, `aws s3api list-buckets`, `aws iam list-users`, `aws sts get-caller-identity`, `aws logs filter-log-events`, `aws cloudtrail lookup-events`) | `CloudInfrastructureDiscovery`, `CloudAccountDiscovery`, `LogEnumeration` activities match these CLI commands | `activities.json` |
-| AWS CloudTrail JSON events (`ListUsers`, `ListRoles`, `GetCallerIdentity`, `GetLogEvents`) | `eventName`-based patterns in `CloudAccountDiscovery` and `LogEnumeration` match some event names | `activities.json` |
+| AWS CLI commands (`aws ec2 describe-*`, `aws s3api list-buckets`, `aws iam list-users`, `aws sts get-caller-identity`, `aws logs filter-log-events`, `aws cloudtrail lookup-events`) | `CloudInfrastructureDiscovery`, `CloudAccountEnumeration`, `LogEnumeration` activities match these CLI commands | `activities.json` |
+| AWS CloudTrail JSON events (`ListUsers`, `ListRoles`, `GetCallerIdentity`, `GetLogEvents`) | `eventName`-based patterns in `AccountEnumeration` and `LogEnumeration` match some event names | `activities.json` |
 | `gzip` commands in scripts | `internal/parse/bash.go` and `internal/parse/python.go` recognise `gzip` as a tool | `internal/parse/bash.go` |
 | Certificate export (`certutil -exportpfx`) | `CertificateExport` activity (T1649) | `activities.json` |
 | ARTEX intent number in file paths (`i<N>`) | `paths.json` rules for run-folder and session patterns | `paths.json` (checked in `findings.md`) |
@@ -242,9 +261,10 @@ Checked against the data tables and parsers at the current commit.
 |---|---|
 | `artex-auth-pentest` (UA) | FBI PSA (ic3.gov refused) |
 | `artex-wtest` (GitHub branch name) | S-RM (host refused); from search summaries |
-| Sophos IP `85.202.161[.]25` | Sophos host refused; IP not found in any secondary search result |
+| Sophos IP `85.202.161[.]25` | Sophos page not read (HTTP/2 stream errors); IP not found in any search result for the Sophos report; search summaries name `45.249.89[.]172` as the second operator host instead |
 | `congdonglinux/artex` Docker image | From CSA and SocRadar advisories; not confirmed from primary |
-| Datadog user agents (`artex-pentest/1.0`, etc.) | Datadog host refused on second pass; read on first pass |
+| Datadog user agents (`artex-pentest/1.0`, etc.) | Datadog host later refused; read Oct 2026 |
+| `ReconProbe/1.0` (UA) | Wiz (host refused); from search summaries only |
 
 ---
 
@@ -254,19 +274,19 @@ Same as `incidents.md` Sources table, plus:
 
 | # | Publisher | File / URL | Language |
 |---|---|---|---|
-| A | slopMop | `internal/activity/activities.json` (grepped, second pass) | -- |
-| B | slopMop | `internal/tactic/tactics.json` (grepped, second pass) | -- |
-| C | slopMop | `internal/tooling/tools.json` (grepped, second pass) | -- |
-| D | slopMop | `internal/structured/formats.json` (grepped, second pass) | -- |
-| E | slopMop | `internal/intent/paths.json` (grepped, second pass) | -- |
-| F | slopMop | `internal/indicator/indicators.json` (grepped, second pass) | -- |
-| G | slopMop | `internal/parse/decode.go` (grepped, second pass) | -- |
+| A | slopMop | `internal/activity/activities.json` (grepped) | -- |
+| B | slopMop | `internal/tactic/tactics.json` (grepped) | -- |
+| C | slopMop | `internal/tooling/tools.json` (grepped) | -- |
+| D | slopMop | `internal/structured/formats.json` (grepped) | -- |
+| E | slopMop | `internal/intent/paths.json` (grepped) | -- |
+| F | slopMop | `internal/indicator/indicators.json` (grepped) | -- |
+| G | slopMop | `internal/parse/decode.go` (grepped) | -- |
 | H | slopMop | `internal/parse/audit.go` (grepped) | -- |
 | I | slopMop | `docs/artex/findings.md` | -- |
-| J | darkfibr/artex-forensics | `/home/user/darkfibr/artex-forensics/` (cloned, read both passes) | English |
-| K | bdg9412/artex-ko-plus | `/home/user/bdg9412/artex-ko-plus/detections/` (cloned, read both passes) | Korean, English |
-| L | slopMop | `internal/exposure/exposures.json` (grepped, second pass) | -- |
-| M | slopMop | `internal/parse/bash.go` (grepped, second pass) | -- |
-| N | slopMop | `internal/parse/python.go` (grepped, second pass) | -- |
+| J | darkfibr/artex-forensics | `/home/user/darkfibr/artex-forensics/` (cloned) | English |
+| K | bdg9412/artex-ko-plus | `/home/user/bdg9412/artex-ko-plus/detections/` (cloned) | Korean, English |
+| L | slopMop | `internal/exposure/exposures.json` (grepped) | -- |
+| M | slopMop | `internal/parse/bash.go` (grepped) | -- |
+| N | slopMop | `internal/parse/python.go` (grepped) | -- |
 | O | Wiz | Secondary summaries (host refused) | English |
 | P | S-RM | Secondary summaries (host refused) | English |

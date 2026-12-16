@@ -99,6 +99,13 @@ completed projects have their containers stopped or removed based on `completed_
 ([source: `dispatch.example.yaml:48`, `containers.py:93-119`]). The worker's traces on targets persist unless the model
 independently decides to clean up.
 
+## Not confirmed
+
+- Kali Linux tool capabilities (Impacket, hydra, proxychains) are cited from general
+  knowledge of Kali tools; their default behaviour was not read in their repositories.
+- Persistence techniques on targets are not prescribed by Cairn's prompts or code; any
+  persistence a worker establishes is the model's choice.
+
 ## Sources
 
 | # | Source | Standing |

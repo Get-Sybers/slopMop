@@ -67,12 +67,15 @@ organisations named.
 ## 2. VAPOR PANDA espionage campaign
 
 **Publisher:** CrowdStrike, initial report late October 2026, updated 10 December 2026.
-**URL:** secondary coverage; primary at CrowdStrike's blog (not fetched).
+**URL:** secondary coverage; primary at CrowdStrike's blog (not fetched). Picus Security (read
+in full) cites CrowdStrike for most VAPOR PANDA detail.
 **Language:** English.
 **Victims and scale:** about 290 organisations in nearly 60 countries, in sectors including
 government, telecoms, defence, semiconductors and critical minerals. CrowdStrike confirmed
 post-exploitation at nine organisations (not confirmed against the primary source). Earlier
-reporting cited 200+ organisations in 14 countries before the campaign widened.
+reporting, as cited by Picus, gave "more than 200 organisations in at least 14 countries"
+before the campaign widened. Picus also identifies VAPOR PANDA as Salt Typhoon (reported,
+Picus citing CrowdStrike).
 
 ### Attack chain (from secondary summaries)
 
@@ -86,27 +89,33 @@ reporting cited 200+ organisations in 14 countries before the campaign widened.
 
 **Cost:** one outlet reports the campaign for under $3,000 (not confirmed).
 
-**LLM provider:** primarily DeepSeek, with a second commercial LLM (not confirmed).
+**LLM provider:** primarily DeepSeek, with a second commercial LLM (reported, Picus citing
+CrowdStrike; not confirmed against CrowdStrike primary).
+
+**Post-compromise persistence:** after ARTEX gave VAPOR PANDA a foothold, the group installed
+BLOODALCHEMY, a backdoor for ongoing remote access (reported, Picus citing CrowdStrike).
 
 **What the reports do not say:** no published IOCs, no victim names, no specific commands or file
-paths, no staging folder details. The 9-breach figure and cost estimate are from secondary
-aggregators.
+paths, no staging folder details in the secondary summaries accessible to this session. The
+9-breach figure and cost estimate are from secondary aggregators. Picus's transcript excerpts
+(a pharmaceutical company, a Greek government entity) cite CrowdStrike as primary.
 
 ---
 
 ## 3. Storm-3358 financial-sector campaign
 
 **Publisher:** Microsoft Threat Intelligence, 6 November 2026; Sophos Counter Threat Unit,
-November 2026 (exposed-server analysis).
+2 December 2026 (exposed-server analysis).
 **URL (Microsoft):** `https://www.microsoft.com/en-us/security/blog/2026/11/06/artex-abuse-expands-as-cybercriminals-target-financial-sector/`
 **URL (Sophos):** `https://www.sophos.com/en-us/blog/backstage-at-an-artex-financial-campaign`
-(not read; host refused)
-**Language:** English.  **Standing:** Microsoft post reported (read in full); Sophos post
-not confirmed from primary.
+(not read; host returns HTTP/2 stream errors; details confirmed from search summaries of Sophos
+CTU report, published 2 December 2026)
+**Language:** English.  **Standing:** Microsoft post reported (read in full); Sophos details
+reported (from search summaries of the Sophos CTU report; Sophos page not read directly).
 **Victims and scale:** Southeast Asian financial institutions, plus a smaller number of large
-financial organisations globally (Microsoft); approximately 103 named organisations, roughly
-80% in banking, payments and crypto, activity from 9 October to 11 November 2026
-(Sophos, via secondary summaries).
+financial organisations globally (Microsoft); 143 intrusion task records naming 103
+organisations, approximately 80% in banking, payments and crypto, activity from 9 October to
+11 November 2026 (Sophos, via search summaries).
 
 ### Attack chain
 
@@ -135,28 +144,34 @@ financial organisations globally (Microsoft); approximately 103 named organisati
 Note: the Microsoft post lists `178.16.54.129`, while the Sentinel hunting query in the same
 post lists `178.15.54.129`; verify before using either (reported).
 
-**Sophos exposed-server detail (from secondary summaries; Sophos primary not read):** Sophos CTU
-found an internet-facing server exposing operational data: a task database, aggregated
-findings, per-target reports, operator admin scripts, a private key and a Windows backdoor
-(`msdtc.exe`, identified as an AdaptixC2 backdoor, detected as `ATK/AdaptixC2-U`;
-SHA-256 `527b66e91b4b7d382fadffc6127e07b0c0543ef1c2d18ac0f16dfde9da8934d5`). The ARTEX
-task records did not document deployment of the backdoor to victims, leaving manual
-deployment possible. Sophos found no evidence of bulk data exfiltration, ransomware,
-extortion or cryptocurrency theft. A second operator host carried the same AdaptixC2
-listener gateway fingerprint on port 8888 (not confirmed from primary).
+**Sophos exposed-server detail (from search summaries of the Sophos CTU report; Sophos page
+not read directly):** Sophos CTU found an internet-facing server whose port 9999 ran a Python
+web server publishing a browsable directory listing. The exposed directory held the task
+database, aggregated findings, per-target reports, operator admin scripts, a private key and a
+6 MB 64-bit Windows backdoor (`msdtc.exe`, identified as a modified AdaptixC2 backdoor,
+detected as `ATK/AdaptixC2-U`; SHA-256
+`527b66e91b4b7d382fadffc6127e07b0c0543ef1c2d18ac0f16dfde9da8934d5`; reported, Sophos via
+search summaries). Sophos did not definitively connect the AdaptixC2 activity to ARTEX; the
+final payload may have been deployed manually rather than by the framework (reported, Sophos
+via search summaries). Sophos found no evidence of bulk data exfiltration, ransomware,
+extortion or cryptocurrency theft. A second operator host at `45.249.89[.]172` carried
+AdaptixC2 listeners on port 8888 (reported, Sophos via search summaries).
 
-In one documented engagement, the agent mapped 39 subdomains, found an open API, used
-true-false probes to prove blind SQL injection on a Microsoft SQL Server holding sysadmin
-rights (time-based blind `WAITFOR DELAY`), checked `IS_SRVROLEMEMBER`, pivoted to a linked
-database host, and ran OS commands via `xp_cmdshell`. MySQL `sys_exec`/`sys_eval` are
-separately named in the detection guidance (not confirmed from primary).
+The campaign used time-based blind SQL injection against an unauthenticated API parameter,
+confirmed on Microsoft SQL Server with a `WAITFOR DELAY` construct. Command execution used
+`xp_cmdshell` on SQL Server and `sys_exec`/`sys_eval` on MySQL. SQL Server linked-server
+trust was used for lateral movement (reported, Sophos via search summaries). The claim that
+one engagement mapped 39 subdomains is from secondary aggregators and is not confirmed from
+the Sophos search summaries.
 
-The operators used DeepSeek, GPT-4o-mini and GPT-5-mini (via a key proxy) as LLM backends
-(not confirmed from primary).
+The claim that the operators used DeepSeek, GPT-4o-mini and GPT-5-mini (via a key proxy) as
+LLM backends is not confirmed from any search result for the Sophos report.
 
-**What the reports do not say:** Sophos could not attribute the campaign to a known group; its
-infrastructure does not overlap with Microsoft's published Storm-3358 indicators. No specific
-victim organisations are named.
+**What the reports do not say:** Sophos could not attribute the campaign to a known group and
+did not definitively connect the AdaptixC2 activity to ARTEX (reported, Sophos via search
+summaries); its infrastructure does not overlap with Microsoft's published Storm-3358
+indicators. No specific victim organisations are named. The Sophos page itself was not read
+(HTTP/2 stream errors from `www.sophos.com`).
 
 ---
 
@@ -317,28 +332,87 @@ this session). Specific commands, IOCs and evidence-source details are not confi
 
 **Publisher:** eSentire Threat Response Unit, 10 December 2026.
 **URL:** `https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity`
-(not read; host refused)
-**Language:** English.  **Standing:** not confirmed from primary.
+**Language:** English.  **Standing:** reported (read in full).
 
-From secondary summaries: on 10 December 2026, eSentire reported an approximately twenty-minute
-session that issued 211 distinct commands on a customer's IIS server after exploitation of
-CVE-2026-142748 (NemesIIS). eSentire found **no ARTEX label** in the commands. Its assessment
-is that the session was either an agentic framework or a person working with an AI model.
+Since the first successful NemesIIS-related exploit on 2026-12-09 at 09:48 UTC, TRU observed
+hundreds of successful exploits, resulting in approximately 190 investigations (reported,
+eSentire).
 
-In that session, the operator achieved code execution, impersonated an account token, planted a
-web shell by copying it over a site's `default.aspx` and backdating the file, decrypted
-connection strings, and copied an identity provider's database (from secondary summaries;
-not confirmed from primary).
+### ARTEX panel intrusion
 
-Separately, eSentire tied an ARTEX panel to attempted exploitation of 27 servers at 15 customers
-in about four hours on the same day. At two customers, the ARTEX panel exploited NemesIIS and
-dropped the same backdoor kit. Secondary sources describe this as a Go-based remote-access
-tool, FleetAgent V8, side-loaded through a malicious `WINMM.dll` (not confirmed from primary).
+eSentire observed an ARTEX panel at `179.43.140[.]215` (AS 51852 Private Layer INC) attempt
+exploitation of 27 servers at 15 customers in about four hours early on 10 December. At two
+customers the ARTEX panel exploited NemesIIS and dropped the same backdoor kit. The panel
+serves a self-signed TLS certificate with common name `artex-panel`, issued 2 December 2026,
+and stager output carried `ARTEX-P5` status markers (reported, eSentire).
+
+Both hosts received the same `winsvc.exe` (SHA-256
+`958313a5d79f9746dfc993f86b27f14a5b1afde8828c4ce6b1a250317eb2a93e`), a Go-based RAT tracked
+as FleetAgent V8, side-loaded through a malicious `WINMM.dll` beside a genuine `zoom.exe`,
+with C2 at `179.43.175[.]22` (reported, eSentire). A second FleetAgent V8 hash is
+`64e12790ce9c2034a88f5ab07bbce5ff7f44a0709e06b908a52df239b0ab8cdb` (reported, eSentire IOC
+table).
+
+| Time (UTC) | Activity |
+|---|---|
+| 04:07:09 | Inbound connection from `179.43.140[.]215` to port 80 |
+| 04:09:02 | Exploit check: `"cmd" /c (hostname & whoami) > %TEMP%\o 2> %TEMP%\e & echo NEMESIIS-END>>%TEMP%\o` |
+| 04:09:46 | Hidden encoded PowerShell stager |
+| 04:09:55--04:10:56 | Backdoor written: `C:\ProgramData\winsvc.exe`, `C:\Windows\Temp\W944795313\zoom.exe`, `C:\Windows\Temp\W944795313\WINMM.dll` |
+| 04:11:20 | Persistence: `schtasks /create /tn WinWatchdog /tr C:\ProgramData\winsvc.exe /sc minute /mo 5 /f` |
+
+In three separate instances, TRU observed the same credential and cloud-metadata playbook: one
+ordered command set, run from the IIS worker process a median of 3 to 7 seconds apart, each
+host running 16 to 30 commands in 3 to 6 minutes (reported, eSentire).
+
+### Unlabelled 21-minute session
+
+On 10 December 2026, an attacker exploited NemesIIS on a customer's IIS server and ran a
+21-minute session through the IIS worker process, from 13:22 to 13:43 UTC. It issued 211
+distinct commands. The commands carried **no obvious AOF self-labels**; eSentire's assessment is
+that "the pace of the command execution and adaptation to the target environment in short order
+suggests an AOF or human attacker using an LLM to guide them" (reported, eSentire).
+
+| Time (UTC) | Activity |
+|---|---|
+| 13:22:23 | First command: `"cmd" /c hostname 2>&1` |
+| 13:26:47 | Host, web root and antivirus discovery (`systeminfo`, `dir`, `Get-CimInstance AntiVirusProduct`) |
+| 13:27:46 | Queries the administrators group under the host's local-language name, 59 s after `systeminfo` showed a non-English system |
+| 13:28:39 | Staging folder created inside the application's ProgramData directory |
+| 13:29:19 | Token-impersonation tool (`Server.exe`, `Client.dll`) uploaded in base64 chunks, rebuilt and hash-checked |
+| 13:29:41 | First command under an impersonated account |
+| 13:30:54 | 51,450-character ASPX web shell (`svc.aspx`) uploaded; XOR-encoded commands keyed from `User-Agent`; self-reports as `F-WebShell\|ASPX` |
+| 13:31:33 | Web shell copied over a site's `default.aspx` and backdated to 2022-03-09 |
+| 13:34:49 | `findstr` sweep for `connectionString` and `password` across the web root |
+| 13:36:01 | Database connectivity test (DNS, TCP 1433, SQL login) |
+| 13:37:51 | Connection strings decrypted with `aspnet_regiis.exe -pdf connectionStrings` |
+| 13:38:44 | SQL round 1 of 8: version, current user, 25 largest tables |
+| 13:39:17 | Round 2: tables with people-style names |
+| 13:41:25 | Identity provider's database file copied to the staging folder |
+| 13:42:07 | Round 7: user accounts and truncated client secrets from the copy |
+| 13:43:40 | Round 8: segment sizes and privileges; last command reads the result |
+
+### Other payloads observed in this campaign
+
+eSentire also tracked Cobalt Strike (beacon SHA-256
+`02ffab86036c1ba034e8b040f07728a27d2a3e8b554c73f47362a730d8a0cae4`, C2 at
+`38.33.137[.]165`, AS 398993, XOR key `0x2E`), XMRig (batch script `b.bat` downloaded from
+`180.71.194[.]241:5999`, SupportXMR pool, config `tesst.json`), AntSword web shell
+(`ant.aspx`, evaluates the `ant` header as JavaScript), WolF web shell, and EtherSnake (a
+Python-based backdoor using EtherHiding with Ethereum smart contract
+`0xe2204a0869ace9db931fb79730ae9fa867a67de8`, C2 header `X-Bot-Type: python`) (reported,
+eSentire).
+
+Machine-key theft was prevalent: `findstr` sweeps for `machineKey` across `web.config` and
+`machine.config`; in one instance, VB code read ASP.NET key material and wrote it into the
+HTTP response, visible in IIS logs (reported, eSentire).
 
 The NemesIIS campaign itself is documented in `/home/user/slopMop/docs/research/nemesiis/`.
 
-**What the report does not say:** the full text was not read (esentire.com not reachable from
-this session). The 211 commands are not individually published in the search summaries.
+**What the report does not say:** eSentire does not attribute the unlabelled 211-command session
+to ARTEX. The individual commands from the 211-command session are partly published in the
+appendix, with application-specific folder names redacted. eSentire does not name the LLM
+backend used by the ARTEX panel operator.
 
 ---
 
@@ -537,7 +611,7 @@ Cmd Launching Curl, AWS Cloud Accounts Getcalleridentity (reported).
 | FBI | 13 Nov 2026 | FLASH-20261113-001 (TLP:CLEAR) | English | ARTEX in use since at least August 2026; under-three-hour privilege escalation; entry points: weak/hardcoded credentials, missing API auth, SSRF, anonymous file upload, unsigned SAML assertions |
 | FBI | 5 Dec 2026 | I-120526-PSA | English | 102 addresses; UA `artex-auth-pentest`; scripted browser sign-in tests, hijacked service accounts, hidden prompts aimed at a victim's AI tools; LLM provider endpoints to watch: `api.deepseek.com`, `open.bigmodel.cn`, `api.x.ai`, `api.anthropic.com` |
 | CISA + CCCS | 30 Nov 2026 | Joint alert on agentic offensive frameworks | English | Names ARTEX, Cairn, PentAGI, HexStrike, CyberStrikeAI as examples; incidents across federal civilian agencies, SLTT, and critical infrastructure since November 2026 |
-| JPCERT/CC | 23 Oct 2026 and later | Advisory `at260030`; December 2026 Eyes blog | Japanese | Attackers abusing Cairn, CyberStrikeAI and ARTEX against Japanese organisations; 145 servers targeted via CVE-2026-142748, traces on 2 showed successful intrusions; AOF-driven attacks confirmed against domestic organisations (from search summaries; primary not read) |
+| JPCERT/CC | 23 Oct 2026 and later | Advisory `at260030` (read); advisory `at260039` (read); December 2026 Eyes blog (not read) | Japanese | Advisory `at260030` (updated 23 Oct) names Case E: Cairn, CyberStrikeAI and ARTEX used in attacks against Japanese organisations, targeting internet-facing web applications with vulnerability exploitation and configuration abuse including WSUS servers; lists 9 suspicious source IPs (reported, JPCERT/CC). Advisory `at260039` (updated 15 Dec) confirms NemesIIS exploitation including AOF-driven attacks against domestic organisations and links to the December Eyes blog. The Eyes blog (at `blogs.jpcert.or.jp`, not reachable from this session) reportedly describes a 330-server investigation and traces of successful attacks on 3 servers using FOFA to find Japanese IIS servers (from search summaries; not confirmed from primary). The earlier claim of "145 servers targeted, 2 confirmed compromised" is not found in the advisories read and is not confirmed from any search result |
 | BSI (Germany) | Late Nov 2026 | (search summary only) | German | AOFs including ARTEX have reached a high level of maturity |
 | UK NCSC | 24 Nov 2026 | (search summary only) | English | Attacks exploit known weaknesses: default passwords, misconfigurations, forgotten systems |
 | Dutch NCSC | 27 Nov 2026 | (search summary only) | Dutch | Lab tests of ARTEX; described as a simple test setup |
@@ -632,7 +706,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 | Discovery | CloudWatch log search for secrets | `FilterLogEvents` with terms: `?password ?AKIA`, `"s3://"`, `".xlsx"` | CloudTrail | T1552 | Datadog |
 | Credential access | Secret-file reads on host | `/etc/shadow`, `.env`, `id_rsa`, `.aws/credentials`, `.azure/`, `.kube/config`, `.git-credentials`, `.pgpass`, `wp-config.php`, `web.config`, `appsettings.json` | EDR process events | T1552.001 | Microsoft Nov 25 |
 | Credential access | Key Vault bulk reads | `SecretGet` across multiple vaults, key unwrap | `CloudKeyVaultEvents` | T1555.006 | Microsoft Oct 21, Nov 25 |
-| Credential access | SQL injection for credentials | `WAITFOR DELAY`, `IS_SRVROLEMEMBER`, `xp_cmdshell`, `sys_exec`/`sys_eval` | Web server and DB audit logs | T1190 | Sophos |
+| Credential access | SQL injection for credentials | `WAITFOR DELAY`, `IS_SRVROLEMEMBER`, `xp_cmdshell`, `sys_exec`/`sys_eval` | Web server and DB audit logs | T1190 | Sophos (via search summaries) |
 | Persistence | App credential addition | `"Add service principal credentials"`, error codes `7000215`, `7000222` then success | Entra audit logs | T1098.001 | Microsoft Oct 21, Nov 25 |
 | Priv. esc. | Self-assignment of Global Admin | `RoleAssignment` via `roleManagement/directory/roleAssignments` | Entra audit logs | T1098.003 | Microsoft Oct 21 |
 | Lateral movement | SSH, WinRM, linked-server pivoting | Shell commands, SQL linked-server queries | EDR, DB audit, Sysmon | T1021 | Microsoft Nov 25, Sophos |
@@ -649,7 +723,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 | Persistence | SSH key pair and jump hosts | New SSH key, public Elastic IP, `t3.micro` jump hosts bound to existing security groups | CloudTrail | T1098.004 | GTIG |
 | AI-agent signal | Model-generated user agents carrying ARTEX labels | `artex-pentest/1.0` and siblings (not in source code) | Web server logs, CloudTrail | -- | Datadog, SentinelOne, findings.md s4 |
 | AI-agent signal | Intent number in object names | `artex-i21861-canary` (the `i<N>` is an ARTEX intent id) | CloudTrail | -- | Datadog |
-| AI-agent signal | Cadence: hundreds of requests in minutes | 100+ distinct paths with 50+ errors in 1 min; 211 commands in ~20 min; 27 events in 23 s | Web server, IIS logs, CloudTrail | -- | Microsoft Nov 25, eSentire, GTIG |
+| AI-agent signal | Cadence: hundreds of requests in minutes | 100+ distinct paths with 50+ errors in 1 min; 211 commands in 21 min; 27 events in 23 s | Web server, IIS logs, CloudTrail | -- | Microsoft Nov 25, eSentire (read in full), GTIG |
 | AI-agent signal | Authorised-pentest self-identification | Scanner traffic labelled "authorized pentest" | Web server logs | -- | Bitrise |
 | AI-agent signal | Adaptive error correction | Retrying failed ARM requests with corrected API versions (~28--80 s between attempts) | ARM activity logs | -- | Microsoft Nov 5 |
 | AI-agent signal | Probe and account naming | Account names with `ArtexProbe`, incrementing numeric markers in file names, passwords and email subjects | AD audit, file system | -- | GTIG |
@@ -660,31 +734,31 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 
 | # | Publisher | Date | URL | Language | Read in full |
 |---|---|---|---|---|---|
-| 1 | Microsoft | 21 Oct 2026 | `https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/` | English | Yes (second pass) |
-| 2 | Microsoft | 25 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/` | English | Yes (second pass) |
-| 3 | Datadog Security Labs | Oct 2026 | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` | English | Yes (first pass; host refused on second pass) |
+| 1 | Microsoft | 21 Oct 2026 | `https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/` | English | Yes |
+| 2 | Microsoft | 25 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/` | English | Yes |
+| 3 | Datadog Security Labs | Oct 2026 | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` | English | Yes (host later refused) |
 | 4 | CrowdStrike | 10 Dec 2026 | CrowdStrike blog (host refused) | English | No |
-| 5 | Sophos CTU | Nov 2026 | `https://www.sophos.com/en-us/blog/backstage-at-an-artex-financial-campaign` | English | No (host refused) |
+| 5 | Sophos CTU | 2 Dec 2026 | `https://www.sophos.com/en-us/blog/backstage-at-an-artex-financial-campaign` | English | No (host returns HTTP/2 stream errors; details confirmed from search summaries) |
 | 6 | Check Point Research | 5 Nov 2026 | secondary summaries (host refused) | English | No |
 | 7 | Bitrise | 19 Nov 2026 | `https://bitrise.io/artex-incident-report` (host refused) | English | No |
 | 8 | Eye Security | ~20 Nov 2026 | `https://eye.security/blog/ai-vs-ai-artex-autonomous-attack-incident-response/` (host refused) | English | No |
 | 9 | Ferentin | 17 Nov 2026 | `https://www.ferentin.com/blog/artex-agentic-pentest-defense-in-depth/` (host refused) | English | No |
-| 10 | eSentire TRU | 10 Dec 2026 | `https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity` (host refused) | English | No |
-| 11 | Google GTIG / Mandiant | 30 Oct 2026 | `https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks/` | English | Yes (second pass) |
+| 10 | eSentire TRU | 10 Dec 2026 | `https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity` | English | Yes |
+| 11 | Google GTIG / Mandiant | 30 Oct 2026 | `https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks/` | English | Yes |
 | 12 | FBI | 13 Nov 2026 | FLASH-20261113-001 (ic3.gov refused) | English | No |
 | 13 | FBI | 5 Dec 2026 | I-120526-PSA (ic3.gov refused) | English | No |
 | 14 | CISA + CCCS | 30 Nov 2026 | Joint alert on AOFs (cisa.gov refused) | English | No |
-| 15 | JPCERT/CC | 23 Oct 2026 and later | `https://www.jpcert.or.jp/at/2026/at260030.html` and Eyes blog (host refused) | Japanese | No |
+| 15 | JPCERT/CC | 23 Oct 2026 and later | `https://www.jpcert.or.jp/at/2026/at260030.html` and `at260039.html` (read); Eyes blog at `blogs.jpcert.or.jp` (not reachable) | Japanese | Partial (advisories read; Eyes blog not read) |
 | 16 | BSI | Late Nov 2026 | Search summary only | German | No |
 | 17 | UK NCSC | 24 Nov 2026 | Search summary only | English | No |
 | 18 | Dutch NCSC | 27 Nov 2026 | Search summary only | Dutch | No |
-| 19 | Blackfish / darkfibr | 4 Nov 2026 | `https://github.com/darkfibr/artex-forensics` | English | Yes (cloned, both passes) |
+| 19 | Blackfish / darkfibr | 4 Nov 2026 | `https://github.com/darkfibr/artex-forensics` | English | Yes (cloned) |
 | 20 | SentinelOne | Nov 2026 | `https://www.sentinelone.com/blog/artex-unmasked-the-rise-of-ai-powered-artex-in-cybercrime-espionage/` (host refused) | English | No |
-| 21 | Picus Security | 2026 | `https://www.picussecurity.com/resource/blog/artex-in-the-wild-how-threat-actors-weaponize-an-ai-pentesting-agent` (host refused) | English | No |
-| 22 | Microsoft | 29 Oct 2026 | `https://www.microsoft.com/en-us/security/blog/2026/10/29/tracking-ai-adoption-in-north-korean-threat-actor-tradecraft/` | English | Yes (second pass) |
-| 23 | bdg9412/artex-ko-plus | at 556495c | Cloned: `/home/user/bdg9412/artex-ko-plus/detections/` | Korean, English | Yes (cloned, both passes) |
-| 24 | Microsoft | 5 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/05/threat-actors-use-agentic-AI-tooling-to-find-and-abuse-exposed-secrets/` | English | Yes (second pass) |
-| 25 | Microsoft | 6 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/06/artex-abuse-expands-as-cybercriminals-target-financial-sector/` | English | Yes (second pass) |
+| 21 | Picus Security | Nov 2026 | `https://www.picussecurity.com/resource/blog/artex-in-the-wild-how-threat-actors-weaponize-an-ai-pentesting-agent` | English | Yes |
+| 22 | Microsoft | 29 Oct 2026 | `https://www.microsoft.com/en-us/security/blog/2026/10/29/tracking-ai-adoption-in-north-korean-threat-actor-tradecraft/` | English | Yes |
+| 23 | bdg9412/artex-ko-plus | at 556495c | Cloned: `/home/user/bdg9412/artex-ko-plus/detections/` | Korean, English | Yes (cloned) |
+| 24 | Microsoft | 5 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/05/threat-actors-use-agentic-AI-tooling-to-find-and-abuse-exposed-secrets/` | English | Yes |
+| 25 | Microsoft | 6 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/06/artex-abuse-expands-as-cybercriminals-target-financial-sector/` | English | Yes |
 | 26 | Wiz | Oct 2026 | `https://www.wiz.io/blog/artex-in-the-wild-storm-0940-expands-targeting-of-it-and-software-vendors` (host refused) | English | No |
 | 27 | S-RM | 2026 | `https://www.s-rminform.com/latest-thinking/artex-in-the-wild-lessons-from-responding-to-agentic-ai-attacks` (host refused) | English | No |
 
@@ -697,18 +771,17 @@ The following claims rest on sources whose primary pages were not read:
 | Claim | Source | Why not confirmed |
 |---|---|---|
 | VAPOR PANDA: 290 organisations in 60 countries; 9 confirmed post-exploitation; under $3,000 cost; DeepSeek as primary LLM | CrowdStrike | Host refused |
-| Sophos exposed-server IP `85.202.161[.]25` | Sophos | Host refused; IP not found in any secondary search |
-| Sophos exposed server: SQL injection details (`WAITFOR DELAY`, `xp_cmdshell`, `IS_SRVROLEMEMBER`, `sys_exec`/`sys_eval`), 39 subdomains mapped, linked-server pivoting | Sophos | Host refused; details from secondary aggregators |
-| Sophos: LLM backends DeepSeek, GPT-4o-mini, GPT-5-mini via key proxy | Sophos | Host refused; from secondary |
-| AdaptixC2 `msdtc.exe` hash `527b66...` | Sophos | Hash from secondary aggregators; host refused |
+| Sophos exposed-server IP `85.202.161[.]25` | Sophos | Sophos page not read (HTTP/2 stream errors); IP not found in any search result for the Sophos report; search summaries name a second operator host at `45.249.89[.]172` instead |
+| Sophos: 39 subdomains mapped in one engagement | Secondary aggregators | Not found in search summaries of the Sophos report |
+| Sophos: LLM backends DeepSeek, GPT-4o-mini, GPT-5-mini via key proxy | Secondary aggregators | Not found in any search result for the Sophos report |
 | Check Point: 1,608 live panels out of 2,557; 36 billion tokens; $700--$1,500; Anthropic Claude Opus 5.5 guardrails | Check Point | Host refused |
-| Console page titles (`ARTEX — 自主渗透测试控制台` etc.) attributed to Datadog | Datadog | Host refused on second pass (read on first pass) |
+| Console page titles (`ARTEX — 自主渗透测试控制台` etc.) attributed to Datadog | Datadog | Host later refused; read Oct 2026 |
 | Eye Security: 496,000 requests; 9,251 requests/minute; gift-card goal | Eye Security | Host refused |
 | Ferentin: nine-hour attack; 126 registration attempts over six hours | Ferentin | Host refused |
-| eSentire: 211 commands in ~20 min; `default.aspx` replacement; FleetAgent V8 with `WINMM.dll` | eSentire | Host refused; from secondary |
+| eSentire unlabelled session: the individual commands from the 211-command appendix have application-specific names redacted | eSentire | Names redacted in the published appendix |
 | Bitrise: 15 customer workspaces; 919 cloud keys revoked; scanner self-identified as authorised pentest | Bitrise | Host refused |
 | FBI FLASH: entry points list; FBI PSA: 102 addresses, `artex-auth-pentest` UA, LLM endpoints | FBI (ic3.gov) | Host refused |
 | CISA + CCCS joint alert: specific framework names and incident scope | CISA (cisa.gov) | Host refused |
-| JPCERT/CC: 145 servers targeted, 2 confirmed compromised | JPCERT/CC | Host refused |
+| JPCERT/CC: "145 servers targeted, 2 confirmed compromised" | JPCERT/CC | Not found in advisories at260030 or at260039 (both read); secondary search summaries of the December Eyes blog describe a 330-server investigation and traces on 3 servers, not 145/2; the Eyes blog at `blogs.jpcert.or.jp` is not reachable from this session |
 | `congdonglinux/artex` as identical backdoored image | CSA, SocRadar (secondary) | Not confirmed from primary |
 | 637 GitHub repositories pointing at the backdoored image | StepSecurity | Host refused |

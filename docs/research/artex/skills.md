@@ -151,9 +151,10 @@ in source: `skills/nuclei-scan/SKILL.md`, BaaRai). Nuclei v3.11.1 is pinned at
 `/usr/local/bin/nuclei` with baked templates at `/opt/nuclei-templates` and
 `-duc` (disable update check) on every run.
 
-**What is left on the target**: HTTP requests per template; default UA is **not
-confirmed** from the nuclei repository source (see tools.md). WAF/IDS may flag
-template-specific payloads.
+**What is left on the target**: HTTP requests per template; nuclei picks a random real
+browser user agent from the `projectdiscovery/useragent` package (**read in source**:
+`projectdiscovery/nuclei`, `pkg/protocols/http/build_request.go:576`, main branch).
+WAF/IDS may flag template-specific payloads.
 
 ### patch-diff
 

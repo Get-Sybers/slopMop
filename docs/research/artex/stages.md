@@ -18,7 +18,7 @@ what the result feeds, and what is left on the target host.
 | Technology fingerprinting | Planner decides exploitation class | HTTP probing | httpx is named in `tactics.json` under Discovery and installed in the main `Dockerfile`. No specific httpx command is prescribed (**inferred**: `httpx -u <target> -title -tech-detect -status-code -content-length`). Default UA is **not confirmed** from source | Single HTTP request per URL | Web server access logs | T1592 |
 | Asset enrichment (automated) | Asset graph auto-completion | HTTP probe | `GET <url>`, single request, no redirects, 12 s timeout, reads title only (`enrich/enrich.go`). UA is `artex-enrich/1.0` in 3 of 4 forks; BaaRai uses `ARTEX-Assessment/1.0` when configured, else `Go-http-client/1.1` (see framework.md section 2.4) | One GET request per asset, respective UA, connection close | Web server access logs | T1595 |
 | DNS enrichment (automated) | Asset graph IP/CNAME nodes | DNS resolution | A, AAAA, CNAME queries via dnsx, deployment resolvers (`enrich/enrich.go:128-131`) | DNS queries for each domain | DNS resolver logs | T1590.002 |
-| Vulnerability scanning | Facts and findings | Template scanning | The `nuclei-scan` skill prescribes `nuclei -l targets.txt -severity critical,high,medium -etags dos,intrusive,fts,brute-force -rl 50` as a safe baseline (read in source: `skills/nuclei-scan/SKILL.md`, BaaRai). Nuclei v3.11.1 is installed in the main `Dockerfile`, not `Dockerfile.worker`. Default UA is **not confirmed** | HTTP requests per template | Web server access logs, WAF logs | T1595.002 |
+| Vulnerability scanning | Facts and findings | Template scanning | The `nuclei-scan` skill prescribes `nuclei -l targets.txt -severity critical,high,medium -etags dos,intrusive,fts,brute-force -rl 50` as a safe baseline (read in source: `skills/nuclei-scan/SKILL.md`, BaaRai). Nuclei v3.11.1 is installed in the main `Dockerfile`, not `Dockerfile.worker`. Default UA: nuclei picks a random real browser user agent from the `projectdiscovery/useragent` package (**read in source**: `projectdiscovery/nuclei`, `pkg/protocols/http/build_request.go:576`, main branch; the Cairn image pins v3.7.1, the ARTEX image v3.11.1; both versions use the same package) | HTTP requests per template | Web server access logs, WAF logs | T1595.002 |
 | Reconnaissance scan ingest | Asset graph population | bbot scan import | `bbot_ingest` tool imports bbot scan results into asset graph (`agent/bbot_ingest_tool.go`) | No direct target contact (imports existing scan data) | - | T1595 |
 
 ### Exploitation
@@ -125,6 +125,8 @@ techniques (read in source: `skills/chains-web/refs/`):
 | ffuf `pkg/runner/simple.go:204` | read in source | v2.3.0, github.com/ffuf/ffuf |
 | sqlmap `lib/core/settings.py:25,28` | read in source | master, github.com/sqlmapproject/sqlmap |
 | BaaRai/ARTEX `Dockerfile:124-125` | read in source | e9d4217 (nuclei install) |
+| `projectdiscovery/nuclei`, `pkg/protocols/http/build_request.go:576` | read in source | main, github.com/projectdiscovery/nuclei |
+| `nmap/nmap`, `nselib/http.lua:160` | read in source | master, github.com/nmap/nmap |
 
 ## Not confirmed
 
@@ -138,4 +140,3 @@ techniques (read in source: `skills/chains-web/refs/`):
   specific sqlmap command. The chains-web skill teaches manual SQLi methodology.
 - **httpx command line and UA**: No specific httpx command is prescribed. The default UA
   is not confirmed from the httpx source.
-- **Nuclei default UA**: Not confirmed from the nuclei v3.11.1 source.

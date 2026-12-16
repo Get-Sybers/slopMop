@@ -25,8 +25,8 @@ aggressive timing.
 
 **Default user agent**: nmap has no HTTP user agent (it operates at the TCP/IP layer). For
 HTTP-based NSE scripts, the default is `Mozilla/5.0 (compatible; Nmap Scripting Engine;
-https://nmap.org/book/nse.html)` (**not confirmed** from the nmap repository source;
-cited from nmap documentation).
+https://nmap.org/book/nse.html)` (**read in source**: `nmap/nmap`, `nselib/http.lua:160`,
+`USER_AGENT` variable, master branch).
 
 **Output names**: nmap writes output to stdout by default; `-oN`/`-oX`/`-oG` write to
 named files. The worker writes output into `tasks/<task>/i<N>/`.
@@ -124,11 +124,12 @@ the `nuclei-scan` skill.
 request patterns, matchers, and extractors. Each template targets a specific vulnerability
 or misconfiguration.
 
-**Default user agent**: **not confirmed**. Older nuclei versions used
-`Nuclei - Open-source project (github.com/projectdiscovery/nuclei)`, but the current
-nuclei source imports `projectdiscovery/useragent`, which randomises browser UA strings.
-The version pinned in the ARTEX image (v3.11.1 per `skills/nuclei-scan/SKILL.md`) may
-use either behaviour; the repository source was not read to confirm.
+**Default user agent**: nuclei picks a random real browser user agent from the
+`projectdiscovery/useragent` package (**read in source**: `projectdiscovery/nuclei`,
+`pkg/protocols/http/build_request.go:576`, main branch; the import at line 13 and the
+call `useragent.PickRandom()` are present in the current source). The version pinned
+in the ARTEX image is v3.11.1 per `skills/nuclei-scan/SKILL.md`; the Cairn image pins
+v3.7.1. Both versions use the same `projectdiscovery/useragent` package.
 
 **Output names**: stdout by default; `-o <file>` writes results; `-json` for JSON output.
 
@@ -150,8 +151,7 @@ installs httpx and verifies it at build time (read in source: `Dockerfile:232`, 
 **Tool documentation**: httpx is a fast HTTP toolkit that probes URLs and reports status
 codes, titles, technologies, and other metadata.
 
-**Default user agent**: **not confirmed**. Older httpx versions used
-`httpx - Open-source project (github.com/projectdiscovery/httpx)`, but the current
+**Default user agent**: **not confirmed** from the httpx repository source. The current
 httpx source imports `projectdiscovery/useragent`, which randomises browser UA strings.
 The version deployed in ARTEX was not determined from the checkouts.
 
@@ -360,8 +360,8 @@ techniques when their command names appear in scripts.
 | slopMop `internal/tactic/tactics.json` | read in source | current |
 | ffuf `pkg/runner/simple.go:204` | read in source | v2.3.0 tag, github.com/ffuf/ffuf |
 | sqlmap `lib/core/settings.py:25,28` | read in source | master, github.com/sqlmapproject/sqlmap |
-| Nmap documentation | not confirmed | nmap.org (not read from repository source) |
-| Nuclei documentation | not confirmed | github.com/projectdiscovery/nuclei (UA may differ in v3.11.1) |
+| `nmap/nmap`, `nselib/http.lua:160` (Nmap NSE default user agent) | read in source | master, github.com/nmap/nmap |
+| `projectdiscovery/nuclei`, `pkg/protocols/http/build_request.go:576` (nuclei user agent) | read in source | main, github.com/projectdiscovery/nuclei |
 | httpx documentation | not confirmed | github.com/projectdiscovery/httpx (UA may differ in current) |
 | Frida documentation | not confirmed | frida.re (not read from repository source) |
 | icebergn2026/artex-ld `third_party/norma/tool/webfetch.go:188` | read in source | f89a374 |
@@ -369,14 +369,9 @@ techniques when their command names appear in scripts.
 
 ## Not confirmed
 
-- **Nuclei default UA**: The pinned nuclei v3.11.1 may use the old
-  `Nuclei - Open-source project (github.com/projectdiscovery/nuclei)` UA or a
-  randomised browser UA via `projectdiscovery/useragent`. The source for v3.11.1 was
-  not read.
-- **httpx default UA**: Same situation — the current httpx imports
-  `projectdiscovery/useragent` for randomised browser UAs.
-- **Nmap NSE UA**: Cited from documentation, not confirmed in the nmap source
-  repository (`nmap/nmap` on GitHub).
+- **httpx default UA**: The current httpx imports `projectdiscovery/useragent` for
+  randomised browser UAs, but the specific version deployed in ARTEX was not
+  determined from the checkouts.
 - **bbot default UA**: Not confirmed from the bbot source.
 - **Frida protocol port 27042**: Cited from documentation, not confirmed in the frida
   source.
