@@ -3,7 +3,9 @@
 One entry per offensive or grey tool that Decepticon's sandbox installs, its agent
 prompts prescribe, or its kill-chain reference names; and whether slopMop's
 `internal/tooling/tools.json` or `internal/tactic/tactics.json` names it now.
-Read from `BitterSecurity/Decepticon` at commit 2436796 and slopMop's data files.
+For what a victim sees and how each observable ties back to its cause, open
+`trace-back.md` first. Read from `BitterSecurity/Decepticon` at commit `2436796`
+and slopMop's data files.
 
 
 ## Tools installed in the sandbox image

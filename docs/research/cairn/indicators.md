@@ -1,11 +1,12 @@
 # Cairn indicators
 
 Published indicators and fixed strings from incident reports and community detection
-repositories for the Cairn penetration-testing framework (`oritera/Cairn`). Read from
-the primary reports of Unit 42, Amazon Threat Intelligence, Zscaler ThreatLabz, Elastic
-Security Labs, GTIG, JPCERT/CC and the Cloud Security Alliance, from the
-`ThreatDefence/agentic-attack-detections` indicator set, and from the Cairn repository
-`oritera/Cairn` at commit 8e7e0ea.
+repositories for the Cairn penetration-testing framework
+(`https://github.com/oritera/Cairn`). Read from the primary reports of Unit 42, Amazon
+Threat Intelligence, Zscaler ThreatLabz, Elastic Security Labs, GTIG, JPCERT/CC and the
+Cloud Security Alliance, from the `ThreatDefence/agentic-attack-detections` indicator
+set, and from the Cairn repository `oritera/Cairn` at commit `8e7e0ea`.
+`trace-back.md` is the document to open first.
 
 
 ## 1. Framework indicators (identify Cairn as a platform)

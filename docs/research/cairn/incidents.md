@@ -1,13 +1,14 @@
 # Cairn incident record
 
 Published reports and campaigns in which attackers used the open-source Cairn framework
-(GitHub `oritera/Cairn`) against real targets. Read from the primary reports of Unit 42,
-Amazon Threat Intelligence, Zscaler ThreatLabz, Elastic Security Labs, Google Threat
-Intelligence Group (GTIG), JPCERT/CC and the Cloud Security Alliance, and from the
-community indicator set at `ThreatDefence/agentic-attack-detections`. NorForge, Gambit
-Security, the researcher's `github.io` page and CISA remain unreachable; claims resting
-solely on those sources keep the standing not confirmed unless a reachable primary page
-repeats them.
+(`https://github.com/oritera/Cairn`) against real targets. Read from the primary reports
+of Unit 42, Amazon Threat Intelligence, Zscaler ThreatLabz, Elastic Security Labs,
+Google Threat Intelligence Group (GTIG), JPCERT/CC and the Cloud Security Alliance, and
+from the community indicator set at `ThreatDefence/agentic-attack-detections`.
+`trace-back.md` is the document to open first. NorForge, Gambit Security, the
+researcher's `github.io` page and CISA remain unreachable; claims resting solely on
+those sources keep the standing not confirmed unless a reachable primary page repeats
+them.
 
 **Name clash.** Cisco Talos released a separate tool named CAIRN (Cognitive Artifact
 Intelligence Research Network) on 22 September 2026 for hunting AI-integrated malware.

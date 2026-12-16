@@ -4,8 +4,9 @@ Stage-by-stage tables of what the Decepticon framework's agents, prompts, skills
 and kill-chain reference prescribe at each phase of an engagement: the goal,
 what the result feeds, the technique, the tool and its arguments as the
 repository writes them, what is left on the target host, where an investigator
-finds it, and the ATT&CK technique identifier. Read from
-`BitterSecurity/Decepticon` at commit 2436796.
+finds it, and the ATT&CK technique identifier. For what a victim sees and how
+each observable ties back to its cause, open `trace-back.md` first. Read from
+`BitterSecurity/Decepticon` at commit `2436796`.
 
 The kill-chain phase names are those of `killchain.yaml`
 (**read in source**: `runtime/quantum-agent/assets/references/killchain.yaml:2-5`).

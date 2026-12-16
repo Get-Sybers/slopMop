@@ -2,8 +2,10 @@
 
 What publishers say about Decepticon (`BitterSecurity/Decepticon`, earlier
 `PurpleAILAB/Decepticon`) in intrusion reports, threat-intelligence surveys and
-detection content, read from vendor blogs, government advisories, detection
-repositories and academic papers between late November and mid-December 2026.
+detection content. For what a victim sees and how each observable ties back to
+its cause, open `trace-back.md` first. Read from vendor blogs, government
+advisories, detection repositories and academic papers between late November
+and mid-December 2026.
 
 No vendor or government publisher names Decepticon in a real intrusion. Two
 community detection repositories cover it from its source code, and one CVE

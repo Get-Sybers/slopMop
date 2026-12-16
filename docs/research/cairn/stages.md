@@ -1,11 +1,12 @@
 # Cairn stages
 
 Stage-by-stage account of what the Cairn framework directs a worker to do on and against
-targets. Read from `oritera/Cairn` at commit 8e7e0ea, as
-data; nothing in it was run. Cairn's prompts are domain-generic: they do not prescribe specific
-techniques or tools. The stages below are reconstructed from the container's installed tooling,
-the AGENTS.md instructions, the PoC and knowledge repositories, and the framework's design for
-multi-step search.
+targets. Read from `oritera/Cairn` at commit `8e7e0ea`
+(`https://github.com/oritera/Cairn`), as data; nothing in it was run.
+`trace-back.md` is the document to open first. Cairn's prompts are domain-generic: they
+do not prescribe specific techniques or tools. The stages below are reconstructed from
+the container's installed tooling, the AGENTS.md instructions, the PoC and knowledge
+repositories, and the framework's design for multi-step search.
 
 Cairn differs from ARTEX in that it prescribes no stage ordering in code or prompts. The Reason
 task proposes intents; each intent is a free-form exploration direction. The model decides which

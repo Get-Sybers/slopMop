@@ -2,7 +2,9 @@
 
 One entry per specialist agent and per skill referenced in the agent prompts, with
 stated purpose, technique classes, commands as the repository writes them, and what
-they leave on a target. Read from `BitterSecurity/Decepticon` at commit 2436796.
+they leave on a target. For what a victim sees and how each observable ties back to
+its cause, open `trace-back.md` first. Read from `BitterSecurity/Decepticon` at
+commit `2436796`.
 
 The skills directory at the repository root (`skills/decepticon/`) holds only the
 external CLI skill (for Claude Code / Codex integration). The specialist method

@@ -1,8 +1,9 @@
 # Cairn: additional publisher reports
 
 Reports from Google Threat Intelligence Group (GTIG), Mandiant, Google Cloud Security,
-and Huntress on Cairn in the wild. Read from the publisher pages listed in the sources
-table. The DFIR Report and Mandiant (at `www.mandiant.com`) have published no report
+and Huntress on Cairn (`https://github.com/oritera/Cairn`) in the wild. Read from the
+publisher pages listed in the sources table. `trace-back.md` is the document to open
+first. The DFIR Report and Mandiant (at `www.mandiant.com`) have published no report
 naming Cairn as of 2026-12-16.
 
 

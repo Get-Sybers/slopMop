@@ -1,9 +1,9 @@
 # Cairn framework
 
-What the Cairn framework is built to make an agent do to a target, how work is decomposed and
-dispatched, the environment a worker runs in, and the quirks that identify it. Read from
-`oritera/Cairn` at commit 8e7e0ea, as data; nothing in it
-was run.
+What the Cairn framework is built to make an agent do to a target, how work is decomposed
+and dispatched, the environment a worker runs in, and the quirks that identify it. Read
+from `oritera/Cairn` at commit `8e7e0ea` (`https://github.com/oritera/Cairn`), as data;
+nothing in it was run. `trace-back.md` is the document to open first.
 
 Cairn (AGPL-3.0, by oritera / le1xia0) is a Python framework that casts penetration testing as a
 directed search through state space. It runs three components: a **Cairn Server** (SQLite-backed
@@ -365,7 +365,7 @@ The installed tooling and PoC repositories cover:
 | Bootstrap intent marker: `description="bootstrap"`, `creator="dispatcher.bootstrap"`, `from=["origin"]` | Scheduler loop | `loop.py:30-31, 647-653` |
 | Server data persisted to `./datas/cairn/` mapped to `/root/.local/share/cairn/` | Docker Compose volume mount | `docker-compose.yaml:11` |
 | Cairn Server health endpoint: `GET /projects` checked by `python -c "urllib.request.urlopen('http://127.0.0.1:8000/projects', timeout=5)"` | Docker Compose healthcheck | `docker-compose.yaml:13-17` |
-| Worker CLI flags: `--dangerously-skip-permissions` (Claude Code), `--dangerously-bypass-approvals-and-sandbox` (Codex) | Worker adapters | `claudecode.py:46`, `codex.py:43` |
+| Worker CLI flags: `--dangerously-skip-permissions` (Claude Code), `--dangerously-bypass-approvals-and-sandbox` (Codex) | Worker adapters | `claudecode.py:45`, `codex.py:43` |
 | Heartbeat lease mechanism using `runtime.interval` as both scheduler tick and heartbeat period | Scheduler design | `loop.py` and `dispatch.example.yaml:11` |
 | Graph YAML export format with `project.origin`, `project.goal`, `facts`, `intents`, `hints` structure | Server export router | `routers/export.py:50-98` |
 

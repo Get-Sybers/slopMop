@@ -1,10 +1,10 @@
 # Decepticon framework
 
-The Decepticon autonomous red-team agent framework, its model of work, the
-environment its agents run in, the identifiers and quirks that mark its
-activity, and what slopMop reads of it now. Read from `BitterSecurity/Decepticon`
-at commit 2436796;
-nothing in it was run.
+The model of work, the execution environment and the identifiers of the
+Decepticon autonomous red-team agent framework. For what a victim sees and
+how each observable ties back to its cause, open `trace-back.md` first.
+Read from `BitterSecurity/Decepticon` at commit `2436796`; nothing in it
+was run.
 
 Decepticon (Apache-2.0, by BitterSecurity / `PurpleCHOIms`) is a Python and
 Rust framework that orchestrates autonomous security engagements through
@@ -490,9 +490,8 @@ and `runtime/sandbox-scanner/` are also Rust crates
 
 ### 6.3 Desktop app
 
-The README mentions a desktop app for Windows, Linux and macOS is under
-development. The web workspace is released as a free self-hosted Docker
-image in the interim
+The README describes a desktop app for Windows, Linux and macOS. The web
+workspace is a free self-hosted Docker image
 (**read in source**: `README.md:10, 55`).
 
 ### 6.4 Notable forks

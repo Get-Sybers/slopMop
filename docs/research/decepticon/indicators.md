@@ -3,9 +3,10 @@
 Indicators and fixed strings published for Decepticon
 (`BitterSecurity/Decepticon`), read from the ThreatDefence and d3c3p710n
 community detection repositories and from search results on CVE-2026-61732.
-Each string cited below was also verified against the cloned repository at
-HEAD (`2436796`). No vendor or government publisher issues indicators for
-Decepticon.
+For what a victim sees and how each observable ties back to its cause, open
+`trace-back.md` first. Each string cited below was also verified against the
+cloned repository at HEAD (`2436796`). No vendor or government publisher
+issues indicators for Decepticon.
 
 
 ## What marks the framework
