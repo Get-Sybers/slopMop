@@ -33,3 +33,8 @@ repos:
         entry: scripts/structlint.sh
         language: system
         pass_filenames: false
+      - id: researchlint
+        name: researchlint
+        entry: scripts/researchlint.sh
+        language: system
+        pass_filenames: false

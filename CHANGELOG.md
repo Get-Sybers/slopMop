@@ -84,6 +84,16 @@ All notable changes to this project are recorded in this file. The format follow
   It sets out how a document is made and checked and the faults a check looks for, and
   `AGENTS.md` names it as the file to read before a research document is changed. Each folder
   holds a `trace-back.md` written to it.
+- `docs/research/Template/`: the files a folder of research holds, and the rules that go with
+  them. `framework.md` holds the machine from the attacker's side and the host that runs it,
+  `indicators.md` what the victim sees tied back to its cause, `incidents.md` the evidence that
+  incident reports note, `tools.md` each tool the framework ships, prescribes or has built in,
+  `cited-resources.md` a rolling log of every source cited with a summary of at most two
+  sentences, and `report-<date-posted>-<source>.md` what one published source states. A folder
+  made from it holds no `trace-back.md`, and names no source that was not read.
+- `make researchlint`, part of `make conform`: `scripts/researchlint.sh` holds each folder under
+  `docs/research/` to the template, and `make researchlint-test` is its own test. The four
+  folders older than the template are read only when named.
 
 ### Changed
 

@@ -7,9 +7,10 @@ GOLANGCI := .cache/bin/golangci-lint
 GOLDEN_PACKAGES = $$(go list -tags integration -f '{{.ImportPath}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./... | awk '{for (i = 2; i <= NF; i++) if ($$i ~ /internal\/golden$$/) {print $$1; next}}')
 
 .PHONY: conform build test integration vet fmt fmt-check tidy tidy-check generate generate-check
-.PHONY: cross lint structlint structlint-test vuln upgrade tools golden-update clean
+.PHONY: cross lint structlint structlint-test researchlint researchlint-test
+.PHONY: vuln upgrade tools golden-update clean
 
-conform: fmt-check vet build test integration tidy-check generate-check cross structlint structlint-test lint
+conform: fmt-check vet build test integration tidy-check generate-check cross structlint structlint-test researchlint researchlint-test lint
 
 build:
 	go build -o bin/slopmop ./cmd/slopmop
@@ -61,6 +62,13 @@ structlint:
 # The linter's own regression test: the broken tree yields exactly expected.txt.
 structlint-test:
 	@diff <(scripts/structlint.sh scripts/testdata/structlint/tree 2>&1) scripts/testdata/structlint/expected.txt
+
+researchlint:
+	scripts/researchlint.sh
+
+# The same test for the research lint.
+researchlint-test:
+	@diff <(scripts/researchlint.sh scripts/testdata/researchlint/tree 2>&1) scripts/testdata/researchlint/expected.txt
 
 # go run ignores the module's Go version, so the toolchain is named.
 vuln:
