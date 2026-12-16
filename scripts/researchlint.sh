@@ -255,7 +255,8 @@ check_entries() {
     END { close_entry(); if (!entries) print 0, "section 1 holds no entry" }'
 }
 
-# The header row of each table in the sections the pattern names.
+# The header row of each table in the sections the pattern names. The pattern
+# reaches awk through -v, which reads a backslash as an escape: it holds none.
 table_headers() {
   unfenced "$1" | awk -v section="$2" '
     /^## / { inside = ($0 ~ section) }
@@ -308,8 +309,8 @@ check_folder() {
     ((is_template || is_named)) || report "${f}" < <(check_report_date "${f}" "${dates}")
     case "${name}" in
       indicators.md) report "${f}" < <(check_entries "${f}" "${is_template}") ;;
-      tools.md) check_same_tables "${f}" '^## [0-9]+\. ' ;;
-      incidents.md) check_same_tables "${f}" '^## [0-9]+\. Consolidated table' ;;
+      tools.md) check_same_tables "${f}" '^## [0-9]+[.] ' ;;
+      incidents.md) check_same_tables "${f}" '^## [0-9]+[.] Consolidated table' ;;
     esac
   done
 }
