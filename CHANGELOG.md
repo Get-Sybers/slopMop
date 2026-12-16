@@ -28,6 +28,9 @@ All notable changes to this project are recorded in this file. The format follow
   ATT&CK. The readout lists the tools under Findings, the summary counts them, and the new
   column `known` of `files.csv` names those of each file.
 - `tactics.json` files `kekeo` under `T1558` and `responder` under `T1557.001`.
+- `tactics.json` names `katana`, `dalfox` and `bbot` under Discovery and `telnet` under
+  `T1046`. Source: Exaforce, "Inside ARTEX: a technical teardown of an AI pentest tool",
+  26 November 2026.
 - The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
 - Research under `docs/research/`, read from the repositories of the frameworks and from the
   reports of incident responders, each claim with its source and its standing. `cairn`, `artex`

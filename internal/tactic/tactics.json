@@ -35,7 +35,7 @@
       "T1040": ["tcpdump", "tshark", "wireshark", "pfctl", "osascript"],
       "T1046": [
         "nmap", "masscan", "rustscan", "nc", "ncat", "netcat", "curl", "zmap",
-        "naabu", "unicornscan", "hping3"
+        "naabu", "unicornscan", "hping3", "telnet"
       ],
       "T1049": ["netstat", "ss", "get-nettcpconnection"],
       "T1057": ["ps", "top", "htop", "tasklist", "get-process"],
@@ -118,7 +118,8 @@
       "dig", "nslookup", "host", "whois", "mount", "env", "printenv", "getent",
       "service", "enum4linux", "enum4linux-ng", "smbclient", "snmpwalk",
       "nikto", "gobuster", "ffuf", "dirb", "feroxbuster", "wfuzz", "whatweb",
-      "wpscan", "nuclei", "httpx", "subfinder", "amass", "sslscan", "kubectl",
+      "wpscan", "nuclei", "httpx", "subfinder", "amass", "katana", "dalfox",
+      "bbot", "kiterunner", "sslscan", "kubectl",
       "docker", "aws", "az", "gcloud", "bloodhound-python", "ldapdomaindump",
       "get-addomain", "get-adforest", "get-adobject", "get-adsyncconnector",
       "get-adsyncscheduler", "get-adsyncglobalsettings",
