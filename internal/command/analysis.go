@@ -38,7 +38,7 @@ type analysis struct {
 	exposed []exposed
 	// targeted is what the scripts name outright: the accounts, addresses and hosts they aim at.
 	targeted []targeted
-	// intents are the ARTEX intents the files lie in, and intentOf names the one of each path.
+	// intents are the intents the files lie in, and intentOf names the one of each path.
 	intents  []intentRun
 	intentOf map[string]string
 	// named is what each line of evidence a finding keeps names; a line that

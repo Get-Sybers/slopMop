@@ -23,7 +23,7 @@ table is a data file validated at load.**
 | `internal/indicator` | extracts security indicators (IPs, URLs, hashes, CVEs, GUIDs, Microsoft cloud endpoints, OAuth scopes) using `indicators.json` |
 | `internal/assess` | turns what a run found into its impacts and the remediation they call for, using `impacts.json` and `actions.json` |
 | `internal/exposure` | names what the evidence holds that an attacker can use: usernames, email addresses, passwords and other secrets, tenants, SSH keys, API keys, applications, cloud resources, devices and IP addresses, with whose a secret is and what it is for; decodes a token and what base64 holds; says which hosts are a vendor's; no I/O |
-| `internal/intent` | names the ARTEX intent of a path, by the name of the file, its run folder or its session name; no I/O |
+| `internal/intent` | names the intent of a path, by the name of the file, an ARTEX run folder or session name, or a folder, and the frameworks whose form its identifier has; no I/O |
 | `internal/tooling` | names the known attack tooling and grey tooling by the addresses that sign their files, and holds the names a protocol writes as addresses, using `tools.json`; no I/O |
 | `internal/device` | reads how many processors and how much memory the machine has, on Linux, Windows and macOS; changes nothing |
 | `internal/parallel` | runs independent pieces of work on every processor; no I/O |
@@ -76,7 +76,7 @@ standard library alone.
 | `internal/assess/actions.json` | each remediation's name, priority and text, and what triggers it | as for an impact |
 | `internal/exposure/exposures.json` | the services a value can be of, with their hosts; the hosts of vendors that are no target; the claims of a JSON web token that are read; under `placeholder`, what stands where a secret would and is none; and each kind of exposure: its title, its severity, whether it is a secret, an account or a credential, the field names and endings that hold it and the names that end so and do not, the indicator types that are of it, what a value must and must not look like, its patterns, and the order of the columns of its group in the report; under `accounts`, what collecting an account shows by its shape: an activity and its ATT&CK technique for how an account stands on a line, for the account itself, or for an account of a service; and, under `identifiers`, what an identifier that an output holds shows: an activity and its technique for a security identifier of an authority and a relative identifier, or for a name beside its relative identifier, and whether the identifier is of a group | names, titles and severities present and unique; a kind is an account or a credential, not both; a field name is lower-case letters and digits and in one kind; an ending has three characters or more; an indicator type is in one kind and `command` rejects one that `indicators.json` lacks; every expression compiles; a pattern has a group named `value` and a lower-case text a line must hold; a host is lower case and a vendor is listed once; a token names the claims of its owner, its audience and what is shown, or none at all; `command` rejects an order of columns that does not name each column of a group once; `command` rejects a severity that is not `low`, `medium` or `high`; a shape has an activity and a technique, an activity has one technique, a line names where its account stands, and the shape of an identifier names the identifier it finds and a lower-case text its line must hold; `command` rejects an activity that `activities.json` names, and a technique that the catalogue lacks or files under no tactic of `tactics.json` |
 | `internal/tooling/tools.json` | the known tools, each with its name, whether it is grey tooling, its identifier among the software of ATT&CK, the command `tactics.json` files it under, and the addresses that sign its files; and, under `protocols`, the names a protocol writes as addresses | a tool has a name of its own, whatever its case, and addresses; an identifier of ATT&CK is `S` and four digits and is given once; a command is in lower case and is given once; an address is in lower case, of the shape the `Email` indicator finds, and once in its tool; a protocol has a name of its own and names, each an address in lower case, given once and signing no tool; `command` rejects a command that `tactics.json` does not file |
-| `internal/intent/paths.json` | the rules that find an ARTEX intent in a path, in the order they are tried, and the names that are none | a rule has a name of its own and a pattern that compiles with a group named `id` and no group but `id` and `task`; a rejected name is present once |
+| `internal/intent/paths.json` | the rules that find an intent in a path, in the order they are tried, and the names that are none; under `forms`, each framework by its name and the expression its identifiers match | a rule has a name of its own and a pattern that compiles with a group named `id` and no group but `id` and `task`; a rejected name is present once; there is a form, and a form has a name of its own and an expression that compiles, is anchored at the start and at the end of the identifier and has no capturing group |
 | `internal/mitre/catalogue.json` | for ATT&CK and for ATLAS: the version, the tactics, the mitigations with a one-sentence summary, and each technique's name, tactics and mitigations | a version, tactics, techniques and mitigations are present; a technique names only tactics and mitigations that are listed |
 | `internal/mitre/analogues.json` | the ATLAS technique that stands for an ATT&CK technique which no technique of ATLAS refers to | both techniques are in the catalogue; a pair says nothing the catalogue says already, of the technique or of the technique it is a part of, and stands once |
 | `internal/indicator/indicators.json` | indicator types and their regex patterns, with what a match must not follow on its line and what must not follow it | every entry has a type and a pattern; every expression compiles |
@@ -695,11 +695,16 @@ The same pass gathers the targets: what the scripts name outright.
   holds the same value, and `prior` otherwise.
 - Its script lines are quoted as they stand.
 
-## 13. ARTEX intents
+## 13. Intents
 
 ARTEX runs each intent of its plan in a folder of its own, `tasks/<task>/i<number>`, with the
 output of its commands in `cmd-output` below it, and names the worker's session
 `exp<number>-worker-i<number>`. A file may carry the name of its intent in its own name as well.
+Cairn runs on the operator's own infrastructure, so nothing it keeps of an intent stands on a
+victim. What an investigator meets of a Cairn intent is a name a worker made there: Wiz reports
+that on one exposed Cairn host the worker reused the intent identifier in callbacks, DTD files,
+web shells and test accounts (25 November 2026). The rules `file name` and `folder` read such a
+name from a path, as they read one of ARTEX; `run folder` and `session` are ARTEX's alone.
 `intent.Table.Of` reads the intent from a path by the rules of `paths.json`.
 
 - The rules are tried in order: the name of the file, then the run folder under `tasks`, then the
@@ -714,6 +719,16 @@ output of its commands in `cmd-output` below it, and names the worker's session
   they run: the ATT&CK techniques of `activities.json` and of `tactics.json`, and the ATLAS
   techniques section 15 gives them.
 - The intents are ordered by when they began; one without a time comes last.
+- `intent.Table.Classify` names the frameworks whose form an identifier has, by the `forms` of
+  `paths.json`, in their order, and a rejected name has none. ARTEX numbers an intent by a
+  `BIGSERIAL` row and writes the number as it is, so `i7` and `i4028`, never `i0007`. Cairn counts
+  the intents of each project from 1 and pads the count to three digits, so `i001` and `i014`, and
+  `i1000` past 999 (`cairn/src/cairn/server/services.py:36,43-44` of `oritera/Cairn` at
+  `8e7e0ea`). `i014` has the form of Cairn alone, `i42` of ARTEX alone and `i292` of both.
+- The form tells the two apart where it differs and attributes nothing: Wiz calls the pacing of
+  intent identifiers a corroborating signal, not standalone attribution, and advises against
+  alerting on an `i<N>` pattern alone. The timeline writes the form beside the intent, and
+  `intents.csv` in its `form` column.
 
 ## 14. Assessment
 

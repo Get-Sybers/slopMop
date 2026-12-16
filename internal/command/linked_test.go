@@ -312,7 +312,7 @@ func TestACommandShowsItsTechnique(t *testing.T) {
 		t.Errorf("the block lists ssh as a tool, or says no technique was identified:\n%s", timeline)
 	}
 	intents := readFile(t, filepath.Join(saved, "intents.csv"))
-	if !strings.Contains(intents, ",i301,T1021.004,") {
+	if !strings.Contains(intents, `,i301,"ARTEX, Cairn",T1021.004,`) {
 		t.Errorf("intents.csv does not give i301 the technique of ssh:\n%s", intents)
 	}
 	moved, mitigated := false, 0

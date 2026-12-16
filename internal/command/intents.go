@@ -13,10 +13,12 @@ import (
 	"github.com/get-sybers/slopmop/internal/trace"
 )
 
-// intentRun is one ARTEX intent: the files that are its own, the period in
-// which they were made and the techniques they show.
+// intentRun is one intent: the files that are its own, the period in which
+// they were made and the techniques they show.
 type intentRun struct {
 	ref intent.Ref
+	// forms are the frameworks whose form its identifier has.
+	forms []string
 	// from and until are when the first and the last of its files were made.
 	from, until time.Time
 	// timed counts its files that have a time, and recorded those whose time
@@ -56,7 +58,7 @@ func (p pipeline) collectIntents(folder string, steps []trace.Step) ([]intentRun
 		}
 		r := at[ref.ID]
 		if r == nil {
-			r = &intentRun{ref: ref}
+			r = &intentRun{ref: ref, forms: p.intents.Classify(ref.ID)}
 			at[ref.ID] = r
 			runs = append(runs, r)
 		}
@@ -160,7 +162,7 @@ func (w reportRun) intentBlocks() []render.Group {
 				period += " to " + last
 			}
 		}
-		entries[i] = render.Entry{Level: string(r.level), Cells: []string{r.ref.ID, period}}
+		entries[i] = render.Entry{Level: string(r.level), Cells: []string{r.ref.ID, formOf(r.forms), period}}
 		entries[i].Rows, entries[i].Detail = w.block(r.tactics, r.techniques, r.tools, r.hits)
 		files, recorded = files+len(r.files), recorded+r.recorded
 	}
@@ -171,6 +173,19 @@ func (w reportRun) intentBlocks() []render.Group {
 		groups = append(groups, render.Group{Entries: []render.Entry{{Cells: []string{line}}}})
 	}
 	return groups
+}
+
+// formOf says which frameworks write an identifier in its form, which is no
+// sign that one of them was used.
+func formOf(forms []string) string {
+	switch len(forms) {
+	case 0:
+		return "has the form of no framework"
+	case 1:
+		return "has the form of " + forms[0]
+	default:
+		return "has the form of " + strings.Join(forms[:len(forms)-1], ", ") + " and " + forms[len(forms)-1]
+	}
 }
 
 // or is a text, or another where there is none.
@@ -191,6 +206,7 @@ func intentRow(r intentRun, columns []render.Column) ([]render.Value, error) {
 	}
 	cells := map[string]render.Value{
 		"intent":     render.Text(r.ref.ID),
+		"form":       list(r.forms),
 		"task":       render.NotApplicable(),
 		"from":       when(r.from),
 		"until":      when(r.until),

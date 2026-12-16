@@ -63,8 +63,8 @@ hold all of them.
 | Section | Holds |
 | --- | --- |
 | `summary` | the counts |
-| `tactics` | each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers, the files that show it and the ARTEX intents those files are of |
-| `timeline` | what was done, in order of time, as a line of blocks: one for each ARTEX intent `i<number>`, or for each period of files that show the same tactics where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it |
+| `tactics` | each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers, the files that show it and the intents those files are of |
+| `timeline` | what was done, in order of time, as a line of blocks: one for each intent `i<number>`, with the frameworks whose form its identifier has, or for each period of files that show the same tactics where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it |
 | `findings` | each activity, most severe first, with the lines that show it, and each known tool the files hold the addresses of: attack tooling, or grey tooling that administrators use too |
 | `targeted` | the IP addresses, hostnames and email addresses the scripts name outright, without the hosts of vendors that any script reaches for, whether the attacker knew each beforehand, and what each activity acted on: a task with what it runs, an archive, a file |
 | `exposure` | the passwords and other secrets with whose each is and what it is used against, usernames, email addresses, tenants, SSH keys with their hosts, API keys with their services, applications, cloud resources, devices and IP addresses the files hold, and what is of Microsoft 365 and of Google Cloud; a token or a value in base64 is written decoded |
@@ -105,7 +105,7 @@ is.
 | `report.txt` | the report, every section, as plain text |
 | `files.csv` | every file with its whole path, role, size, line count, times, SHA-256 and the known tools it holds the addresses of; a file of an image with its image, its volume and its inode or record |
 | `trace.json` | the timeline |
-| `intents.csv` | the ARTEX intents: the period, the techniques and the files of each |
+| `intents.csv` | the intents: the period, the frameworks whose form the identifier has, the techniques and the files of each |
 | `findings.csv` | the activities, indicators and tactics, each with when it was seen, its lines of evidence and what it names in a column of its kind: addresses, hosts, URLs, shares, accounts, tenants, tasks, files, archives and the rest |
 | `findings.json` | the same findings as JSON |
 | `targeted.json` | what the scripts name outright |

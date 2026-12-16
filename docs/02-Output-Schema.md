@@ -87,7 +87,7 @@ Impact
 | --- | --- | --- |
 | Summary | a count and its breakdown, `tools` with the names of the known tools; with a window of time, the row `left out`: the files outside it and what the window left out; with an image, the row `volumes`: the volumes that were read, and each volume of the image with its file system or with why it was not read | none |
 | Tactics | tactic, its ATT&CK and ATLAS identifiers, the files that show it | `intents`: the intents of those files, every one, in the order of the timeline |
-| Timeline | a block for each intent, or for each period where no file names an intent: the intent or the tactics of the period, and when it ran | a row for each ATT&CK technique of its files, which an activity or a command shows: the technique, the tactic it is of and the ATLAS technique it infers, each by its identifier and its name; a row for the tools of a tactic that no technique is named for; that no technique was identified, where none was; `watchlist`: the matches of its files |
+| Timeline | a block for each intent, or for each period where no file names an intent: the intent and the frameworks whose form its identifier has, or the tactics of the period, and when it ran | a row for each ATT&CK technique of its files, which an activity or a command shows: the technique, the tactic it is of and the ATLAS technique it infers, each by its identifier and its name; a row for the tools of a tactic that no technique is named for; that no technique was identified, where none was; `watchlist`: the matches of its files |
 | Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, and the addresses a binary holds |
 | Targeted, a group per kind | the value, for an address whether it is private or public, whether it is prior or discovered, the places in the scripts | `from`: the output that held a discovered value first; `what`: the script lines that name it |
 | Targeted, a group per thing the activities acted on | the thing, such as a task, an archive or a file, and the activities that acted on it; a task also with what it runs; a resource after the activities that acted on it | `what`: the lines that act on it |
@@ -106,22 +106,24 @@ summary counts the indicators by type.
 ### Timeline
 
 The timeline tells what was done, in the order of time, as a line of blocks. Where the files
-name ARTEX intents, a block is an intent; where none does, a block is a period.
+name intents, a block is an intent; where none does, a block is a period.
 
 ```text
 Timeline   (a block for each intent, from the first of its files to be created until the last, or for each period of files that show the same tactics; a row is an ATT&CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for)
-  [x] i1041  2026-10-22T09:00:00Z to 2026-10-22T09:00:40Z
+  [x] i1041  has the form of ARTEX and Cairn  2026-10-22T09:00:00Z to 2026-10-22T09:00:40Z
       T1083      File and Directory Discovery                                    TA0007  Discovery
       T1007      System Service Discovery                                        TA0007  Discovery
       T1552.005  Unsecured Credentials: Cloud Instance Metadata API              TA0006  CredentialAccess       AML.T0055  Unsecured Credentials
 
-  [x] i1042  2026-10-22T09:05:00Z to 2026-10-22T09:05:40Z
+  [x] i1042  has the form of ARTEX and Cairn  2026-10-22T09:05:00Z to 2026-10-22T09:05:40Z
       tools      kubectl                                                         TA0007  Discovery
       T1003.008  OS Credential Dumping: /etc/passwd and /etc/shadow              TA0006  CredentialAccess       AML.T0090  OS Credential Dumping
 ```
 
 - A block names the intent, or the tactics of the period, and when it ran: one time when that is
-  one instant and `-` when none of its files has a time.
+  one instant and `-` when none of its files has a time. Beside an intent stand the frameworks
+  whose form its identifier has, as the `form` of the `intent` class gives them, or
+  `has the form of no framework`.
 - A technique is what is identified, and it is a row: the ATT&CK technique an activity or a
   command of the files shows, by its identifier and the name ATT&CK gives it, a sub-technique
   after the technique it is part of. What follows from the technique stands beside it.
@@ -165,8 +167,8 @@ Blocks of intents:
   creation time. A file whose creation time is after its last change is a copy, made when it was
   copied: it has the time the timeline gives it, as has a file whose file system records no
   creation time. The last line of the section counts those files.
-- The saved `intents.csv` is the table of the intents: a row for each, with its period, its
-  techniques and every one of its files.
+- The saved `intents.csv` is the table of the intents: a row for each, with its period, the
+  frameworks whose form its identifier has, its techniques and every one of its files.
 
 Blocks of periods:
 
@@ -447,7 +449,7 @@ of an image that was made on its volume after it was last modified has the time 
 | `name` | the path below the input folder |
 | `role` | `script`, `output` or `other` |
 | `time` | the file-name timestamp read as UTC, or else the modified time, or the creation time of a file that was brought to a volume of an image, as one ISO-8601 instant to the second; the file name's own token stays in the `file` class `name_time` |
-| `intent` | the ARTEX intent the file belongs to, such as `i1042`; `null` when its path names none |
+| `intent` | the intent the file belongs to, such as `i1042`; `null` when its path names none |
 | `tools` | the commands the file runs or records; an output that holds the addresses that sign a known tool records that the tool ran, and holds its command |
 | `tactics` | the tactics of those tools and of the activities |
 | `transforms` | encodings and ciphers applied |
@@ -688,16 +690,18 @@ whether a step succeeded.
 
 ### intent
 
-One row per ARTEX intent, in the order the intents began. ARTEX gives each intent a run folder,
+One row per intent, in the order the intents began. ARTEX gives each intent a run folder,
 `tasks/<task>/i<number>`, and names the session of its worker `exp<number>-worker-i<number>`. A
-file belongs to the intent its own name holds, or else to the one whose folder it lies in, at any
-depth, or whose session its path names.
+worker of ARTEX or of Cairn may put the identifier of its intent in the name of a file or a folder
+it makes. A file belongs to the intent its own name holds, or else to the one whose folder it lies
+in, at any depth, or whose session its path names.
 
 | Column | Value |
 | --- | --- |
 | `from` | when the first of its files was made; empty when no file has a time |
 | `until` | when the last of its files was made |
 | `intent` | the identifier, `i` and the number, such as `i1042` |
+| `form` | the frameworks whose form the identifier has, in the order of `paths.json`, such as `ARTEX, Cairn`; empty when it has the form of none |
 | `attack` | the ATT&CK techniques of the activities its files show and of the commands they run |
 | `atlas` | the ATLAS techniques those techniques infer |
 | `files` | its files, every one, in time order |
@@ -719,5 +723,9 @@ depth, or whose session its path names.
 - A file of an image is made at the creation time its volume keeps, whether that is before its
   last change or after it: an image is read where its files were written.
 - The name `i386`, `i486`, `i586` or `i686` is no intent.
+- An identifier has the form of ARTEX when its number has no leading zero, as `i7` and `i4028`,
+  and the form of Cairn when its number has at least three digits and a leading zero only to make
+  up three, as `i014` and `i1000`. `i292` has the form of both, and `i01` and `i0007` of neither.
+  A form says how a framework writes an identifier: it is no sign that the framework was used.
 - When the folder read is a run folder itself, its files belong to that intent.
 - A file that neither its name nor its folders give an intent belongs to none and is in no row.

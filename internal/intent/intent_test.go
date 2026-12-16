@@ -1,6 +1,7 @@
 package intent
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -26,6 +27,8 @@ func TestOf(t *testing.T) {
 		{"a session before a folder", "i4/exp3-worker-i77.jsonl", Ref{ID: "i77"}, true},
 		{"no intent", "stage/20261022_090000_step01_recon.sh", Ref{}, false},
 		{"a file name that is the intent", "notes/i1042.txt", Ref{ID: "i1042"}, true},
+		{"a file name padded as Cairn pads", "var/www/html/i014.php", Ref{ID: "i014"}, true},
+		{"a folder padded as Cairn pads", "srv/i007/a.dtd", Ref{ID: "i007"}, true},
 		{"a file name that begins with the intent", "out/i1042_scan.sh", Ref{ID: "i1042"}, true},
 		{"a file name that ends with the intent", "out/scan-i1042", Ref{ID: "i1042"}, true},
 		{"a file name with the intent inside", "out/cmd.i1042.stdout.txt", Ref{ID: "i1042"}, true},
@@ -55,10 +58,11 @@ func TestOf(t *testing.T) {
 }
 
 func TestDecodeRejects(t *testing.T) {
+	const forms = `, "forms": [{"name": "A", "pattern": "^i[0-9]+$"}]`
 	for _, tt := range []struct{ name, doc, want string }{
 		{"not JSON", `{`, "paths.json:"},
 		{"an unknown field", `{"rules": [{"name": "a", "pattern": "(?P<id>i)", "extra": 1}]}`, "unknown field"},
-		{"trailing data", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}]} {}`, "trailing data"},
+		{"trailing data", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}]` + forms + `} {}`, "trailing data"},
 		{"no rules", `{"rules": []}`, "no rules"},
 		{"a rule without a name", `{"rules": [{"name": "", "pattern": "(?P<id>i)"}]}`, "empty or used twice"},
 		{"a name twice", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}, {"name": "a", "pattern": "(?P<id>j)"}]}`, "empty or used twice"},
@@ -67,10 +71,65 @@ func TestDecodeRejects(t *testing.T) {
 		{"an unknown group", `{"rules": [{"name": "a", "pattern": "(?P<id>i)(?P<run>r)"}]}`, `names the group "run"`},
 		{"an empty rejected name", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "reject": [""]}`, "empty or listed twice"},
 		{"a rejected name twice", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "reject": ["i1", "i1"]}`, "empty or listed twice"},
+		{"no forms", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}]}`, "no forms"},
+		{"a form without a name", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "forms": [{"name": "", "pattern": "^i$"}]}`, `the form name "" is empty or used twice`},
+		{"a form name twice", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "forms": [{"name": "A", "pattern": "^i$"}, {"name": "A", "pattern": "^j$"}]}`, `the form name "A" is empty or used twice`},
+		{"a form that does not compile", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "forms": [{"name": "A", "pattern": "^i[$"}]}`, "the form of A:"},
+		{"a form open at its start", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "forms": [{"name": "A", "pattern": "i[0-9]+$"}]}`, "not anchored at both ends"},
+		{"a form open at its end", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "forms": [{"name": "A", "pattern": "^i[0-9]+"}]}`, "not anchored at both ends"},
+		{"a form anchored in one branch", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "forms": [{"name": "A", "pattern": "^i1$|i2"}]}`, "not anchored at both ends"},
+		{"a form anchored at lines", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "forms": [{"name": "A", "pattern": "(?m)^i[0-9]+$"}]}`, "not anchored at both ends"},
+		{"a form with a group", `{"rules": [{"name": "a", "pattern": "(?P<id>i)"}], "forms": [{"name": "A", "pattern": "^i([0-9]+)$"}]}`, "the form of A has a group"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if _, err := decode([]byte(tt.doc)); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("decode error = %v, want one containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// Cairn pads its counter to three digits and ARTEX writes its row number as
+// it is, so a name has the form of one of them, of both or of neither.
+func TestClassify(t *testing.T) {
+	table, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		id   string
+		want []string
+	}{
+		{"i001", []string{"Cairn"}},
+		{"i014", []string{"Cairn"}},
+		{"i099", []string{"Cairn"}},
+		{"i7", []string{"ARTEX"}},
+		{"i42", []string{"ARTEX"}},
+		{"i100", []string{"ARTEX", "Cairn"}},
+		{"i292", []string{"ARTEX", "Cairn"}},
+		{"i999", []string{"ARTEX", "Cairn"}},
+		{"i1000", []string{"ARTEX", "Cairn"}},
+		{"i4028", []string{"ARTEX", "Cairn"}},
+		{"i808807", []string{"ARTEX", "Cairn"}},
+		{"i1234567890123456789", []string{"ARTEX", "Cairn"}},
+		{"i000", nil},
+		{"i0", nil},
+		{"i01", nil},
+		{"i0007", nil},
+		{"i0100", nil},
+		{"i386", nil},
+		{"i486", nil},
+		{"i586", nil},
+		{"i686", nil},
+		{"i12345678901234567890", nil},
+		{"I014", nil},
+		{"i014a", nil},
+		{"xi014", nil},
+		{"", nil},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			if got := table.Classify(tt.id); !slices.Equal(got, tt.want) {
+				t.Errorf("Classify(%q) = %q, want %q", tt.id, got, tt.want)
 			}
 		})
 	}
