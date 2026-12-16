@@ -45,7 +45,7 @@ func (t Table) onePass(before map[string]*regexp.Regexp, text string) []Match {
 			if rx := before[p.typ]; rx != nil && rx.MatchString(leading(text, loc[0])) {
 				continue
 			}
-			if val := text[loc[0]:loc[1]]; !seen[val] {
+			if val := p.valueOf(text[loc[0]:loc[1]]); !seen[val] {
 				seen[val] = true
 				matches = append(matches, Match{Type: p.typ, Value: val, Start: loc[0]})
 			}
@@ -96,7 +96,7 @@ func TestEveryPatternNamesItsPlaces(t *testing.T) {
 		"AWSKey": "kia sia", "PrivateKey": "-----begin ", "EncodedCommand": "-enc",
 		"Email": "shape", "IPv4": "shape", "Domain": "shape", "GUID": "shape", "MD5": "shape",
 		"SHA1": "shape", "SHA256": "shape", "Base64Blob": "shape",
-		"UserAgent": "shape",
+		"UserAgent": "user-agent:",
 	} {
 		if got[typ] != want {
 			t.Errorf("%s is found by %q, want %q", typ, got[typ], want)

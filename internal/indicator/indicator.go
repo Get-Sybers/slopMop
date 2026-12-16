@@ -28,6 +28,10 @@ type entry struct {
 	// NotPrecededBy is the same for the text that ends where the match
 	// begins, on its line: what says the match is something else.
 	NotPrecededBy string `json:"not_preceded_by,omitempty"`
+	// ValueGroup selects a capture group as the indicator value instead
+	// of the full match. The pattern includes surrounding context for
+	// sift, and the group holds what matters to the investigator.
+	ValueGroup int `json:"value_group,omitempty"`
 }
 
 // Match is one indicator found in a text.
@@ -56,6 +60,8 @@ type compiled struct {
 	// the texts its places are found by; with none, its shape finds them.
 	plan sift.Plan
 	rare []string
+	// valueGroup, when set, picks a capture group as the value.
+	valueGroup int
 }
 
 // LoadPatterns decodes indicators.json and compiles each pattern.
@@ -88,7 +94,10 @@ func LoadPatterns() (Table, error) {
 		if err != nil {
 			return Table{}, fmt.Errorf("indicators.json[%d] %s: %w", i, e.Type, err)
 		}
-		patterns[i] = compiled{typ: e.Type, rx: rx, plan: plan, rare: plan.Rare()}
+		if e.ValueGroup < 0 || e.ValueGroup > rx.NumSubexp() {
+			return Table{}, fmt.Errorf("indicators.json[%d] %s: value_group %d out of range (pattern has %d groups)", i, e.Type, e.ValueGroup, rx.NumSubexp())
+		}
+		patterns[i] = compiled{typ: e.Type, rx: rx, plan: plan, rare: plan.Rare(), valueGroup: e.ValueGroup}
 		if e.NotFollowedBy != "" {
 			na, err := regexp.Compile(`^(?:` + e.NotFollowedBy + `)`)
 			if err != nil {
@@ -285,7 +294,7 @@ func (t Table) Extract(text string) []Match {
 		p := t.patterns[s.pattern]
 		for _, loc := range found[n] {
 			start, end := loc[0], loc[1]
-			val := text[start:end]
+			val := p.valueOf(text[start:end])
 			// A value already kept is not looked at again, whatever stands around it.
 			if seen[val] {
 				continue
@@ -304,6 +313,21 @@ func (t Table) Extract(text string) []Match {
 	}
 	sort.Slice(matches, func(i, j int) bool { return matches[i].Start < matches[j].Start })
 	return matches
+}
+
+// valueOf returns the indicator value from a matched stretch. When the
+// pattern selects a capture group, the group is extracted by re-running
+// the expression on the matched text; otherwise the full match is the value.
+func (p compiled) valueOf(matched string) string {
+	if p.valueGroup == 0 {
+		return matched
+	}
+	sub := p.rx.FindStringSubmatchIndex(matched)
+	g := 2 * p.valueGroup
+	if sub != nil && g+1 < len(sub) && sub[g] >= 0 {
+		return matched[sub[g]:sub[g+1]]
+	}
+	return matched
 }
 
 // behind is how many bytes before a match are read for what it must not follow.

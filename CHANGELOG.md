@@ -35,8 +35,11 @@ All notable changes to this project are recorded in this file. The format follow
   Source: the same article.
 - `tools.json` names bbot (Black Lantern Security), chisel (grey), Frida (grey) and sqlmap by
   the addresses that sign their files. Source: each project's public repository.
-- `indicators.json` extracts `UserAgent` product tokens (name/version). Source: ARTEX and
-  ThreatDefence user-agent feeds.
+- `indicators.json` extracts `UserAgent` product tokens where a user agent stands: after
+  `User-Agent:` in headers, after `-A` in curl, after `--user-agent` in tool options, and in
+  the `userAgent` field of CloudTrail records. A `value_group` field on an indicator entry
+  selects a capture group as the value, so the pattern includes context for sift and the
+  value holds the product token alone. Source: ARTEX and ThreatDefence user-agent feeds.
 - `activities.json` detects `BbotPassiveRecon` (T1018), `BbotActiveScan` (T1046),
   `NucleiVulnerabilityScan` (T1046) and `ApiEndpointHarvest` (T1046). Each extracts the
   target, scan name and preset or severity from the command line. Source: ARTEX skill

@@ -46,9 +46,10 @@ func TestExtract(t *testing.T) {
 		{"scope two parts", "Mail.Send", "OAuthScope", "Mail.Send"},
 		{"scope qualifier", "RoleManagement.ReadWrite.Directory", "OAuthScope", "RoleManagement.ReadWrite.Directory"},
 		{"scope offline", "openid offline_access", "OAuthScope", "offline_access"},
-		{"user agent in curl", `curl -A "artex-pentest/1.0" https://target.example.com`, "UserAgent", "artex-pentest/1.0"},
-		{"user agent bare", "norma/0.4", "UserAgent", "norma/0.4"},
-		{"user agent tool", "httpx/1.3.7", "UserAgent", "httpx/1.3.7"},
+		{"user agent header", "User-Agent: artex-pentest/1.0\r\n", "UserAgent", "artex-pentest/1.0"},
+		{"user agent curl -A", `curl -A "artex-pentest/1.0" https://target.example.com`, "UserAgent", "artex-pentest/1.0"},
+		{"user agent --user-agent", `wget --user-agent="nuclei/3.1.0" http://t.example`, "UserAgent", "nuclei/3.1.0"},
+		{"user agent cloudtrail", `"userAgent": "httpx/1.3.7"`, "UserAgent", "httpx/1.3.7"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -183,12 +184,21 @@ func TestExtractBoundaries(t *testing.T) {
 		{"scope member chain", "Mail.Read.Length", "OAuthScope", nil},
 		{"scope lower case", "$user.read", "OAuthScope", nil},
 		{"scope list", "User.Read.All,Mail.ReadWrite", "OAuthScope", []string{"User.Read.All", "Mail.ReadWrite"}},
-		{"user agent in curl", `curl -A "artex-pentest/1.0"`, "UserAgent", []string{"artex-pentest/1.0"}},
-		{"user agent bare", "norma/0.4 output", "UserAgent", []string{"norma/0.4"}},
-		{"user agent tool versions", "httpx/1.3.7 nuclei/3.1.0", "UserAgent", []string{"httpx/1.3.7", "nuclei/3.1.0"}},
+		{"user agent header", "User-Agent: artex-pentest/1.0\r\n", "UserAgent", []string{"artex-pentest/1.0"}},
+		{"user agent header lowercase", "user-agent: norma/0.4\r\n", "UserAgent", []string{"norma/0.4"}},
+		{"user agent curl -v output", "> User-Agent: httpx/1.3.7\r\n", "UserAgent", []string{"httpx/1.3.7"}},
+		{"user agent -H argument", `curl -H "User-Agent: nuclei/3.1.0" http://t.example`, "UserAgent", []string{"nuclei/3.1.0"}},
+		{"user agent curl -A", `curl -A "artex-pentest/1.0" http://t.example`, "UserAgent", []string{"artex-pentest/1.0"}},
+		{"user agent curl -A bare", `curl -A artex-pentest/1.0 http://t.example`, "UserAgent", []string{"artex-pentest/1.0"}},
+		{"user agent --user-agent equals", `wget --user-agent="nuclei/3.1.0" http://t.example`, "UserAgent", []string{"nuclei/3.1.0"}},
+		{"user agent --user-agent space", `httpx --user-agent 'norma/0.4' -l hosts.txt`, "UserAgent", []string{"norma/0.4"}},
+		{"user agent cloudtrail", `"userAgent": "artex-pentest/1.0"`, "UserAgent", []string{"artex-pentest/1.0"}},
+		{"user agent not bare", "norma/0.4 output", "UserAgent", nil},
+		{"user agent not bare tool", "httpx/1.3.7 nuclei/3.1.0", "UserAgent", nil},
+		{"user agent not server header", "Server: nginx/1.24.0\r\n", "UserAgent", nil},
+		{"user agent not x-powered-by", "X-Powered-By: Express/4.18.2\r\n", "UserAgent", nil},
+		{"user agent not prose", "We use go/1.22 and node/22 for the build.", "UserAgent", nil},
 		{"user agent not a path", "/usr/lib/go/1.22", "UserAgent", nil},
-		{"user agent not a bare version", "version 1.2.3", "UserAgent", nil},
-		{"user agent one letter name", "x/1.0", "UserAgent", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
