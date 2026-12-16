@@ -37,10 +37,6 @@ All notable changes to this project are recorded in this file. The format follow
   the addresses that sign their files. Source: each project's public repository.
 - `indicators.json` extracts `UserAgent` product tokens (name/version). Source: ARTEX and
   ThreatDefence user-agent feeds.
-- `activities.json` detects `InterceptingProxyCertificateInstall`: a CA trust-store override
-  (`SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`,
-  `NODE_EXTRA_CA_CERTS`) pointing at a mitmproxy certificate. Filed under DefenseImpairment
-  T1553.004 (Install Root Certificate). Source: ARTEX operator-host indicators.
 - `activities.json` detects `BbotPassiveRecon` (T1018), `BbotActiveScan` (T1046),
   `NucleiVulnerabilityScan` (T1046) and `ApiEndpointHarvest` (T1046). Each extracts the
   target, scan name and preset or severity from the command line. Source: ARTEX skill
