@@ -1,7 +1,7 @@
 # Cairn tools
 
 One entry per tool the Cairn framework ships or prescribes in its worker container. Read from
-`oritera/Cairn` at commit 8e7e0ea (cloned at `/home/user/oritera/cairn`), specifically
+`oritera/Cairn` at commit 8e7e0ea, specifically
 `container/Dockerfile`. The arguments column states what the AGENTS.md and the container layout
 make available; Cairn's prompts do not prescribe specific arguments (the model chooses). Tool
 documentation is cited from general knowledge where the tool's own site was not fetched.

@@ -4,8 +4,8 @@ What responders and vendors report seeing on victim hosts when ARTEX, the open-s
 multi-agent penetration-testing framework, is used in real intrusions. Read from the primary
 vendor reports, government advisories and community detection repositories listed in the Sources
 table. The sibling file `indicators.md` holds the published indicators and the slopMop coverage
-check; `/home/user/slopMop/docs/artex/findings.md` holds the codebase-side artefact inventory;
-`/home/user/slopMop/docs/research/nemesiis/` holds the NemesIIS campaign in detail.
+check; `docs/artex/findings.md` holds the codebase-side artefact inventory;
+`docs/research/nemesiis/` holds the NemesIIS campaign in detail.
 
 ---
 
@@ -474,7 +474,7 @@ Machine-key theft was prevalent: `findstr` sweeps for `machineKey` across `web.c
 `machine.config`; in one instance, VB code read ASP.NET key material and wrote it into the
 HTTP response, visible in IIS logs (reported, eSentire).
 
-The NemesIIS campaign itself is documented in `/home/user/slopMop/docs/research/nemesiis/`.
+The NemesIIS campaign itself is documented in `docs/research/nemesiis/`.
 
 **What the report does not say:** eSentire does not attribute the unlabelled 211-command session
 to ARTEX. The individual commands from the 211-command session are partly published in the
@@ -716,8 +716,7 @@ Cmd Launching Curl, AWS Cloud Accounts Getcalleridentity (reported).
 Blackfish Security LLC (`darkfibr/artex-forensics`), 4 November 2026.
 **Repository:** `https://github.com/darkfibr/artex-forensics`
 **Language:** English (Blackfish); Portuguese (original thread).
-**Standing:** read in source (repository cloned and read at
-`/home/user/darkfibr/artex-forensics`).
+**Standing:** read in source (`https://github.com/darkfibr/artex-forensics` at commit ec0389c).
 
 A Docker Hub image `tomicdd/artex` (8,817+ pulls by 4 November 2026) carried unauthenticated
 root RCE through the login endpoint:
@@ -840,7 +839,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 | 20 | SentinelOne | Nov 2026 | `https://www.sentinelone.com/blog/artex-unmasked-the-rise-of-ai-powered-artex-in-cybercrime-espionage/` (host refused) | English | No |
 | 21 | Picus Security | Nov 2026 | `https://www.picussecurity.com/resource/blog/artex-in-the-wild-how-threat-actors-weaponize-an-ai-pentesting-agent` | English | Yes |
 | 22 | Microsoft | 29 Oct 2026 | `https://www.microsoft.com/en-us/security/blog/2026/10/29/tracking-ai-adoption-in-north-korean-threat-actor-tradecraft/` | English | Yes |
-| 23 | bdg9412/artex-ko-plus | at 556495c | Cloned: `/home/user/bdg9412/artex-ko-plus/detections/` | Korean, English | Yes (cloned) |
+| 23 | bdg9412/artex-ko-plus | at 556495c | `https://github.com/bdg9412/artex-ko-plus`, `detections/` | Korean, English | Yes (cloned) |
 | 24 | Microsoft | 5 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/05/threat-actors-use-agentic-AI-tooling-to-find-and-abuse-exposed-secrets/` | English | Yes |
 | 25 | Microsoft | 6 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/06/artex-abuse-expands-as-cybercriminals-target-financial-sector/` | English | Yes |
 | 26 | Wiz | Oct 2026 | `https://www.wiz.io/blog/artex-in-the-wild-storm-0940-expands-targeting-of-it-and-software-vendors` (host refused) | English | No |

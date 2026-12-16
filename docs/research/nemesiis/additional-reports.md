@@ -16,7 +16,7 @@ that `campaign.md` does not already hold.
 **Standing:** reported (Huntress; read in full).
 
 This post is primarily about ARTEX behavioural indicators (recorded in full in
-`/home/user/slopMop/docs/research/artex/additional-reports.md` section 1). It
+`docs/research/artex/additional-reports.md` section 1). It
 does not describe NemesIIS exploitation specifically, but several of its incidents
 occurred during the NemesIIS campaign window (November–December 2026) and the
 behavioural markers it documents (leaked intent IDs, `zz` prefixes, `artx` file
@@ -36,7 +36,7 @@ No new NemesIIS-specific artefacts beyond what `campaign.md` records.
 
 This post covers the Storm-0940 / ConnectWise supply-chain compromise, which predates
 NemesIIS (October 2026). It does not describe NemesIIS exploitation. Recorded in
-`/home/user/slopMop/docs/research/artex/additional-reports.md` section 2.
+`docs/research/artex/additional-reports.md` section 2.
 
 ---
 

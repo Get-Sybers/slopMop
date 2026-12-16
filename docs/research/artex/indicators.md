@@ -203,8 +203,7 @@ when present alongside other suspicious activity:
 
 ## 4. Result of the `darkfibr/artex-forensics` check
 
-The repository `darkfibr/artex-forensics` exists on GitHub and is cloned at
-`/home/user/darkfibr/artex-forensics`. It is a static-analysis forensic package by Blackfish
+The repository `darkfibr/artex-forensics` exists on GitHub (read at commit ec0389c). It is a static-analysis forensic package by Blackfish
 Security LLC, published 4 November 2026 under CC-BY-4.0 (analysis) and MIT (code).
 
 **What it documents:** a backdoored Docker Hub image `tomicdd/artex` carrying unauthenticated
@@ -312,8 +311,8 @@ Same as `incidents.md` Sources table, plus:
 | G | slopMop | `internal/parse/decode.go` (grepped) | -- |
 | H | slopMop | `internal/parse/audit.go` (grepped) | -- |
 | I | slopMop | `docs/artex/findings.md` | -- |
-| J | darkfibr/artex-forensics | `/home/user/darkfibr/artex-forensics/` (cloned) | English |
-| K | bdg9412/artex-ko-plus | `/home/user/bdg9412/artex-ko-plus/detections/` (cloned) | Korean, English |
+| J | darkfibr/artex-forensics | `https://github.com/darkfibr/artex-forensics` | English |
+| K | bdg9412/artex-ko-plus | `https://github.com/bdg9412/artex-ko-plus`, `detections/` | Korean, English |
 | L | slopMop | `internal/exposure/exposures.json` (grepped) | -- |
 | M | slopMop | `internal/parse/bash.go` (grepped) | -- |
 | N | slopMop | `internal/parse/python.go` (grepped) | -- |

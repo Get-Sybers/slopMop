@@ -64,7 +64,7 @@ Huntress notes that intent IDs are sequence numbers that agentic offensive frame
 No Cairn-specific incidents, indicators or commands are published by Huntress.
 
 The full Huntress report on ARTEX behavioural indicators is recorded in
-`/home/user/slopMop/docs/research/artex/additional-reports.md` section 1.
+`docs/research/artex/additional-reports.md` section 1.
 
 ---
 

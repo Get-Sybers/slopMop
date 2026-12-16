@@ -2,7 +2,7 @@
 
 What the Cairn framework is built to make an agent do to a target, how work is decomposed and
 dispatched, the environment a worker runs in, and the quirks that identify it. Read from
-`oritera/Cairn` at commit 8e7e0ea (cloned at `/home/user/oritera/cairn`), as data; nothing in it
+`oritera/Cairn` at commit 8e7e0ea, as data; nothing in it
 was run.
 
 Cairn (AGPL-3.0, by oritera / le1xia0) is a Python framework that casts penetration testing as a

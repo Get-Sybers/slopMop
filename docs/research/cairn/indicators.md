@@ -5,7 +5,7 @@ repositories for the Cairn penetration-testing framework (`oritera/Cairn`). Read
 the primary reports of Unit 42, Amazon Threat Intelligence, Zscaler ThreatLabz, Elastic
 Security Labs, GTIG, JPCERT/CC and the Cloud Security Alliance, from the
 `ThreatDefence/agentic-attack-detections` indicator set, and from the Cairn repository
-at `/home/user/oritera/cairn` (commit 8e7e0ea).
+`oritera/Cairn` at commit 8e7e0ea.
 
 
 ## 1. Framework indicators (identify Cairn as a platform)
@@ -231,7 +231,7 @@ and residential proxies are also used.
 ## 5. What slopMop reads and does not read
 
 Checked against the data tables and parsers in the slopMop repository at
-`/home/user/slopMop/internal/`.
+`internal/`.
 
 ### What slopMop reads that the Cairn incidents produce
 
@@ -331,7 +331,7 @@ main gaps are:
 | 8 | GTIG / Mandiant | 2026-10-30 | <https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks> | yes |
 | 9 | Elastic Security Labs | 2026-11-13 | <https://www.elastic.co/security-labs/threat-command/agentic-offensive-frameworks-detection-artex> | yes |
 | 10 | Cloud Security Alliance | 2026-10-21 | <https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/> | yes |
-| 11 | Cairn repository | commit 8e7e0ea | `/home/user/oritera/cairn` | read in source |
+| 11 | Cairn repository | commit 8e7e0ea | `https://github.com/oritera/Cairn` | read in source |
 | 12 | Safe Security | — | <https://safe.security/resources/blog/cve-2026-133968-unauthenticated-path-traversal-to-code-execution-in-monai-label/> | secondary (CVE detail) |
 | 13 | ZeroPath | — | <https://zeropath.com/blog/cve-2026-133968-monai-label-path-traversal-rce> | secondary (CVE detail) |
 | 14 | Corgea | — | <https://corgea.com/research/cve-2026-133968-monai-label-datastore-path-traversal-cairn-zero-day-november-2026> | secondary (CVE detail) |

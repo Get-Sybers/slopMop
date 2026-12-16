@@ -1,7 +1,7 @@
 # Cairn stages
 
 Stage-by-stage account of what the Cairn framework directs a worker to do on and against
-targets. Read from `oritera/Cairn` at commit 8e7e0ea (cloned at `/home/user/oritera/cairn`), as
+targets. Read from `oritera/Cairn` at commit 8e7e0ea, as
 data; nothing in it was run. Cairn's prompts are domain-generic: they do not prescribe specific
 techniques or tools. The stages below are reconstructed from the container's installed tooling,
 the AGENTS.md instructions, the PoC and knowledge repositories, and the framework's design for
