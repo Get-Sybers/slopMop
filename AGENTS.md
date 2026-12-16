@@ -22,6 +22,10 @@ Read this before changing anything. These rules bind every contributor and every
    infrastructure, which an investigator never holds. Of Cairn, only what is visible on the
    victim's machine is an input: what a worker left there and what the web-server log records.
    Nothing that exists only on the host that runs Cairn is an input, a fixture or a pattern.
+7. **slopMop traces; it raises no alert.** It explains evidence after the fact: what was done, in
+   what order and to what. It is no detection tool, and what it names in a line is an activity.
+8. **A web-server log takes the time of each entry, never that of its file.** Everything else that
+   is a file takes the time of the file, and no line of it has a time of its own.
 
 ## Before a commit
 

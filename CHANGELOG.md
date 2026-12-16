@@ -8,11 +8,13 @@ All notable changes to this project are recorded in this file. The format follow
 
 ### Added
 
-- `AGENTS.md` states two rules. slopMop follows what a framework leaves behind, the scripts, the
+- `AGENTS.md` states four rules. slopMop follows what a framework leaves behind, the scripts, the
   outputs and quirks such as an intent identifier, and no change adds a reader of an event log,
   an audit trail or the record of a sensor; a web-server log is the one exception. A framework is
   read from where an investigator stands: Cairn runs on the attacker's own infrastructure, so
-  only what a worker left on the victim and what the web-server log records is an input.
+  only what a worker left on the victim and what the web-server log records is an input. slopMop
+  traces and raises no alert. A web-server log takes the time of each entry, never that of its
+  file, and everything else that is a file takes the time of the file.
 - A web-server log is read by its requests. `internal/weblog` reads the W3C extended format of
   IIS and the common and combined formats of httpd and nginx, decodes each request once and
   writes it on one line: its time in UTC, the client, the method, the status and the target. A
