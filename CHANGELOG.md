@@ -12,6 +12,11 @@ All notable changes to this project are recorded in this file. The format follow
   memory, captures and folders of cases; secrets and per-user settings; and what
   `scripts/mitre.py` reads and runs with.
 
+### Fixed
+
+- The structural lint sorts in byte order whatever the locale of the host. Under `en_AU.UTF-8`
+  its own test, `make structlint-test`, failed.
+
 ## [0.6.5] - 2026-11-19
 
 ### Added

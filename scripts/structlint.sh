@@ -2,6 +2,8 @@
 # Structural lint: the rules of the Go standard and of AGENTS.md that a
 # compiler or golangci-lint does not check. Usage: structlint.sh [root]
 set -euo pipefail
+# Byte order, so the report is the same whatever the locale of the host.
+export LC_ALL=C
 
 cd "${1:-"$(dirname "$0")/.."}"
 
