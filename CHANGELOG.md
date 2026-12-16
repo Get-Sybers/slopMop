@@ -6,6 +6,8 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-17
+
 ### Added
 
 - A known tool is named by the addresses that sign its files. `internal/tooling/tools.json`
