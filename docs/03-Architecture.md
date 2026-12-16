@@ -860,7 +860,7 @@ fixtures of gomount are built with: the first with `mke2fs` and `debugfs` of e2f
 with `mkntfs` and `ntfscp` of ntfs-3g. `evidencetest.Image` unpacks an image for a test, and
 `evidencetest.Disk` puts volumes behind a master boot record, so that a test has a disk with a
 volume of no file system and one that is damaged. A test makes a collection of UAC as a tar, a
-gzipped tar and a zip. `lvm.img.gz` is the fixture of that name of gomount 0.4.0,
+gzipped tar and a zip. `lvm.img.gz` is the fixture of that name of gomount 0.4.1,
 `fsx/testdata/lvm.img.gz`, copied byte for byte: a disk with the volume group `vg0`, whose logical
 volume `root` holds an ext4 file system and whose `stripey` holds none.
 

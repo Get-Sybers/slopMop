@@ -138,6 +138,7 @@ Licence: MIT. The text is in [LICENSE](LICENSE).
 `internal/mitre/catalogue.json` is derived from MITRE ATT&CK and MITRE ATLAS. Their licences are
 beside it, in `LICENSE-ATTACK.txt` and `LICENSE-ATLAS.txt`.
 
-The binary links [gomount](https://github.com/Get-Sybers/gomount) and what gomount reads an image
-with, among it go-ntfs and go-ewf of Velocidex, which are under the Apache License 2.0. `go.mod`
-lists each module.
+The binary links [gomount](https://github.com/Get-Sybers/gomount), which is under the MIT licence,
+and what gomount reads an image with, among it go-ntfs and go-ewf of Velocidex, which are under the
+Apache License 2.0. gomount holds code of other projects, whose licences are in its
+`THIRD_PARTY_NOTICES.md`. `go.mod` lists each module.

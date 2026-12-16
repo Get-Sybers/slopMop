@@ -46,7 +46,7 @@ All notable changes to this project are recorded in this file. The format follow
   definitions for bbot-recon, nuclei-scan and api-recon.
 - The fixture `tooling`: what an agent left on a Windows host and a Linux host it reached.
 - `-m <image>` reads the folder from a disk image or from the archive of a UAC collection, through
-  [gomount](https://github.com/Get-Sybers/gomount) 0.4.0, in the process of the run: the image is
+  [gomount](https://github.com/Get-Sybers/gomount) 0.4.1, in the process of the run: the image is
   opened read-only, nothing is mounted and no privilege is asked for. Every other option,
   the verb and the sections are as they were. E01, raw, VMDK, VHDX, VHD, QCOW2, VDI, DMG and
   sparse images are read, with NTFS, ext2 to ext4, XFS, vfat, APFS and HFS+ in their partitions,
@@ -89,7 +89,8 @@ All notable changes to this project are recorded in this file. The format follow
 
 - The module has a dependency: gomount, and through it go-ntfs and go-ewf of Velocidex. The
   packages of gomount that mount, and go-fuse with them, are not linked, and the build stays
-  `CGO_ENABLED=0` on every platform `make cross` builds for.
+  `CGO_ENABLED=0` on every platform `make cross` builds for. gomount is under the MIT licence
+  from 0.4.1 on, which is the version the module requires.
 - `files.csv` has five more columns, which are empty for a file of a folder.
 - An address that signs a known tool names no account of anyone the attacker reached. It is no
   indicator, no exposure and no target, and shows no discovery of an email account, and what
