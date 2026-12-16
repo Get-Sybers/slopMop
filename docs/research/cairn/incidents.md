@@ -597,14 +597,29 @@ Cairn), GTIG reports:
 - Execution bursts of roughly 2 to 25 seconds.
 - In at least one operation, 27 events in 23 seconds of active burst time, performing
   rapid probing of AWS permissions across different security groups.
-- Use against US aerospace targets is attributed to PentAGI (not Cairn).
+- Of the aerospace sector, this post speaks of PentAGI and not of Cairn: "In another
+  instance, we observed PentAGI chained with proxy services to target the Aerospace
+  sector" (reported: GTIG, 2026-10-30; read in full). The later post below names CAIRN
+  against the same sector.
 
 GTIG names CAIRN as observed in incident response engagements but does not publish
 Cairn-specific victim details, indicators, or attack chains in this report.
 
-A separate GTIG page, "GTIG AI Threat Tracker: Agentic Threat Activity Crosses a
-Significant Threshold" (November 2026), is listed as a related article but returned a
-404; its contents are not confirmed.
+A second GTIG post, "GTIG AI Threat Tracker: Agentic Threat Activity Crosses a
+Significant Threshold" (2026-11-16, <https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold>;
+reported, read in full), names Cairn itself:
+
+- "GTIG has independently observed open source tools CAIRN and PentAGI deployed in the
+  wild, and has seen experimentation with CyberStrikeAI and HexStrike AI."
+- It describes CAIRN as "an open source, multi-agent pentesting framework that implements
+  an OODA (Observe, Orient, Decide, Act) loop where specialized agents collaborate via a
+  shared "blackboard" to autonomously navigate from an initial parameter (e.g., a target
+  IP address) toward an operational objective."
+- "GTIG observed CAIRN used in intrusion activity against targets including in the
+  aerospace sector in the US."
+
+The post gives no victim names, indicators, commands or times for that activity.
+`additional-reports.md` in this folder holds the rest of what the post says.
 
 
 ## 9. CISA alert, 2026-11-30
@@ -752,7 +767,6 @@ CERT-In named the "ARTEX family" among tools used against banks and insurers in 
 | Gambit Security detailed figures and indicators | Gambit host not reachable; CSA confirms key figures from Gambit's report |
 | Operation CAIRN (researcher "Megatron"): CVE-2026-53787, CVE-2026-44277, 90+ sessions | Single source on a refused host; no reachable primary repeats these claims |
 | Orca Router: hijacked panels, SSH keys, Poseidon RAT | Orca Router host not reachable; no reachable primary repeats these claims |
-| GTIG AI Threat Tracker description of CAIRN as implementing an "OODA loop" | The tracker page returned 404; the main GTIG blog (read in full) does not describe Cairn's architecture |
 | Scutum WAF IPs (`38.54.56.121`, `185.196.220.130`, `192.236.229.229`) attributed to Cairn | Scutum WAF Tech Blog not read; attribution to Cairn not confirmed |
 
 
@@ -768,6 +782,7 @@ CERT-In named the "ARTEX family" among tools used against banks and insurers in 
 | 6 | JPCERT/CC | 2026-10-23 | <https://www.jpcert.or.jp/at/2026/at260030.html> | yes (Japanese) |
 | 7 | Researcher "Megatron" | ~2026-11 | <https://them3gatron.github.io/> | no (host not reachable) |
 | 8 | GTIG / Mandiant | 2026-10-30 | <https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks> | yes |
+| 8a | GTIG | 2026-11-16 | <https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold> | yes |
 | 9 | CISA | 2026-11-30 | (page returned Access Denied) | no |
 | 10 | Elastic Security Labs | 2026-11-13 | <https://www.elastic.co/security-labs/threat-command/agentic-offensive-frameworks-detection-artex> | yes |
 | 11 | Cloud Security Alliance | 2026-10-21 | <https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/> | yes |
