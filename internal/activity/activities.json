@@ -850,6 +850,28 @@
       ]
     },
     {
+      "name": "InterceptingProxyCertificateInstall",
+      "tactics": ["DefenseImpairment"],
+      "attack": ["T1553.004"],
+      "patterns": [
+        "(?i)\\b(?:SSL_CERT_FILE|CURL_CA_BUNDLE|REQUESTS_CA_BUNDLE|GIT_SSL_CAINFO|NODE_EXTRA_CA_CERTS)\\s*=.*mitmproxy"
+      ],
+      "subjects": [
+        {"label": "file", "pattern": "=\\s*[\"']?([^\"'\\s]+)"}
+      ]
+    },
+    {
+      "name": "LocalProxyConfiguration",
+      "tactics": ["CommandAndControl"],
+      "attack": ["T1090.001"],
+      "patterns": [
+        "(?i)\\b(?:https?_proxy|all_proxy)\\s*=\\s*[\"']?https?://(?:[^@\"'\\s]+@)?(?:localhost|127\\.0\\.0\\.1):\\d+"
+      ],
+      "subjects": [
+        {"label": "url", "pattern": "(?i)(?:https?_proxy|all_proxy)\\s*=\\s*[\"']?(https?://[^\"'\\s]+)"}
+      ]
+    },
+    {
       "name": "Timestomp",
       "tactics": ["Stealth"],
       "attack": ["T1070.006"],

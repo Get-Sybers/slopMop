@@ -69,7 +69,7 @@
     "name": "Defences and logging impaired",
     "severity": "high",
     "statement": "Logs were cleared or security tooling was interfered with. Records of this period are incomplete.",
-    "activities": ["EventLogClearing", "AmsiBypass", "LogDeletion", "HistoryDisabling", "SecurityToolDisabling", "FirewallDisabling"],
+    "activities": ["EventLogClearing", "AmsiBypass", "LogDeletion", "HistoryDisabling", "SecurityToolDisabling", "FirewallDisabling", "InterceptingProxyCertificateInstall"],
     "tactics": ["DefenseImpairment"]
   },
   {

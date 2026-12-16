@@ -44,7 +44,7 @@
     "name": "Restore security tooling",
     "priority": "high",
     "action": "Turn the stopped security services, audit rules and firewall back on, and confirm that each reports again.",
-    "activities": ["SecurityToolDisabling", "FirewallDisabling"]
+    "activities": ["SecurityToolDisabling", "FirewallDisabling", "InterceptingProxyCertificateInstall"]
   },
   {
     "name": "Block and hunt the infrastructure",
