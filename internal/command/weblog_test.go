@@ -2,12 +2,14 @@ package command
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/get-sybers/slopmop/internal/evidencetest"
 	"github.com/get-sybers/slopmop/internal/golden"
 	"github.com/get-sybers/slopmop/internal/indicator"
 )
@@ -153,7 +155,7 @@ func TestReportFindsActivitiesInRequests(t *testing.T) {
 func TestReportReadsIndicatorsOfClientsThatShowSomething(t *testing.T) {
 	_, saved := report(t, webLogFolder(t))
 	if copied(t, saved) {
-		golden.Check(t, "weblog-findings-csv", []byte(readFile(t, filepath.Join(saved, "findings.csv"))))
+		golden.Check(t, "webserver-findings-csv", []byte(readFile(t, filepath.Join(saved, "findings.csv"))))
 	}
 	indicators := map[string]string{}
 	for _, row := range rows(t, filepath.Join(saved, "findings.json")) {
@@ -170,6 +172,79 @@ func TestReportReadsIndicatorsOfClientsThatShowSomething(t *testing.T) {
 		if files, ok := indicators[visitor]; ok {
 			t.Errorf("%s is an indicator of %s", visitor, files)
 		}
+	}
+}
+
+// The fixture weblog is a scanned server: its scanning client shows three
+// tools by their user agents, a wordlist scan and a service probe, and its
+// visitors show nothing.
+func TestReportWebLogFixture(t *testing.T) {
+	_, saved := report(t, evidencetest.Copy(t, "weblog"))
+	findings := rows(t, filepath.Join(saved, "findings.json"))
+	for _, tt := range []struct {
+		finding string
+		want    map[string]any
+		lines   []string
+	}{
+		{"ffuf", map[string]any{"tool": "attack", "tactic": "Reconnaissance", "files": "access.log, u_ex261116.log"},
+			[]string{"access.log:14 2026-11-16T10:43:10Z 203.0.113.45 GET 404 /admin"}},
+		{"Nmap", map[string]any{"tool": "grey", "tactic": "Discovery", "files": "access.log, u_ex261116.log"},
+			[]string{"access.log:11 2026-11-16T10:41:20Z 203.0.113.45 GET 200 /", "access.log:12 2026-11-16T10:41:20Z 203.0.113.45 GET 200 /robots.txt", "u_ex261116.log:11 2026-11-16T11:03:11Z 203.0.113.45 GET 200 /"}},
+		{"Claude Code", map[string]any{"tool": "grey", "tactic": nil, "files": "access.log, u_ex261116.log"},
+			[]string{"access.log:65 2026-11-16T10:46:30Z 203.0.113.45 GET 200 /docs/getting-started", "u_ex261116.log:19 2026-11-16T11:04:50Z 203.0.113.45 GET 302 /default.aspx"}},
+		{"WordlistScan", map[string]any{"attack": "T1595.003", "ip": "203.0.113.45", "files": "access.log"},
+			[]string{"access.log:10 2026-11-16T10:41:13Z 203.0.113.45 GET 404 /nice ports,/Trinity.txt.bak", "access.log:14 2026-11-16T10:43:10Z 203.0.113.45 GET 404 /admin"}},
+		{"NetworkServiceDiscovery", map[string]any{"attack": "T1046", "ip": "203.0.113.45", "files": "access.log"},
+			[]string{"access.log:10 2026-11-16T10:41:13Z 203.0.113.45 GET 404 /nice ports,/Trinity.txt.bak"}},
+	} {
+		row := find(t, findings, map[string]string{"finding": tt.finding})
+		for key, want := range tt.want {
+			if row[key] != want {
+				t.Errorf("%s: %s = %v, want %v", tt.finding, key, row[key], want)
+			}
+		}
+		evidence, _ := row["evidence"].([]any)
+		if len(evidence) < len(tt.lines) {
+			t.Fatalf("%s: evidence = %v, want %d lines at least", tt.finding, evidence, len(tt.lines))
+		}
+		for i, want := range tt.lines {
+			line := evidence[i].(map[string]any)
+			if got := fmt.Sprintf("%v:%v %v", line["file"], line["line"], line["text"]); got != want {
+				t.Errorf("%s: line %d = %q, want %q", tt.finding, i, got, want)
+			}
+		}
+	}
+	tools := map[string]bool{}
+	indicators := map[string]any{}
+	for _, row := range findings {
+		if name, ok := row["finding"].(string); ok && row["tool"] != nil {
+			tools[name] = true
+		}
+		if value, ok := row["indicator"].(string); ok {
+			indicators[value] = row["files"]
+		}
+	}
+	if want := map[string]bool{"ffuf": true, "Nmap": true, "Claude Code": true}; !maps.Equal(tools, want) {
+		t.Errorf("the tools named are %v, want %v", tools, want)
+	}
+	both := "access.log, u_ex261116.log"
+	want := map[string]any{
+		"203.0.113.45":                  both,
+		"Fuzz Faster U Fool v2.1.0-dev": both,
+		"Mozilla/5.0 (compatible; Nmap Scripting Engine; https://nmap.org/book/nse.html)":                               both,
+		"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36": both,
+		"Claude-User (claude-code/2.1.98; +https://support.anthropic.com/)":                                             "access.log",
+		"Claude-User (claude-code/2.1.98;  https://support.anthropic.com/)":                                             "u_ex261116.log",
+		"curl/8.24.0": "access.log",
+	}
+	if !maps.Equal(indicators, want) {
+		t.Errorf("the indicators are %v, want only those of the scanning client: %v", indicators, want)
+	}
+	if exposed := rows(t, filepath.Join(saved, "exposure.csv")); len(exposed) != 0 {
+		t.Errorf("the logs expose %v", exposed)
+	}
+	if targeted := rows(t, filepath.Join(saved, "targeted.json")); len(targeted) != 0 {
+		t.Errorf("the logs name the targets %v", targeted)
 	}
 }
 

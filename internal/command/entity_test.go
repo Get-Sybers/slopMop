@@ -21,7 +21,7 @@ func shownWhat(t *testing.T, readout string) map[string][]string {
 	if !found {
 		t.Fatalf("the readout has no findings:\n%s", readout)
 	}
-	entry := regexp.MustCompile(`^    \[.\] (\S+) `)
+	entry := regexp.MustCompile(`^    \[.\] (\S+(?: \S+)*?)  `)
 	shown := map[string][]string{}
 	name := ""
 	for _, line := range strings.Split(section, "\n") {

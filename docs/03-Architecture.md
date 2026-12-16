@@ -1075,7 +1075,7 @@ user of Claude Code, so it names the backend of a worker and no framework.
 AgentScriptTrace golden test in the VelociSacci repository (`tests/golden/fixtures/`), copied byte
 for byte. They hold CRLF, UTF-16, byte-order-mark and binary files on purpose.
 
-`entra`, `lolbin`, `linux` and `tooling` belong to this repository. `entra` is an agent's run against Entra ID,
+`entra`, `lolbin`, `linux`, `tooling` and `weblog` belong to this repository. `entra` is an agent's run against Entra ID,
 Microsoft Graph and Azure Key Vault in bash, PowerShell and Python, with a JSON Lines log; it shows
 the cloud activities of `activities.json` except the plain role assignment. `lolbin` is a run on a
 Windows host with living-off-the-land binaries and .NET: six PowerShell scripts, a batch file, C#
@@ -1090,6 +1090,17 @@ holds the addresses of mimikatz as UTF-16, the script `Invoke-Mimikatz.ps1`, and
 AdFind printed; on a Linux host, the script that ran Responder and `ssh -v`, and what each printed.
 Its banners and author lines carry the addresses as the tools print them; its accounts, hashes and
 hosts are made up, on documentation addresses.
+
+`weblog` is what the web servers of a scanned site recorded, and nothing else: an access log in
+the combined format nginx writes and a log in the W3C extended format IIS writes, with its
+directive lines and a `+` for each space. Visitors ask for pages: a browser, a search crawler and
+a monitor, with an occasional page that is not there. One scanning client asks, in order, with
+Nmap's service probes and its scripting engine, with ffuf through a wordlist of ordinary names
+that misses more than thirty of them, with a headless Chromium, with the page fetch of Claude
+Code and with curl, each sending the user agent its own source fixes. The IIS log holds a few
+requests of the same tools from the same client. Its addresses are documentation addresses, its
+hosts are under `example.com` but for the sites Nmap and Claude Code name in their own user
+agents, and no request carries a payload.
 
 `linux.img.gz` and `windows.img.gz` are images. The first is one ext4 volume of 1 MiB with no
 partition table, which holds the `linux` fixture in `/srv/work`, each file made at the time in its
