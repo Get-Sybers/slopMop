@@ -1036,25 +1036,40 @@ Checked against the data tables and parsers at the current commit.
 
 - The intent number in a file path (`tasks/<task>/i<N>/`, `exp<E>-worker-i<N>`)
   to its intent, via `internal/intent/paths.json` and `internal/intent/intent.go`
-  (**read in source**).
+  (**read in source**). `intent.Table.Classify` names the frameworks whose form the
+  identifier has, ARTEX, Cairn or both, by the `forms` of `paths.json`; the timeline
+  writes the form beside the intent and `intents.csv` in its column `form`. A form
+  attributes nothing (**read in source**).
 - Activity patterns in `internal/activity/activities.json`:
   `NetworkServiceDiscovery` matches `Nmap scan report for` in nmap output;
   `NucleiVulnerabilityScan` matches `nuclei` commands;
   `BbotPassiveRecon` and `BbotActiveScan` match bbot commands;
   `ApiEndpointHarvest` matches `harvest_static.py`, `spider_mpa.py` and
   `runtime_harvest.js` from the `api-recon` skill (**read in source**).
-  Tool-name classification in `internal/tactic/tactics.json` for `sqlmap`,
-  `ffuf`, `hydra`, `medusa`, `httpx`, `subfinder`, `katana`, `dalfox` and
-  others: these classify a command to an ATT&CK technique by tool name but
-  do not have regex patterns that parse tool output (**read in source**).
+  Tool-name classification in `internal/tactic/tactics.json`: `ffuf` under
+  `T1595.003` and `dalfox` under `T1595.002`, Reconnaissance, `hydra` and
+  `medusa` under `T1110`, Credential Access, and `sqlmap` (Execution), `httpx`,
+  `subfinder` and `katana` (Discovery) by their tactic alone. These classify a
+  command by tool name and do not parse tool output (**read in source**).
 - User-agent extraction via `internal/indicator/indicators.json`: the
-  `UserAgent` indicator type reads a user agent after `-A` or
-  `--user-agent`, in a `User-Agent:` header and in a `userAgent` JSON
-  field (**read in source**; added in commit `199b5b0`). This extracts
-  product-token user agents (e.g. `artex-pentest/1.0`, `norma/0.4`) from
-  scripts and tool output where they appear in one of those forms.
-- Credential-file reads for `.aws/credentials`, `.azure/*`, `.kube/config`,
-  `.git-credentials`, `.pgpass` via `activities.json` `CredentialFileRead`
+  `UserAgent` indicator type reads a user agent after `-A` of `curl` or
+  `--user-agent`, in a `User-Agent:` header and in a `"userAgent"` JSON
+  field (`indicators.json:23-26`; **read in source**; added in commit
+  `199b5b0`). This extracts product-token user agents (e.g.
+  `artex-pentest/1.0`, `norma/0.4`) from scripts and tool output where they
+  appear in one of those forms.
+- The requests of a web-server log, the W3C extended format of IIS and the
+  common and combined formats, via `internal/weblog` and `internal/trace`
+  (`docs/03-Architecture.md` section 10; **read in source**):
+  `WordlistScan`, `PathTraversalRequest`, `SqlInjectionRequest` and
+  `NetworkServiceDiscovery` in a request (section 11), and a known tool by
+  the user agent it sends by default, `agents` of `internal/tooling/tools.json`
+  (section 17). The user agent of a request whose client is shown is a
+  `UserAgent` indicator, whole. A log exposes nothing and names no target
+  (section 13).
+- Credential-file reads for `.aws/credentials`, `.azure/accessTokens.json`,
+  `.azure/msal_token_cache`, `.kube/config`, `.git-credentials`, `.pgpass` via
+  `activities.json` `CredentialFileRead`
   (**read in source**).
 - SSH key exposure via `internal/exposure/exposures.json` (**read in source**).
 - Key Vault operations (`KeyVaultSecretRead`, `KeyVaultKeyUnwrap`,
@@ -1068,7 +1083,7 @@ Checked against the data tables and parsers at the current commit.
 
 - An intent identifier inside the text of a file (an email address, a username,
   an S3 object key, a user-agent string) is not read by the intent parser, which
-  operates on file paths only (`internal/intent/intent.go:100`; **read in
+  operates on file paths only (`internal/intent/intent.go:166`; **read in
   source**). The email `i3694canary@mailbox.example` is listed as a targeted
   email and an exposed username but is not connected to intent `i3694` of
   `tasks/<task>/i3694/` (`intent-identifiers.md` section 5).
@@ -1076,19 +1091,22 @@ Checked against the data tables and parsers at the current commit.
   `--user-agent`, `User-Agent:` headers and `userAgent` JSON fields
   (**read in source**, `internal/indicator/indicators.json`). It does not
   match a user agent that appears only as a string literal in code or in a
-  log field not in one of those four forms.
+  log field not in one of those four forms. A web-server log is the one log
+  whose user agents slopMop reads apart from those forms, and only for a
+  client that a known tool's user agent or an activity shows
+  (`docs/03-Architecture.md` section 10).
 - The recording proxy's index format (`traffic/_index/index.sqlite`) is not
   parsed by `internal/parse/` or `internal/structured/formats.json` (**read in
   source**).
-- IIS W3C log format: no parser in `internal/parse/` and no entry in
-  `formats.json` (**read in source**).
 - The `tar.zst` task-archive format: no entry in `formats.json` (**read in
   source**).
-- SQL injection payloads (`WAITFOR DELAY`, `xp_cmdshell`, `sys_exec`):
-  no pattern in `activities.json` (**read in source**).
+- SQL injection payloads (`xp_cmdshell`, `sys_exec`): no pattern in
+  `activities.json`. `SqlInjectionRequest` matches `WAITFOR DELAY` in a
+  request of a web-server log, and no script (**read in source**).
 - Cloud audit-log event names beyond those covered (e.g. `FilterLogEvents`,
-  `SignUp`, `InitiateAuth`): partial coverage in `activities.json`
-  (**read in source**; see `indicators.md` section 5 for the full gap list).
+  `SignUp`, `InitiateAuth`): slopMop has no reader of a cloud audit trail, by
+  its design (`AGENTS.md`, rule 5), and `activities.json` names a few event
+  names only (**read in source**; see `indicators.md` section 5).
 
 
 ## Not confirmed
@@ -1136,3 +1154,4 @@ Checked against the data tables and parsers at the current commit.
 | 27 | projectdiscovery/httpx (current source) | Repository (tool) | Partial (import confirmed) |
 | 28 | `docs/research/cairn/tools.md` | Document | Yes |
 | 29 | `docs/research/artex/framework.md` | Document | Yes |
+| 30 | `docs/03-Architecture.md`, sections 10, 11, 13 and 17 | Document | Yes |

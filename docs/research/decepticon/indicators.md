@@ -106,13 +106,19 @@ tmux or Obscura (**read in source**, checked in
 `X-Decepticon-Eng` or `@dcptn_completion` (**read in source**, checked in
 `internal/activity/activities.json`).
 
-`indicators.json` holds no user-agent indicator type and no pattern for
-`Decepticon`, `DCPTN`, `purpleailab` or `ko-KR` (**read in source**, checked in
-`internal/indicator/indicators.json`).
+`indicators.json` holds no pattern for `Decepticon`, `DCPTN`, `purpleailab` or
+`ko-KR` (**read in source**, checked in `internal/indicator/indicators.json`).
+It declares the type `UserAgent`, which takes a product and a version, such as
+`decepticon-roe/1`, where a script or an output writes it after `--user-agent`,
+after `-A` of `curl`, as the value of `"userAgent"` or after `User-Agent:`
+(`indicators.json:23-26`). In a web-server log the user agent of a request is a
+`UserAgent` indicator, whole, only for a client that the user agent of a known
+tool or an activity shows (`docs/03-Architecture.md` section 10). The type
+names no framework.
 
 `intent/paths.json` holds no pattern for Decepticon session paths or engagement
-folders (**read in source**, checked in
-`internal/intent/paths.json`).
+folders; its rules read the intent identifiers of ARTEX and of Cairn (**read in
+source**, checked in `internal/intent/paths.json`).
 
 `exposure/exposures.json` holds no service entry for `decepticon.red`,
 `purpleailab.workers.dev` or any Decepticon-specific host (**read in source**,
@@ -138,6 +144,7 @@ checked in `internal/exposure/exposures.json`).
 | `internal/tooling/tools.json` | slopMop | yes (grep) |
 | `internal/activity/activities.json` | slopMop | yes (grep) |
 | `internal/indicator/indicators.json` | slopMop | yes (read) |
+| `docs/03-Architecture.md`, section 10 | slopMop | yes (read) |
 | `internal/intent/paths.json` | slopMop | yes (grep) |
 | `internal/exposure/exposures.json` | slopMop | yes (grep) |
 | `https://github.com/BitterSecurity/Decepticon` at commit `2436796` | BitterSecurity | yes (every indicator string is in the source) |
