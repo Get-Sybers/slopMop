@@ -3,8 +3,9 @@
 This document records the NemesIIS (CVE-2026-142748) exploitation campaign of December
 2026, section by section by reporting publisher, with the attack chain stage by stage,
 published commands and artefacts quoted exactly, the ARTEX markers, and a consolidated
-artefact table. Read from the primary vendor pages listed in the sources table at the
-end; each source states whether it was read in full.
+artefact table. `trace-back.md` ties each artefact back to the action on the attacker's
+side that caused it; open that document first. Read from the primary vendor pages listed
+in the sources table at the end; each source states whether it was read in full.
 
 Sources are listed in the table at the end.
 

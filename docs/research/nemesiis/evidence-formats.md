@@ -1,10 +1,11 @@
 # Evidence formats for the NemesIIS campaign
 
 Each format and encoding that carries evidence of this campaign, what it looks like, and
-whether slopMop reads it now. Checked against the slopMop data tables and parsers on
-2026-12-16. Vendor claims are verified against the primary pages read in full (see
-sibling documents); slopMop coverage is stated as present-tense fact checked in the
-files named.
+whether slopMop reads it now. `trace-back.md` ties each artefact back to the action on
+the attacker's side that caused it; open that document first. Checked against the slopMop
+data tables and parsers on 2026-12-16. Vendor claims are verified against the primary
+pages read in full (see sibling documents); slopMop coverage is stated as present-tense
+fact checked in the files named.
 
 
 ## 1. IIS W3C access logs

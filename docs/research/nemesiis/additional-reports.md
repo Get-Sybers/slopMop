@@ -1,11 +1,11 @@
 # NemesIIS: additional publisher reports
 
 Reports from Huntress, Google Threat Intelligence Group (GTIG), Mandiant, and Google
-Cloud Security on NemesIIS. The existing `campaign.md` already records the Huntress
-NemesIIS exploitation post in full (section 3.8 for Microsoft, 1 for timeline, etc.)
-and the Sophos, eSentire, Infrawatch, CSA, Bitdefender, Vectra, Picus, Rapid7, Arctic
-Wolf and Elastic reports. This document adds only content from these four publishers
-that `campaign.md` does not already hold.
+Cloud Security on NemesIIS that `campaign.md` does not already hold. `trace-back.md`
+ties each artefact back to the action on the attacker's side that caused it; open that
+document first. The existing `campaign.md` records the Huntress NemesIIS exploitation
+post, the Sophos, eSentire, Infrawatch, CSA, Bitdefender, Vectra, Picus, Rapid7, Arctic
+Wolf and Elastic reports in full.
 
 
 ## 1. Huntress: "ARTEX Intrusions: Noisy Signs Defenders Can Spot"

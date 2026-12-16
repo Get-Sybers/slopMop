@@ -1,9 +1,11 @@
 # Velociraptor NemesIIS artifacts
 
 Two Velociraptor artifact exchange artifacts by Matt Green (`@mgreen27`) collect evidence
-of the December 2026 IIS flaws from a Windows host. Read from the Velociraptor documentation
-repository (`Velocidex/velociraptor-docs`, commit `ca9e95f`), files
-`content/exchange/artifacts/NemesIISExposure.yaml` (724 lines) and
+of the December 2026 IIS flaws from a Windows host. `trace-back.md` ties each artefact
+back to the action on the attacker's side that caused it and uses the compromise levels
+defined here as part of condition and strength; open that document first. Read from the
+Velociraptor documentation repository (`Velocidex/velociraptor-docs`, commit `ca9e95f`),
+files `content/exchange/artifacts/NemesIISExposure.yaml` (724 lines) and
 `content/exchange/artifacts/NemesIIS.yaml` (2,459 lines). Both are `CLIENT` artifacts:
 they run on the endpoint, not the server.
 

@@ -2,8 +2,10 @@
 
 This document records how NemesIIS (CVE-2026-142748) attackers steal ASP.NET machine
 keys, what persists after the .NET Framework update, which logs show it, and what the
-vendors prescribe. Read from the primary vendor pages listed in the sources table at
-the end; each source states whether it was read in full.
+vendors prescribe. `trace-back.md` ties each artefact back to the action on the
+attacker's side that caused it; open that document first. Read from the primary vendor
+pages listed in the sources table at the end; each source states whether it was read in
+full.
 
 Sources are listed in the table at the end.
 
