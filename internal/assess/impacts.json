@@ -19,7 +19,7 @@
     "name": "Persistence established",
     "severity": "high",
     "statement": "A way back in was created: a credential, an account, a key, a scheduled job, a service or a start-up entry. Access survives a password reset.",
-    "activities": ["AppCredentialAddition", "RunKeyPersistence", "ScheduledTaskCreation", "ServiceCreation", "ScheduledJobCreation", "SystemdUnitCreation", "AccountCreation", "SshKeyPersistence", "ShellProfilePersistence", "KernelModuleLoad", "DynamicLinkerHijack"],
+    "activities": ["AppCredentialAddition", "RunKeyPersistence", "ScheduledTaskCreation", "ServiceCreation", "ScheduledJobCreation", "SystemdUnitCreation", "AccountCreation", "SshKeyPersistence", "ShellProfilePersistence", "KernelModuleLoad", "DynamicLinkerHijack", "WebShellUpload", "WebShellCommand", "WebShellPolyglot", "PythonStartupHook", "CronTableEntry"],
     "tactics": ["Persistence"]
   },
   {
@@ -88,7 +88,7 @@
     "name": "Traces hidden",
     "severity": "medium",
     "statement": "Files or history were removed or disguised. What is left on the host is incomplete.",
-    "activities": ["HistoryClearing", "Timestomp", "NetworkShareConnectionRemoval"],
+    "activities": ["HistoryClearing", "Timestomp", "NetworkShareConnectionRemoval", "EncodedScriptLoader"],
     "tactics": ["Stealth"]
   },
   {

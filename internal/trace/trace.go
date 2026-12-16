@@ -193,7 +193,7 @@ func (s *Step) fill(r reading, tables Tables) {
 		return
 	}
 	// An activity adds its tactics to those of the commands that ran.
-	s.Activities = tables.Activities.Detect(r.text)
+	s.Activities = tables.Activities.DetectFile(s.File.Path, r.text)
 	numberLines(r.text, r.asRead, s.Activities, nil)
 	for _, a := range s.Activities {
 		for _, name := range a.Tactics {

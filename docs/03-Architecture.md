@@ -72,7 +72,7 @@ standard library alone.
 | `internal/inventory/roles.json` | each role's summary, extensions and shebang patterns | the roles are `script`, `output`, `other` in that order; extensions are lower-case, dotted and in one role; patterns compile; `other` takes neither |
 | `internal/command/commands.json` | the usage line, the options, the verbs with their sections, hints and saved files, the columns of each class, and the entities of the `finding` class: the columns that list what a finding names, each with the labels of the targets, the kinds of exposure and the indicator types it holds, and the patterns that find a value by how a command writes it, with what writes the value from their groups | names, hints and summaries present and unique; a verb names only declared options; columns pass the table check; a saved file is a file name of its own; a saved report names a format that has a writer, once; a saved table names a format that has a writer; every declared verb and section has an implementation and every implementation a declaration; a row fills exactly the declared columns; an entity is a column of the `finding` class, named once, and reads a label, a kind of exposure or an indicator type that its table declares and no other entity reads; a pattern of an entity compiles, and its value names groups of the pattern and nothing else |
 | `internal/tactic/tactics.json` | the tactics, the severity of each and its ATT&CK and ATLAS identifiers; under `techniques`, its commands by the ATT&CK techniques each one is; under `commands`, its commands whose technique is not named | every tactic has a name, a severity of `low`, `medium` or `high`, both identifiers and at least one command; a technique has a name and a command; a command stands once under a technique, and under no technique in one tactic at most and in none that files it under one; `command` rejects an identifier the catalogue lacks and a technique that ATT&CK does not file under the tactic |
-| `internal/activity/activities.json` | each activity's name, tactics, ATT&CK techniques and patterns, the contexts some patterns need, the subjects a matching line acts on, the patterns of a record of connections that count only together, and how the subjects of a label are listed: what heads their column, which labels stand beside them, and whether they stand after the activities that acted on them | names are present and unique; every activity has a tactic, an ATT&CK technique and a pattern; `command` rejects a technique the catalogue lacks, a technique ATT&CK files under none of the tactics of its activity, and a tactic ATT&CK files none of the techniques of its activity under; paths and a known context go together; every pattern compiles and the literal it is found by holds no line break; a subject has a label and a pattern with one group; a spread has a pattern and a least of two or more, and each of its patterns the groups `to` and `at` and no other; a label that is listed has a column and stands beside labels that subjects carry; `command` rejects a tactic that `tactics.json` lacks |
+| `internal/activity/activities.json` | each activity's name, tactics, ATT&CK techniques and patterns, the contexts some patterns need, the name of the file others count in, the subjects a matching line acts on, the patterns of a record of connections that count only together, and how the subjects of a label are listed: what heads their column, which labels stand beside them, and whether they stand after the activities that acted on them | names are present and unique; every activity has a tactic, an ATT&CK technique and a pattern; `command` rejects a technique the catalogue lacks, a technique ATT&CK files under none of the tactics of its activity, and a tactic ATT&CK files none of the techniques of its activity under; paths go with a known context or with a file, not both, and the expression of a file compiles; every pattern compiles and the literal it is found by holds no line break; a subject has a label and a pattern with one group; a spread has a pattern and a least of two or more, and each of its patterns the groups `to` and `at` and no other; a label that is listed has a column and stands beside labels that subjects carry; `command` rejects a tactic that `tactics.json` lacks |
 | `internal/assess/impacts.json` | each impact's name, severity and statement, what triggers it, the indicator types to list as affected and the kinds of exposure it concerns | names are present and unique; a statement and a severity of `low`, `medium` or `high`; something triggers each; `command` rejects an activity, a tactic, an indicator type or a kind of exposure the other tables lack |
 | `internal/assess/actions.json` | each remediation's name, priority and text, and what triggers it | as for an impact |
 | `internal/exposure/exposures.json` | the services a value can be of, with their hosts; the hosts of vendors that are no target; the claims of a JSON web token that are read; under `placeholder`, what stands where a secret would and is none; and each kind of exposure: its title, its severity, whether it is a secret, an account or a credential, the field names and endings that hold it and the names that end so and do not, the indicator types that are of it, what a value must and must not look like, its patterns, and the order of the columns of its group in the report; under `accounts`, what collecting an account shows by its shape: an activity and its ATT&CK technique for how an account stands on a line, for the account itself, or for an account of a service; and, under `identifiers`, what an identifier that an output holds shows: an activity and its technique for a security identifier of an authority and a relative identifier, or for a name beside its relative identifier, and whether the identifier is of a group | names, titles and severities present and unique; a kind is an account or a credential, not both; a field name is lower-case letters and digits and in one kind; an ending has three characters or more; an indicator type is in one kind and `command` rejects one that `indicators.json` lacks; every expression compiles; a pattern has a group named `value` and a lower-case text a line must hold; a host is lower case and a vendor is listed once; a token names the claims of its owner, its audience and what is shown, or none at all; `command` rejects an order of columns that does not name each column of a group once; `command` rejects a severity that is not `low`, `medium` or `high`; a shape has an activity and a technique, an activity has one technique, a line names where its account stands, and the shape of an identifier names the identifier it finds and a lower-case text its line must hold; `command` rejects an activity that `activities.json` names, and a technique that the catalogue lacks or files under no tactic of `tactics.json` |
@@ -321,8 +321,9 @@ first word that is not an assignment, an option or a wrapper such as `sudo`, `no
 
 `parse.Decoded` reads what a file carries encoded, and nothing is run: the argument of a
 PowerShell `-EncodedCommand`, in any of its abbreviations, a Base64 literal handed to
-`FromBase64String` or `b64decode`, and a Base64 literal that `echo`, `printf` or a here-string
-feeds to `base64 -d`. A payload is kept when nearly all of it is printable text.
+`FromBase64String` or `b64decode`, a Base64 literal that `echo`, `printf` or a here-string
+feeds to `base64 -d`, and a Base64 literal of 24 characters or more, in any of the quotes of
+JavaScript, handed to `atob`. A payload is kept when nearly all of it is printable text.
 
 - The commands of an encoded command join the file's tools, and the text of every payload is
   searched for activities and indicators with the rest of the file. A payload piped from
@@ -416,6 +417,11 @@ the operations it shows.
   therefore declare `paths`: patterns that count only in a text that matches the activity's
   `context` somewhere, such as the Microsoft Graph host. Graph resource names in a path are matched
   in their documented case, so `/Users/bob` is not `/users`.
+- An activity can declare `file` instead of a context: an expression that the path of the file,
+  slash separated, must match for its `paths` to count. `activity.DetectFile` takes the path, and
+  `trace` hands it the path of each file; `Detect` takes none, and such paths count in no text it
+  reads. A path counted so is tried only in the files the expression names, so it may have no
+  literal.
 - `unless` drops a line: a read is not counted as a write, and the most specific activity wins.
 - A record of connections is read together. An activity can declare a `spread`: patterns with a
   group `to`, what a line reaches, and a group `at`, where. Their lines count once the text
@@ -424,7 +430,8 @@ the operations it shows.
   reached at ten ports or more is a scan, and a host reached at one port, however often, is
   not. A pattern keeps at most 200,000 lines of a text.
 - A pattern is tried only on the lines that hold a literal every match of it must hold, as
-  section 4 describes. A test fails when a pattern has none.
+  section 4 describes. A test fails when a pattern has none, unless it counts only in a file
+  of a given name.
 - A step's tactics are those of its tools plus those of its activities.
 - The report counts, for each activity, the lines that show it. A loop counts once: the tool
   does not run the script.
@@ -530,6 +537,37 @@ the operations it shows.
   A request that writes shows none. Salesforce and Slack answer a question however it is sent,
   so `HostedServiceDiscovery` reads the question: the objects and the tooling interface of
   Salesforce, `team.info` and `conversations.list` of Slack. `chat.postMessage` is no question.
+- A web shell is a script of a server that takes what it does from the request. `WebShellUpload`
+  is `move_uploaded_file` handed a field of `$_FILES` and a destination that is itself a field of
+  `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE` or `$_FILES`; a destination built from a folder of
+  the application is none. `WebShellCommand` is `system`, `exec`, `shell_exec`, `passthru`,
+  `popen`, `proc_open`, `eval` or `assert` handed a field of the request or a header,
+  `$_SERVER['HTTP_...']` or `getallheaders()`, and the backticks of PHP around a field of the
+  request. A call through an object, `$db->exec(`, an argument passed through `escapeshellarg`
+  and a line of a comment show neither. The field is the subject `command`, the function the
+  subject `function`; the field of an upload is `file`, its destination `saved as`.
+- `WebShellPolyglot` is the open tag `<?php` in a text a line of which opens with the signature
+  of an image, `GIF87a`, `GIF89a`, `GIF8;` or the signature of PNG, whose first byte reads as
+  U+FFFD. Only a file whose text is read shows it: an image with a NUL in its first 4,096 bytes,
+  as a whole PNG or JPEG has, is a binary, and its text is not searched.
+- `PythonStartupHook` is a line that begins `import ` or `import` and a tab in a file named
+  `sitecustomize.py` or `usercustomize.py`, or in a `.pth` file whose name does not begin with a
+  dot, which `site.py` of Python runs at start; and a command or an `open` for writing that
+  makes `sitecustomize.py`, `usercustomize.py` or a `.pth` file under `site-packages` or
+  `dist-packages`. The module is the subject `module`, the file `file`.
+- `CronTableEntry` is a line of a crontab with five fields of time and date, or a nickname such
+  as `@reboot`, then a command, in a file under `var/spool/cron/` or `var/spool/cron/crontabs/`,
+  `etc/cron.d/` or `etc/crontab`. What follows the schedule is the subject `runs`; in a crontab
+  of the system it begins with the account. The same line in any other file, a listing of
+  `crontab -l`, shows nothing.
+- `EncodedScriptLoader` is `new Function`, `Function` or `eval` handed what `atob` decodes from
+  a quoted Base64 literal or a name. A literal is decoded as section 9 describes, so the activities
+  and indicators of the code it carries are found too.
+- `ReverseShell` reads the forms of Python too: a line that connects to a host and duplicates a
+  descriptor with `dup2`, and an interactive shell, `"/bin/sh", "-i"`, given a socket for its
+  input. In a text where `dup2` puts the descriptor of an object onto 0, 1 or 2, a `connect` to a
+  tuple and an interactive shell count on lines of their own. The host and the port of `connect`
+  are subjects.
 - A technique has two activities where a command and an output each show it:
   `LocalAccountEnumeration` is the command that lists the accounts, and `LocalAccountDiscovery`
   the output that holds them.
@@ -646,6 +684,12 @@ the operations it shows.
 | `LogEnumeration` | Discovery | T1654 |
 | `VirtualMachineDiscovery` | Discovery | T1673 |
 | `LocalStorageDiscovery` | Discovery | T1680 |
+| `WebShellUpload` | Persistence | T1505.003 |
+| `WebShellCommand` | Persistence, Execution | T1505.003, T1059 |
+| `WebShellPolyglot` | Persistence, Stealth | T1505.003, T1036.008 |
+| `PythonStartupHook` | Persistence, PrivilegeEscalation | T1546.018 |
+| `EncodedScriptLoader` | Execution, Stealth | T1059.007, T1027.013 |
+| `CronTableEntry` | Persistence, Execution | T1053.003 |
 
 ## 12. Watchlist
 

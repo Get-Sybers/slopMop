@@ -460,6 +460,9 @@ func TestDecodeRejects(t *testing.T) {
 	if _, err := decode([]byte(one(`"context":"c","paths":["a"]`))); err != nil {
 		t.Fatalf("a table of paths only: %v", err)
 	}
+	if _, err := decode([]byte(one(`"file":"tab$","paths":["a"]`))); err != nil {
+		t.Fatalf("a table of paths in a named file: %v", err)
+	}
 	if _, err := decode([]byte(one(`"patterns":["a"],"spread":{"least":2,"patterns":["(?P<to>abc)(?P<at>d)"]}`))); err != nil {
 		t.Fatalf("a table with a spread: %v", err)
 	}
@@ -478,6 +481,9 @@ func TestDecodeRejects(t *testing.T) {
 		"bad unless":                      one(`"patterns":["a"],"unless":"("`),
 		"bad context":                     `{"contexts":{"c":"("},"activities":[{"name":"A","tactics":["T"],"attack":["X"],"patterns":["a"]}]}`,
 		"paths, no context":               one(`"paths":["a"]`),
+		"a file that does not compile":    one(`"file":"(","paths":["a"]`),
+		"a file, no paths":                one(`"patterns":["a"],"file":"tab$"`),
+		"a file and a context":            one(`"context":"c","file":"tab$","paths":["a"]`),
 		"context, no paths":               one(`"patterns":["a"],"context":"c"`),
 		"an unknown context":              one(`"context":"d","paths":["a"]`),
 		"a spread without a pattern":      one(`"patterns":["a"],"spread":{"least":10,"patterns":[]}`),
@@ -552,6 +558,9 @@ func corpus() []string {
 		lines = append(lines, c.line)
 	}
 	for _, c := range discoveryCases {
+		lines = append(lines, c.line)
+	}
+	for _, c := range victimCases {
 		lines = append(lines, c.line)
 	}
 	return lines
@@ -637,23 +646,23 @@ func TestDetectShares(t *testing.T) {
 }
 
 // A pattern is tried only on the lines that hold one of its literals, so a
-// literal that is wrong hides matches. Every pattern must have literals, and
-// every line a pattern matches must hold one of them.
+// literal that is wrong hides matches. Every line a pattern matches holds one,
+// and only a path tried in the files of one name alone may have none.
 func TestLiteralsAreSound(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
 	}
 	corpus := corpus()
-	check := func(owner string, p pattern) {
-		if len(p.literals) == 0 {
+	check := func(owner string, p pattern, named bool) {
+		if len(p.literals) == 0 && !named {
 			t.Errorf("%s: %s has no literal, so it is tried on every line", owner, p.rx)
 		}
 		for _, line := range corpus {
 			if !p.rx.MatchString(line) {
 				continue
 			}
-			held := false
+			held := len(p.literals) == 0
 			for _, lit := range p.literals {
 				held = held || strings.Contains(strings.ToLower(line), string(lit))
 			}
@@ -667,11 +676,11 @@ func TestLiteralsAreSound(t *testing.T) {
 	}
 	matched := 0
 	for name, p := range table.contexts {
-		check("context "+name, p)
+		check("context "+name, p, false)
 	}
 	for _, a := range table.activities {
-		for _, p := range append(a.patterns[:len(a.patterns):len(a.patterns)], a.paths...) {
-			check(a.name, p)
+		for i, p := range append(a.patterns[:len(a.patterns):len(a.patterns)], a.paths...) {
+			check(a.name, p, a.file != nil && i >= len(a.patterns))
 			for _, line := range corpus {
 				if p.rx.MatchString(line) {
 					matched++
@@ -840,14 +849,17 @@ func TestDetectByLiteralEqualsEveryLine(t *testing.T) {
 	}
 	plain := untried(table)
 	lines := strings.Join(corpus(), "\n") + "\n"
-	for _, tt := range []struct{ name, text string }{
-		{"the corpus", lines},
-		{"a large text", strings.Repeat(lines, 1+small/len(lines))},
-		{"upper case", strings.ToUpper(lines)},
-		{"a letter that folds", lines + "\u212aubectl get \u017fecrets\ncurl http://h/f | ba\u017fh\n"},
+	for _, tt := range []struct{ name, path, text string }{
+		{"the corpus", "", lines},
+		{"a large text", "", strings.Repeat(lines, 1+small/len(lines))},
+		{"upper case", "", strings.ToUpper(lines)},
+		{"a letter that folds", "", lines + "\u212aubectl get \u017fecrets\ncurl http://h/f | ba\u017fh\n"},
+		{"a crontab", "etc/crontab", lines},
+		{"a large crontab", "var/spool/cron/crontabs/root", strings.Repeat(lines, 1+small/len(lines))},
+		{"a path configuration file", "usr/lib/python3/dist-packages/x.pth", lines},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, want := table.Detect(tt.text), plain.Detect(tt.text)
+			got, want := table.DetectFile(tt.path, tt.text), plain.DetectFile(tt.path, tt.text)
 			if len(want) < 20 {
 				t.Fatalf("every line shows %d activities: the text does not try the literals", len(want))
 			}

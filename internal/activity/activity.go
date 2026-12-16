@@ -62,7 +62,9 @@ type entry struct {
 	Patterns []string `json:"patterns,omitempty"`
 	// Paths count only in a text that matches the entry's context: a script
 	// often holds a host in one variable and builds each address from it.
+	// They count instead only in a file whose path matches File: a crontab.
 	Context string   `json:"context,omitempty"`
+	File    string   `json:"file,omitempty"`
 	Paths   []string `json:"paths,omitempty"`
 	// Unless is an optional pattern; a line that matches it does not count.
 	// RE2 has no lookahead, so the exclusion is checked here.
@@ -130,6 +132,7 @@ type compiled struct {
 	attack   []string
 	patterns []pattern
 	context  string
+	file     *regexp.Regexp
 	paths    []pattern
 	unless   *regexp.Regexp
 	subjects []subject
@@ -195,8 +198,10 @@ func decode(data []byte) (Table, error) {
 			return Table{}, fmt.Errorf("activities.json[%d] %s: no ATT&CK technique", i, e.Name)
 		case len(e.Patterns)+len(e.Paths) == 0:
 			return Table{}, fmt.Errorf("activities.json[%d] %s: no patterns", i, e.Name)
-		case (e.Context == "") != (len(e.Paths) == 0):
-			return Table{}, fmt.Errorf("activities.json[%d] %s: paths and a context go together", i, e.Name)
+		case e.Context != "" && e.File != "":
+			return Table{}, fmt.Errorf("activities.json[%d] %s: a context and a file do not go together", i, e.Name)
+		case (e.Context == "" && e.File == "") != (len(e.Paths) == 0):
+			return Table{}, fmt.Errorf("activities.json[%d] %s: paths go together with a context or a file", i, e.Name)
 		case e.Context != "" && !known:
 			return Table{}, fmt.Errorf("activities.json[%d] %s: unknown context %q", i, e.Name, e.Context)
 		}
@@ -208,6 +213,11 @@ func decode(data []byte) (Table, error) {
 		}
 		if c.paths, err = compileAll(e.Paths); err != nil {
 			return Table{}, fmt.Errorf("activities.json[%d] %s: %w", i, e.Name, err)
+		}
+		if e.File != "" {
+			if c.file, err = regexp.Compile(e.File); err != nil {
+				return Table{}, fmt.Errorf("activities.json[%d] %s file: %w", i, e.Name, err)
+			}
 		}
 		if e.Unless != "" {
 			if c.unless, err = regexp.Compile(e.Unless); err != nil {
@@ -395,8 +405,16 @@ func (t Table) Tactics() []string {
 const small = 16 << 10
 
 // Detect returns the activities a text shows, in the order of the data
-// file. A command continued over several lines counts as one line.
+// file. A command continued over several lines counts as one line. An
+// entry that names a file counts here by its patterns alone.
 func (t Table) Detect(text string) []Hit {
+	return t.DetectFile("", text)
+}
+
+// DetectFile returns the activities the text of a file shows, as Detect
+// does. The paths of an entry that names a file count where the path of the
+// file, slash separated, matches it; an empty path matches none.
+func (t Table) DetectFile(path, text string) []Hit {
 	joined := text
 	if strings.Contains(text, "\\\n") || strings.Contains(text, "\\\r") || strings.Contains(text, "`\n") || strings.Contains(text, "`\r") {
 		joined = continued.Replace(text)
@@ -427,7 +445,7 @@ func (t Table) Detect(text string) []Hit {
 	search := func(i int) {
 		a := t.activities[i]
 		patterns := a.patterns
-		if inContext[a.context] {
+		if inContext[a.context] || (path != "" && a.file != nil && a.file.MatchString(path)) {
 			patterns = append(patterns[:len(patterns):len(patterns)], a.paths...)
 		}
 		lines := map[int]bool{}

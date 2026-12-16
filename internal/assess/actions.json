@@ -31,7 +31,7 @@
     "name": "Remove persistence",
     "priority": "high",
     "action": "Delete the scheduled jobs, services, accounts, keys and start-up entries that were created, and the files they start.",
-    "activities": ["RunKeyPersistence", "ScheduledTaskCreation", "ServiceCreation", "ScheduledJobCreation", "SystemdUnitCreation", "AccountCreation", "SshKeyPersistence", "ShellProfilePersistence", "KernelModuleLoad", "DynamicLinkerHijack"],
+    "activities": ["RunKeyPersistence", "ScheduledTaskCreation", "ServiceCreation", "ScheduledJobCreation", "SystemdUnitCreation", "AccountCreation", "SshKeyPersistence", "ShellProfilePersistence", "KernelModuleLoad", "DynamicLinkerHijack", "WebShellUpload", "WebShellCommand", "WebShellPolyglot", "PythonStartupHook", "CronTableEntry"],
     "tactics": ["Persistence"]
   },
   {
@@ -71,7 +71,7 @@
     "name": "Find the delivered files",
     "priority": "medium",
     "action": "Collect the files that were downloaded, dropped or loaded, hash them, and search every host for the same hashes.",
-    "activities": ["FileDownload", "DownloadAndExecute", "ShellDownloadAndExecute", "ReflectiveCodeLoading", "SignedBinaryProxyExecution", "RuntimeCompilation", "NativeApiCall", "ProcessStart", "LateralToolTransfer"]
+    "activities": ["FileDownload", "DownloadAndExecute", "ShellDownloadAndExecute", "ReflectiveCodeLoading", "SignedBinaryProxyExecution", "RuntimeCompilation", "NativeApiCall", "ProcessStart", "LateralToolTransfer", "EncodedScriptLoader"]
   },
   {
     "name": "Recover the missing logs",
