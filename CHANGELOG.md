@@ -57,6 +57,9 @@ All notable changes to this project are recorded in this file. The format follow
 - `docs/research/research-rules.md`: the rules and the proforma of a research document. An entry
   begins from what a victim sees and ties it back to the action in the attacker's framework that
   caused it, with why, whether the victim can see it, when it holds and how strong a sign it is.
+  It sets out how a document is made and checked and the faults a check looks for, and
+  `AGENTS.md` names it as the file to read before a research document is changed. Each folder
+  holds a `trace-back.md` written to it.
 
 ### Changed
 

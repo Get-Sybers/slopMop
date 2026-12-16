@@ -137,3 +137,34 @@ Each file opens with two or three sentences on what it holds and what it was rea
 closes with `Not confirmed` and `Sources`, the last saying of each source whether it was read in
 full. A document states fact in the present tense and says nothing of how it was written or
 checked.
+
+## 8. Making and checking a document
+
+- Whoever writes or changes a research document first reads this file in full and the source
+  record of the method (`artex/exaforce-source.md` names the page), and then the documents the
+  folder already holds. Nothing is skimmed.
+- A document is written by one hand and checked by another. The check goes rule by rule through
+  section 2 and part by part through section 4, and it opens every source: each cited line in the
+  repository at the cited commit, each published value on the publisher's own page, each default
+  of a tool in the tool's own repository, each statement about slopMop in the table it names.
+- A `trace-back.md` is read in full against these rules before it is committed.
+- The faults a check looks for, because each has been made:
+  - an entry that begins from a tool, a skill or a publisher, or a table of observables with no
+    cause, no reason and no strength beside them;
+  - a part of an entry left out without saying it is not known;
+  - a file, a skill or a string said to be in a repository at a commit that does not hold it; a
+    line number that is not the line;
+  - a command line given as prescribed that no file of the framework writes;
+  - a tool's default behaviour written from memory, or left as not confirmed in one folder when
+    another folder has read it in the tool's source;
+  - a grade of strength, a figure or a statement credited to a publisher who does not print it,
+    or carried from one framework to another;
+  - a technique chosen by the nearness of its name: a page fetch is no vulnerability scan, and a
+    local recording proxy is no external proxy;
+  - something on the operator's own host written as what a victim sees, or as a technique used
+    against a victim;
+  - a statement about slopMop that names an activity, a type or a field the tables do not hold,
+    or that was true of an earlier commit;
+  - a source marked as unreadable that can be read, or a summary of a page treated as the page.
+- A fact that two documents state is stated the same in both, with the same standing and source.
+  The better-sourced reading is carried to the other document, not the reverse.
