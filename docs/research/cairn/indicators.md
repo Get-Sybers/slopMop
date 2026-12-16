@@ -249,6 +249,7 @@ code named.
 | A polyglot whose image holds a NUL byte | an image with PHP code in an upload folder | `internal/inventory/decode.go` reads a file with a NUL in its first 4,096 bytes as a binary, whose text is not searched; a whole PNG and a GIF whose size is written with a zero byte hold one, so `WebShellPolyglot` reads only a file whose text is read |
 | nikto's Shellshock markers | the user agent and the referer of the requests of its Shellshock test | no table holds `93e4r0-cve-2014-6271` or `93e4r0-cve-2014-6278`, and the referer is no part of the line searched |
 | A `HEAD` or `OPTIONS` request followed by one multipart upload to the same path | the method and time of two lines of an access log | no activity reads a pair of requests |
+| The time of a request | the time each line of an access log gives | `sortByTime` in `internal/trace/trace.go` places a file by `evidence.File.Time`, a time of the file itself and never of a line in it, so every request of a log stands in the timeline at the time of the log's file; the time of a request stands only in the line a finding quotes |
 
 ## Not confirmed
 
