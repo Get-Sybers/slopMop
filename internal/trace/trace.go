@@ -127,6 +127,8 @@ type Tables struct {
 	Named  func(path string) bool
 	// Injections reads the code a request injects into a page a server compiles.
 	Injections injection.Table
+	// Reasons says which requests of the error log of HTTP.sys it answered itself.
+	Reasons weblog.Reasons
 	// From and Until bound the time of the requests of a log that are read,
 	// as they bound the time of a file; a zero time leaves that side open.
 	From, Until time.Time
@@ -237,7 +239,7 @@ func readFile(f evidence.File, text string, script *parse.Script, tables Tables)
 		if log, ok := weblog.Read(text); ok {
 			r.unread = window(&log, tables.From, tables.Until)
 			var started parse.Script
-			if r.codes, r.carried, started = carry(&log, tables.Injections); len(started.Commands) > 0 {
+			if r.codes, r.carried, started = carry(&log, tables.Injections, tables.Reasons); len(started.Commands) > 0 {
 				r.parsed = &started
 			}
 			r.text, r.log = log.Text(), &log
@@ -326,7 +328,11 @@ func (s *Step) fill(r *reading, tables Tables) {
 	}
 	// An activity adds its tactics to those of the commands that ran.
 	var lines []int
-	s.Activities, lines = tables.Activities.ReadLines(s.File.Path, r.text)
+	if r.log != nil {
+		s.Activities, lines = readLog(s.File.Path, r.log, tables)
+	} else {
+		s.Activities, lines = tables.Activities.ReadLines(s.File.Path, r.text)
+	}
 	numberLines(r.text, r.asRead, s.Activities, nil)
 	for _, a := range s.Activities {
 		for _, name := range a.Tactics {
@@ -342,6 +348,10 @@ func (s *Step) fill(r *reading, tables Tables) {
 		s.date(r.log)
 		for _, n := range lines {
 			shown[n] = true
+		}
+		// A request that injects code shows something, refused or not.
+		for _, c := range r.carried {
+			shown[r.log.Requests[c.request].Line] = true
 		}
 		read = readable(r.log, shown)
 		text = r.log.TextOf(read)

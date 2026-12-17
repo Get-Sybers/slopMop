@@ -22,6 +22,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/tooling"
 	"github.com/get-sybers/slopmop/internal/trace"
 	"github.com/get-sybers/slopmop/internal/vars"
+	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
 // analysis is the trace pipeline's result, shared by finding and report.
@@ -60,6 +61,7 @@ type pipeline struct {
 	tooling    tooling.Table
 	fields     vars.Fields
 	injections injection.Table
+	reasons    weblog.Reasons
 	// entities says where a finding lists what its lines name; a pipeline
 	// that was given none lists nothing.
 	entities entities
@@ -122,10 +124,14 @@ func loadPipeline() (pipeline, error) {
 	if err != nil {
 		return pipeline{}, err
 	}
+	reasons, err := weblog.LoadReasons()
+	if err != nil {
+		return pipeline{}, err
+	}
 	return pipeline{
 		tactics: tactics, activities: activities, patterns: patterns, formats: formats,
 		assessment: assessment, catalogue: catalogue, exposures: exposures, intents: intents,
-		tooling: tools, fields: fields, injections: injections,
+		tooling: tools, fields: fields, injections: injections, reasons: reasons,
 	}, nil
 }
 
@@ -360,7 +366,7 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 	prefix := intentPrefix(from.above())
 	tables := trace.Tables{
 		Tactics: p.tactics, Activities: p.activities, Patterns: p.patterns, Formats: p.formats, Watchlist: watchlist,
-		Tooling: p.tooling, Fields: p.fields, Injections: p.injections,
+		Tooling: p.tooling, Fields: p.fields, Injections: p.injections, Reasons: p.reasons,
 		Named: func(path string) bool {
 			_, named := p.intents.Of(prefix + path)
 			return named

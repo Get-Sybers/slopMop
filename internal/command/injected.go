@@ -14,12 +14,15 @@ import (
 func (p pipeline) listInjected(steps []trace.Step) []*finding {
 	byCode := map[string]*finding{}
 	var order []*finding
+	// started keeps what each code starts until it is known whether the server read the code.
+	type started struct{ commands, tools []string }
+	starts := map[*finding]started{}
 	of := func(form, code string, commands, takes, tools []string) *finding {
 		key := form + "\x00" + code
 		f, known := byCode[key]
 		if !known {
 			f = &finding{kind: kindInjected, label: form, code: code, named: map[string][]string{}}
-			p.shownBy(f, code, commands, tools)
+			starts[f] = started{commands, tools}
 			p.name(f, labelCommand, append(slices.Clone(commands), takes...)...)
 			f.reads = takes
 			byCode[key] = f
@@ -35,6 +38,8 @@ func (p pipeline) listInjected(steps []trace.Step) []*finding {
 			f.pages = appendUnique(f.pages, in.Pages...)
 			f.wrote = appendUnique(f.wrote, in.Wrote...)
 			f.requests += in.Requests.Count
+			f.refused += in.Refused
+			f.reasons = appendUnique(f.reasons, in.Reasons...)
 			f.seen(in.Requests.First)
 			f.seen(in.Requests.Last)
 			p.name(f, labelClient, in.Clients...)
@@ -70,6 +75,14 @@ func (p pipeline) listInjected(steps []trace.Step) []*finding {
 		asked[s.File.Path] = s.Requests
 	}
 	for _, f := range order {
+		// Code that HTTP.sys refused each time, and that no file holds, started nothing.
+		if f.reached() {
+			p.shownBy(f, f.code, starts[f].commands, starts[f].tools)
+		}
+		sort.SliceStable(f.evidence, func(i, j int) bool {
+			x, y := f.evidence[i].at, f.evidence[j].at
+			return !x.IsZero() && (y.IsZero() || x.Before(y))
+		})
 		sort.Strings(f.held)
 		for _, path := range f.wrote {
 			for _, r := range asked[path].Kept {

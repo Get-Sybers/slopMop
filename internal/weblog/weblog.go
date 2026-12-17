@@ -1,6 +1,6 @@
 // Package weblog reads the requests a web-server log records: the W3C
-// extended format of IIS and the common and combined formats of Apache
-// httpd and nginx; no I/O.
+// extended format of IIS, the error log of HTTP.sys and the common and
+// combined formats of Apache httpd and nginx; no I/O.
 package weblog
 
 import (
@@ -17,6 +17,9 @@ const (
 	FormatW3C      = "w3c"
 	FormatCommon   = "common"
 	FormatCombined = "combined"
+	// FormatHTTPError is the error log of HTTP.sys, HTTPERR: the requests it
+	// answered itself or lost, each with the reason.
+	FormatHTTPError = "httperr"
 )
 
 // The bounds on what a log costs: evidence is hostile.
@@ -42,6 +45,9 @@ type Request struct {
 	Status  int    // 0 where the line gives none
 	Agent   string // the user agent, empty where the log has "-"
 	Referer string
+	// Reason is why HTTP.sys logged the request in its error log, such as
+	// URL; it is empty in any other log.
+	Reason string
 }
 
 // Log is the requests of a text that is a web-server log.
@@ -74,6 +80,8 @@ func read(text string, keep bool) (Log, bool) {
 		log, ok = readW3C(text, keep)
 	case isNCSA(text):
 		log, ok = readNCSA(text, keep)
+	case isHTTPError(text):
+		log, ok = readHTTPError(text, keep)
 	}
 	if !ok {
 		return Log{}, false
@@ -86,8 +94,8 @@ func read(text string, keep bool) (Log, bool) {
 }
 
 // String is the request on one line: the time, the client, the method, the
-// status and the target, which alone holds spaces and stands last. The user
-// agent is no part of it: what a client says of itself is read apart.
+// status and the target, which alone holds spaces and stands last. A request
+// of the error log of HTTP.sys has its reason after the status, as 400:URL.
 func (r Request) String() string {
 	stamp := ""
 	if !r.Time.IsZero() {
@@ -104,6 +112,9 @@ func (r Request) String() string {
 	fields := []string{stamp, r.Client, r.Method, status}
 	for i, f := range fields {
 		fields[i] = orDash(spaceless(f))
+	}
+	if r.Reason != "" {
+		fields[3] += ":" + spaceless(r.Reason)
 	}
 	return strings.Join(fields, " ") + " " + unended(orDash(target))
 }

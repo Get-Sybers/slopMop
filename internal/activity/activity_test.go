@@ -560,6 +560,7 @@ func corpus() []string {
 		"[MachineKeySection]::GetApplicationConfig()", `WebConfigurationManager.GetSection("system.web/machineKey")`,
 		`2026-12-09T14:21:07Z 203.0.113.77 GET 500 /:",1); Shared Sub New(); r.End(); End Sub; Sub R(__ctrl)`,
 		`- 203.0.113.77 GET 500 /(X(A))/a; Shared Sub New(); r.End(); End Sub`,
+		"2026-12-09T14:20:58Z 203.0.113.77 GET 400:URL /:\u201d,1)%E2%80%A8Shared+Sub+New()%E2%80%A8r.End()%E2%80%A8End+Sub",
 		"amsiInitFailed", "sc query", "New-Object DirectoryServices.DirectorySearcher", "[adsisearcher]'(x)'", "New-Object Management.ManagementObjectSearcher($q)",
 	}
 	for _, c := range linuxCases {

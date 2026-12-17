@@ -53,6 +53,10 @@ type finding struct {
 	// of the logs carry it; any other finding has neither.
 	code     string
 	requests int
+	// refused is how many of those requests HTTP.sys answered itself, and
+	// reasons the reasons it gave.
+	refused int
+	reasons []string
 	// reads are the fields of the request injected code reads, pages the
 	// pages it is compiled as, held the files that hold it and wrote the
 	// files among the evidence that its commands write.
@@ -116,6 +120,12 @@ func (f *finding) seen(at time.Time) {
 	if at.After(f.last) {
 		f.last = at
 	}
+}
+
+// reached reports injected code the server read: a request HTTP.sys did not
+// refuse carries it, or a file holds it.
+func (f finding) reached() bool {
+	return f.kind == kindInjected && (f.requests > f.refused || len(f.held) > 0)
 }
 
 // mitre joins the identifiers of a finding, those of ATT&CK first.
@@ -310,13 +320,13 @@ func signedLines(s trace.Step, tool tooling.Tool) []dated {
 
 // severityOf is the highest severity among a finding's tactics. A watchlist
 // match is high whatever the tactic; a tool made to attack and injected code
-// are medium at least.
+// the server read are medium at least.
 func severityOf(f finding, tactics tactic.Table) tactic.Severity {
 	if len(f.attributions) > 0 {
 		return tactic.High
 	}
 	severity := tactic.Low
-	if f.tool == toolAttack || f.kind == kindInjected {
+	if f.tool == toolAttack || f.reached() {
 		severity = tactic.Medium
 	}
 	for _, name := range f.tactics {
@@ -386,6 +396,7 @@ func findingRow(f finding, named entities, columns []render.Column) ([]render.Va
 		"tool":        render.NotApplicable(),
 		"code":        render.NotApplicable(),
 		"requests":    render.NotApplicable(),
+		"refused":     render.NotApplicable(),
 		"files":       list(f.files),
 		"attribution": list(f.attributions),
 		"first":       when(f.first),
@@ -432,6 +443,7 @@ func findingRow(f finding, named entities, columns []render.Column) ([]render.Va
 	}
 	if f.kind == kindInjected {
 		cells["requests"] = render.Int(int64(f.requests))
+		cells["refused"] = render.Int(int64(f.refused))
 		if f.code != "" {
 			cells["code"] = render.Text(f.code)
 		}

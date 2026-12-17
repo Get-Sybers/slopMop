@@ -76,6 +76,9 @@ type entry struct {
 	Subjects []subjectEntry `json:"subjects,omitempty"`
 	// Spread holds patterns of a record of connections, whose lines count only together.
 	Spread *spreadEntry `json:"spread,omitempty"`
+	// Refused marks an activity of the requests a server refused before an
+	// application read them; no other activity is read on such a request.
+	Refused bool `json:"refused,omitempty"`
 }
 
 // spreadEntry is patterns with groups named to, what a line reaches, at,
@@ -145,6 +148,7 @@ type compiled struct {
 	subjects []subject
 	spread   []pattern
 	least    int
+	refused  bool
 }
 
 type subject struct {
@@ -214,7 +218,7 @@ func decode(data []byte) (Table, error) {
 			return Table{}, fmt.Errorf("activities.json[%d] %s: unknown context %q", i, e.Name, e.Context)
 		}
 		seen[e.Name] = true
-		c := compiled{name: e.Name, tactics: e.Tactics, attack: e.Attack, context: e.Context}
+		c := compiled{name: e.Name, tactics: e.Tactics, attack: e.Attack, context: e.Context, refused: e.Refused}
 		var err error
 		if c.patterns, err = compileAll(e.Patterns); err != nil {
 			return Table{}, fmt.Errorf("activities.json[%d] %s: %w", i, e.Name, err)
@@ -389,6 +393,18 @@ func (t Table) Labels() []string {
 		}
 	}
 	return labels
+}
+
+// Refused lists the activities that are read on the requests a server
+// refused, in the order of the data file.
+func (t Table) Refused() []string {
+	var names []string
+	for _, a := range t.activities {
+		if a.refused {
+			names = append(names, a.name)
+		}
+	}
+	return names
 }
 
 // Names lists the activities, in the order of the data file.

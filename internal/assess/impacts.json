@@ -35,6 +35,12 @@
     "activities": ["CodeInjectionRequest"]
   },
   {
+    "name": "Injection attempts refused",
+    "severity": "low",
+    "statement": "Requests that carry injected code stand in the error log of HTTP.sys with a reason that says HTTP.sys answered them itself. The server read none of them and their code started nothing. They show who tried, when and with what.",
+    "activities": ["RefusedInjectionRequest"]
+  },
+  {
     "name": "Valid identity used",
     "severity": "high",
     "statement": "The attacker signed in as an identity that exists. Sign-in controls did not stop it.",

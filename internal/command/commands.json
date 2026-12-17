@@ -106,6 +106,7 @@
         {"header": "TOOL", "key": "tool"},
         {"header": "CODE", "key": "code", "wide": true},
         {"header": "REQUESTS", "key": "requests", "wide": true},
+        {"header": "REFUSED", "key": "refused", "wide": true},
         {"header": "FILES", "key": "files"},
         {"header": "ATTRIBUTION", "key": "attribution"},
         {"header": "FIRST", "key": "first"},

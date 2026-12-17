@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/evidence"
 	"github.com/get-sybers/slopmop/internal/injection"
 	"github.com/get-sybers/slopmop/internal/parse"
@@ -31,6 +32,10 @@ type Injection struct {
 	// Requests is how many requests carry the code, from when until when,
 	// and the earliest of them.
 	Requests Requests
+	// Refused is how many of them HTTP.sys answered itself, so that no
+	// application read them, and Reasons the reasons it gave, each once.
+	Refused int
+	Reasons []string
 	// Held names the files that hold the code, as a compiled page does, and
 	// Wrote the files its commands write.
 	Held, Wrote []string
@@ -58,17 +63,20 @@ const (
 const spanRun = "r\x00"
 
 // sent is one code the requests of a log inject: the tools its commands
-// run, the files they write, and each page its requests name.
+// run, the files they write, and each page its requests name. reached says
+// that a request the server read carries it: one HTTP.sys did not refuse.
 type sent struct {
 	code                 injection.Code
 	tools, writes, pages []string
+	reached              bool
 }
 
 // carried is one request of a log that injects code: where the request
 // stands among those of the log, and its code among the codes of the log,
-// or -1 for a code past the most a log keeps.
+// or -1 for a code past the most a log keeps. refused says HTTP.sys answered it.
 type carried struct {
 	request, code int
+	refused       bool
 }
 
 // key tells one injected code from another.
@@ -84,8 +92,9 @@ func (s Step) Running(tool string) (Span, bool) {
 // carry reads the code each request of a log injects and writes the target of
 // such a request readable, so its line reads as a line of a script. It returns
 // each code once, the requests that carry one and the commands the codes start.
-func carry(log *weblog.Log, t injection.Table) ([]sent, []carried, parse.Script) {
-	plus := log.Format == weblog.FormatW3C
+func carry(log *weblog.Log, t injection.Table, reasons weblog.Reasons) ([]sent, []carried, parse.Script) {
+	// IIS and HTTP.sys each write a space of a path as +.
+	plus := log.Format == weblog.FormatW3C || log.Format == weblog.FormatHTTPError
 	var codes []sent
 	var found []carried
 	var script parse.Script
@@ -107,7 +116,12 @@ func carry(log *weblog.Log, t injection.Table) ([]sent, []carried, parse.Script)
 		if !ok {
 			continue
 		}
-		r.Path, r.Query = t.Readable(r.Path, plus), t.Readable(r.Query, false)
+		// A request HTTP.sys refused stands as the log holds it: the server
+		// read none of it, so its code started nothing.
+		refused := reasons.Refused(*r)
+		if !refused {
+			r.Path, r.Query = t.Readable(r.Path, plus), t.Readable(r.Query, false)
+		}
 		n, known := at[key(code)]
 		switch {
 		case known:
@@ -117,13 +131,18 @@ func carry(log *weblog.Log, t injection.Table) ([]sent, []carried, parse.Script)
 			n = len(codes)
 			at[key(code)] = n
 			c := sent{code: code}
-			c.code.Commands, c.tools, c.writes = started(code.Commands, r.Line, &script)
+			c.code.Commands, c.tools, c.writes = started(code.Commands, r.Line, &parse.Script{})
 			codes = append(codes, c)
 		}
 		if n >= 0 {
 			codes[n].pages = listed(codes[n].pages, code.Page)
+			// The commands of a code are those of the log from the first request the server read.
+			if !refused && !codes[n].reached {
+				codes[n].reached = true
+				started(code.Commands, r.Line, &script)
+			}
 		}
-		found = append(found, carried{request: i, code: n})
+		found = append(found, carried{request: i, code: n, refused: refused})
 	}
 	return codes, found, script
 }
@@ -201,6 +220,32 @@ func hold(f evidence.File, text string, t injection.Table) (string, []injection.
 	return b.String(), codes
 }
 
+// readLog reads the activities the requests of a log show. A request the
+// server refused before an application read it shows only the activities
+// of such requests: what its target holds was asked for and not done.
+func readLog(path string, log *weblog.Log, tables Tables) ([]activity.Hit, []int) {
+	refused := func(r weblog.Request) bool { return tables.Reasons.Refused(r) }
+	if !slices.ContainsFunc(log.Requests, refused) {
+		return tables.Activities.ReadLines(path, log.Text())
+	}
+	of := tables.Activities.Refused()
+	hits, lines := tables.Activities.ReadLines(path, log.TextOf(func(r weblog.Request) bool { return !refused(r) }))
+	hits = slices.DeleteFunc(hits, func(hit activity.Hit) bool { return slices.Contains(of, hit.Name) })
+	asked, _ := tables.Activities.ReadLines(path, log.TextOf(refused))
+	for _, hit := range asked {
+		if !slices.Contains(of, hit.Name) {
+			continue
+		}
+		hits = append(hits, hit)
+		for _, e := range hit.Evidence {
+			lines = append(lines, e.Line)
+		}
+		lines = append(lines, hit.LastLine)
+	}
+	slices.Sort(lines)
+	return hits, slices.Compact(lines)
+}
+
 // quoted reads the code a line of a file holds. A line that quotes a request
 // as a W3C log writes it has "+" for each space: where the code is read only
 // so, plus says so.
@@ -228,13 +273,18 @@ func (s *Step) inject(r *reading, tactics func(tool string) []string) {
 			continue
 		}
 		req := r.log.Requests[c.request]
-		for _, tool := range r.codes[c.code].tools {
-			s.widen(spanRun+tool, req.Time)
-			for _, name := range tactics(tool) {
-				s.widen(spanTactic+name, req.Time)
+		in := &s.Injections[c.code]
+		if c.refused {
+			in.Refused++
+			in.Reasons = listed(in.Reasons, req.Reason)
+		} else {
+			for _, tool := range r.codes[c.code].tools {
+				s.widen(spanRun+tool, req.Time)
+				for _, name := range tactics(tool) {
+					s.widen(spanTactic+name, req.Time)
+				}
 			}
 		}
-		in := &s.Injections[c.code]
 		in.Clients = listed(in.Clients, req.Client)
 		if req.Status != 0 && !slices.Contains(in.Statuses, req.Status) {
 			in.Statuses = append(in.Statuses, req.Status)
@@ -292,6 +342,9 @@ func bind(steps []Step, read []reading, byName map[string]*links) bound {
 	}
 	for i := range read {
 		for _, c := range read[i].codes {
+			if !c.reached {
+				continue
+			}
 			for _, name := range namedBy(c.code.Commands) {
 				if at, of := fit(name, byName); at >= 0 {
 					of.marked = true
@@ -356,6 +409,9 @@ func fit(name string, byName map[string]*links) (int, *links) {
 // beside those its path names: each file that holds the same code, and each
 // file a command of the code names.
 func (b bound) uses(c sent) []int {
+	if !c.reached {
+		return nil
+	}
 	steps := slices.Clone(b.holders[key(c.code)])
 	for _, name := range namedBy(c.code.Commands) {
 		if at, _ := fit(name, b.byName); at >= 0 && !slices.Contains(steps, at) {
@@ -381,6 +437,9 @@ func (b bound) settle(steps []Step, i int, codes []sent) {
 		in := &s.Injections[n]
 		for _, h := range b.holders[key(c.code)] {
 			in.Held = appendOnce(in.Held, steps[h].File.Path)
+		}
+		if !c.reached {
+			continue
 		}
 		for _, w := range c.writes {
 			if to, _ := fit(w, b.byName); to >= 0 {

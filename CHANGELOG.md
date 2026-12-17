@@ -48,6 +48,26 @@ All notable changes to this project are recorded in this file. The format follow
   server and rotate its machine keys" follow them.
 - A log keeps 4,096 different codes. `report` prints and saves its output for a log whose
   requests inject more, then fails and names each such log.
+- The error log of HTTP.sys, `HTTPERR`, is read by its requests. `internal/weblog` reads it with
+  a `#Fields:` directive, `cs-uri` as the target and `s-reason` as the reason, and with none, by
+  the place of its twelve fields, or of thirteen or fourteen as a later server writes them. Its
+  format is `httperr`, and a request of it is written with its reason after its status, as
+  `400:URL`.
+- `reasons.json` lists the reasons by which HTTP.sys says it answered a request itself: a parse
+  error, a limit, a service that is unavailable and a timer that ran out before a worker took
+  the request. A request with such a reason was read by no application. Any other reason, as
+  `Connection_Abandoned_By_AppPool`, is no refusal.
+- A request HTTP.sys refused that carries injected code is an attempt. It shows
+  `RefusedInjectionRequest` (`T1190`) and no other activity, its code is listed and counted as
+  refused with the reason, and its commands are no tools of the log, date no tactic and tie no
+  file. An activity can be marked `refused` in `activities.json`: it is read on the requests a
+  server refused, and no other activity is.
+- The `finding` class has the column `refused`: how many of the requests that carry a code
+  HTTP.sys refused. Code that was refused each time, and that no file holds, has no tactic and
+  is `low`. The summary counts the refused requests, and the impact "Injection attempts
+  refused" and the action "Follow the clients of the refused attempts" follow them.
+- The fixture `nemesiis` holds an error log: a connection that timed out, four requests
+  HTTP.sys refused and one a worker process abandoned.
 - The fixture `nemesiis`: an IIS log of requests that inject code, the generated source, the
   preservation file and a file of the shape of an assembly that hold the code of one of them, and
   two files a command wrote. `scripts/nemesiis.py` writes it. No request of it works as written.

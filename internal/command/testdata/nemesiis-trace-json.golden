@@ -1,6 +1,26 @@
 [
   {
     "step": 0,
+    "name": "httperr1.log",
+    "role": "output",
+    "time": "2026-12-09T13:40:02Z",
+    "intent": null,
+    "tools": "cmd.exe, taskkill",
+    "tactics": "Discovery, Execution, InitialAccess",
+    "transforms": null,
+    "activities": "CodeInjectionRequest, RefusedInjectionRequest",
+    "outputs": null,
+    "asks": null,
+    "asked": null,
+    "asked_from": null,
+    "asked_to": null,
+    "requests": null,
+    "indicators": 3,
+    "intel": null,
+    "note": null
+  },
+  {
+    "step": 0,
     "name": "u_ex261209.log",
     "role": "output",
     "time": "2026-12-09T13:58:02Z",

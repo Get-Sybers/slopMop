@@ -111,6 +111,36 @@ with open(out + "/u_ex261209.log", "w", encoding="utf-8", newline="") as f:
     f.write("\r\n".join(log) + "\r\n")
 
 
+def raw(text):
+    """A path as a client sends it, which the error log copies where HTTP.sys does not parse it."""
+    return (text.replace("%", "%25").replace(" ", "%20").replace(LS, "%E2%80%A8")
+            .replace(OPEN, "%E2%80%9C").replace(CLOSE, "%E2%80%9D"))
+
+
+GROUP = start("cmd.exe", "/c net localgroup administrators")
+STOP = start("cmd.exe", "/c taskkill /f /im w3wp.exe")
+# The fields of a request of the error log after its time: the client and its port, the method,
+# the target, the stream, the status, the site, the reason and the queue.
+errors = [
+    ("13:40:02", V2, 50112, "-", "-", "-", "-", "-", "Timer_ConnectionIdle", "-"),
+    ("14:02:10", A, 41822, "GET", raw(path(MARKER, FOLDERS[1])), "-", "400", "-", "URL", "-"),
+    ("14:20:58", B, 52011, "GET", raw(path(WHOAMI, FOLDERS[2])), "-", "400", "-", "URL", "-"),
+    ("14:21:02", B, 52012, "GET", raw(path(WHOAMI, FOLDERS[2])), "-", "400", "-", "URL", "-"),
+    ("14:31:40", B, 52290, "GET", raw(path(GROUP)), "-", "400", "-", "BadRequest", "-"),
+    ("14:41:05", C, 40710, "GET", path(STOP).replace(" ", "+"), "3", "-", "1", "Connection_Abandoned_By_AppPool",
+     "DefaultAppPool"),
+]
+rejected = ["#Software: Microsoft HTTP API 2.0", "#Version: 1.0", "#Date: 2026-12-09 13:40:02",
+            "#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri streamid sc-status s-siteid"
+            " s-reason s-queuename"]
+for at, client, sent, method, target, stream, status, site, reason, queue in errors:
+    version = "HTTP/1.1" if method != "-" else "-"
+    rejected.append(" ".join(["2026-12-09", at, client, str(sent), SERVER, "443", version, method, target, stream,
+                              status, site, reason, queue]))
+with open(out + "/httperr1.log", "w", encoding="utf-8", newline="") as f:
+    f.write("\r\n".join(rejected) + "\r\n")
+
+
 def assembly(virtual):
     """A file of the shape of an assembly, which is none: it holds one user string."""
     text = virtual.encode("utf-16-le")
@@ -154,7 +184,7 @@ with open(out + "/o_m2p7vd.txt", "w", encoding="utf-8", newline="") as f:
             "   Subnet Mask . . . . . . . . . . . : 255.255.255.0\r\n"
             "   Default Gateway . . . . . . . . . : 192.0.2.1\r\n")
 
-times = {"u_ex261209.log": "2026-12-09T14:52:11Z", "App_Web_default.aspx.cdcab7d2.kq3xw0ah.dll": "2026-12-09T14:21:08Z",
+times = {"u_ex261209.log": "2026-12-09T14:52:11Z", "httperr1.log": "2026-12-09T14:41:08Z", "App_Web_default.aspx.cdcab7d2.kq3xw0ah.dll": "2026-12-09T14:21:08Z",
          "default.aspx.cdcab7d2.compiled": "2026-12-09T14:21:08Z", "App_Web_default.aspx.cdcab7d2.kq3xw0ah.0.vb": "2026-12-09T14:21:07Z",
          "o_k3x9qa.txt": "2026-12-09T14:21:08Z", "o_m2p7vd.txt": "2026-12-09T14:21:32Z"}
 with open(out + ".times.json", "w", encoding="utf-8") as f:

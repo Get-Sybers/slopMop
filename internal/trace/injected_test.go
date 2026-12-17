@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/get-sybers/slopmop/internal/evidence"
+	"github.com/get-sybers/slopmop/internal/indicator"
 	"github.com/get-sybers/slopmop/internal/injection"
+	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
 // The parts of a path that injects code, as an IIS log holds it: a space
@@ -195,5 +197,101 @@ func TestBuildBoundsInjectedCode(t *testing.T) {
 	}
 	if s := steps["note.txt"]; len(s.Holds) != 0 || len(s.Tools) != 0 {
 		t.Errorf("a note holds %+v and runs %q, want nothing", s.Holds, s.Tools)
+	}
+}
+
+// httpErr is a line of the error log of HTTP.sys of 9 December 2026, as a
+// server that names its fields writes it.
+func httpErr(clock, client, target, status, reason string) string {
+	return fmt.Sprintf("2026-12-09 %s %s 50000 192.0.2.20 443 HTTP/1.1 GET %s - %s - %s -\n", clock, client, target, status, reason)
+}
+
+const httpErrHead = "#Software: Microsoft HTTP API 2.0\n" +
+	"#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri streamid sc-status s-siteid s-reason s-queuename\n"
+
+// sentRaw is a path as a client sends it, which the error log copies where
+// HTTP.sys does not parse it.
+func sentRaw(path string) string {
+	return strings.NewReplacer(" ", "%20", lineSep, "%E2%80%A8", "\u201c", "%E2%80%9C", "\u201d", "%E2%80%9D").Replace(path)
+}
+
+// A request HTTP.sys answered itself is an attempt: its code is listed and
+// counted as refused, it starts nothing, shows no command and uses no file.
+// A request a worker process abandoned is read as one the server read.
+func TestBuildReadsRefusedRequests(t *testing.T) {
+	const (
+		log    = "HTTPERR/httperr1.log"
+		record = "Temporary ASP.NET Files/root/5b1f9a2c/d07e3b61/default.aspx.cdcab7d2.compiled"
+	)
+	whoami := injecting("cmd.exe", "/c whoami", carrier)
+	keys := injecting("cmd.exe", `/c reg query HKLM\SOFTWARE\Microsoft\ASP.NET\4.0.30319.0\AutoGenKeys`, carrier)
+	stop := injecting("cmd.exe", "/c taskkill /f /im w3wp.exe", carrier)
+	tables := loadTables(t)
+	var err error
+	if tables.Injections, err = injection.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if tables.Reasons, err = weblog.LoadReasons(); err != nil {
+		t.Fatal(err)
+	}
+	texts := map[string]string{
+		log: httpErrHead +
+			httpErr("14:20:58", "203.0.113.77", sentRaw(whoami), "400", "URL") +
+			httpErr("14:21:02", "203.0.113.77", sentRaw(whoami), "400", "URL") +
+			httpErr("14:22:00", "203.0.113.78", sentRaw(keys), "400", "BadRequest") +
+			httpErr("14:41:05", "203.0.113.9", strings.ReplaceAll(stop, " ", "+"), "-", "Connection_Abandoned_By_AppPool"),
+		record: `<preserve virtualPath="` + whoami + `" assembly="App_Web_kq3xw0ah" />`,
+	}
+	steps := map[string]Step{}
+	for _, s := range Build([]evidence.File{{Path: log, Role: evidence.Output}, {Path: record, Role: evidence.Other}}, texts, tables).Steps {
+		steps[s.File.Path] = s
+	}
+	s := steps[log]
+	if s.Log != weblog.FormatHTTPError || len(s.Injections) != 3 {
+		t.Fatalf("the log is read as %q with %d injections, want httperr with 3: %+v", s.Log, len(s.Injections), s.Injections)
+	}
+	for _, tt := range []struct {
+		name      string
+		got, want any
+	}{
+		{"requests of the first", s.Injections[0].Requests.Count, 2},
+		{"refused of the first", s.Injections[0].Refused, 2},
+		{"reasons of the first", s.Injections[0].Reasons, []string{"URL"}},
+		{"commands of the first", s.Injections[0].Commands, []string{"cmd.exe /c whoami"}},
+		{"held of the first", s.Injections[0].Held, []string{record}},
+		{"reasons of the second", s.Injections[1].Reasons, []string{"BadRequest"}},
+		{"refused of the third", s.Injections[2].Refused, 0},
+		{"tools of the log", s.Tools, []string{"cmd.exe", "taskkill"}},
+		{"activities of the log", activities(s), []string{"CodeInjectionRequest", "RefusedInjectionRequest"}},
+		{"asks of the log", len(s.Asks), 0},
+		{"requests that use the file", steps[record].Requests.Count, 0},
+	} {
+		if fmt.Sprint(tt.got) != fmt.Sprint(tt.want) {
+			t.Errorf("%s = %v, want %v", tt.name, tt.got, tt.want)
+		}
+	}
+	for _, hit := range s.Activities {
+		first := hit.Evidence[0]
+		switch hit.Name {
+		case "RefusedInjectionRequest":
+			want := "2026-12-09T14:20:58Z 203.0.113.77 GET 400:URL /:\u201d,1)%E2%80%A8Shared Sub New()"
+			if hit.Lines != 3 || !strings.HasPrefix(first.Text, want) || first.By[0].Value != "203.0.113.77" {
+				t.Errorf("RefusedInjectionRequest shows %d lines, the first %q by %v", hit.Lines, first.Text, first.By)
+			}
+		case "CodeInjectionRequest":
+			want := `2026-12-09T14:41:05Z 203.0.113.9 GET -:Connection_Abandoned_By_AppPool /:",1); Shared Sub New(); Process.Start("cmd.exe","/c taskkill /f /im w3wp.exe")`
+			if hit.Lines != 1 || !strings.HasPrefix(first.Text, want) {
+				t.Errorf("CodeInjectionRequest shows %d lines, the first %q", hit.Lines, first.Text)
+			}
+		}
+	}
+	// The client of a refused attempt is an indicator of the log, as that of any request that shows something.
+	for _, client := range []string{"203.0.113.77", "203.0.113.78", "203.0.113.9"} {
+		if !slices.ContainsFunc(s.Matches, func(m indicator.Match) bool { return m.Value == client }) {
+			t.Errorf("the client %s is no indicator of the log", client)
+		}
+	}
+	if span, ok := s.During("Discovery"); ok && span.First.Before(time.Date(2026, 12, 9, 14, 41, 5, 0, time.UTC)) {
+		t.Errorf("Discovery is dated %v, by a request HTTP.sys refused", span.First)
 	}
 }

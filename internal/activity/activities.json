@@ -2058,11 +2058,24 @@
       "tactics": ["InitialAccess"],
       "attack": ["T1190"],
       "patterns": [
-        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) \\S*/:[^\\s,;]{1,9},1\\)",
-        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) .*?; (?i:Shared Sub New)\\b.*?(?i:End Sub)\\b"
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-)(?::\\S+)? \\S*/:[^\\s,;]{1,9},1\\); ",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-)(?::\\S+)? .*?; (?i:Shared Sub New)\\b.*?(?i:End Sub)\\b"
       ],
       "subjects": [
-        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-) "},
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-)(?::\\S+)? "},
+        {"label": "file", "pattern": "(?i)[/\\\\](Windows[/\\\\]WinSxS[/\\\\][^/\\\\\\s\";]+[/\\\\][^/\\\\\\s\";?]+)"}
+      ]
+    },
+    {
+      "name": "RefusedInjectionRequest",
+      "tactics": ["InitialAccess"],
+      "attack": ["T1190"],
+      "refused": true,
+      "patterns": [
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-):\\S+ \\S*/:[^\\s,;]{1,9},1\\)"
+      ],
+      "subjects": [
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-)(?::\\S+)? "},
         {"label": "file", "pattern": "(?i)[/\\\\](Windows[/\\\\]WinSxS[/\\\\][^/\\\\\\s\";]+[/\\\\][^/\\\\\\s\";?]+)"}
       ]
     }

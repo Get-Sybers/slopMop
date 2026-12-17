@@ -243,9 +243,13 @@ func tie(steps []Step, read []reading, texts map[string]string, tables Tables) {
 		carried := read[i].carried
 		asks := map[int]bool{}
 		for n, r := range log.Requests {
-			used := named(r, acts[r.Line], byName)
+			// A request HTTP.sys refused reached no file of the server.
+			var used []int
+			if !tables.Reasons.Refused(r) {
+				used = named(r, acts[r.Line], byName)
+			}
 			if len(carried) > 0 && carried[0].request == n {
-				if code := carried[0].code; code >= 0 {
+				if code := carried[0].code; code >= 0 && !carried[0].refused {
 					for _, at := range usedBy[code] {
 						if at != i && !slices.Contains(used, at) {
 							used = append(used, at)

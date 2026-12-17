@@ -400,6 +400,10 @@ func (w reportRun) injected() render.Group {
 		if f.code != "" {
 			detail = append(detail, render.Detail{Label: "code", Text: shortLine(f.code)})
 		}
+		if f.refused > 0 {
+			detail = append(detail, render.Detail{Label: "refused", Text: strconv.Itoa(f.refused) + " of " + plural(f.requests, "request") +
+				", by HTTP.sys before the server read them: " + strings.Join(f.reasons, ", ")})
+		}
 		runs := f.named[w.pipe.entities.byLabel[labelCommand]]
 		for _, line := range []struct {
 			label string
