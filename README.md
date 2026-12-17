@@ -4,11 +4,84 @@
   <img src="docs/slopmop.png" alt="slopMop banner" width="85%">
 </p>
 
-`slopmop` is a static-analysis tool for incident response. It reads a folder of scripts an
-attacker's AI agent, such as ARTEX, wrote and the outputs those scripts produced. It never
-executes anything from it, never hands a script to an interpreter and never writes into it.
-The folder is one of the machine of the run, or one inside a disk image or a UAC collection of a
-host the attacker reached.
+slopMop is a static-analysis tool that traces the chains AI-enabled attack campaigns leave
+behind. Its purpose is to help the people who investigate these campaigns. It stitches the slop
+together and flags the reportable evidence, along with where each piece came from: PII such as
+usernames and email addresses, exposed and targeted credentials, staged and targeted data, and
+changes made to the environment (persistence).
+
+slopMop enriches these findings with the indicators of compromise (IOCs) that digital forensics
+and incident response (DFIR) analysts have come to know and love, but only to tag and enrich
+them. An IOC is never used as a lead. Instead, slopMop reverse-engineers the behaviour of the
+campaign and gives the power back to the investigator to make the call.
+
+In case there is any ambiguity: slopMop does not rely on AI to drive its analysis or its
+findings, and it does not need an internet connection to run.
+
+It reads the scripts an AI agent framework wrote during an intrusion, the outputs they produced
+and the web-server logs of the hosts it reached. It reports what was done, in what order and to
+what: a timeline, the MITRE ATT&CK and MITRE ATLAS tactics and techniques, the exposed
+credentials and hosts, the impact and the remediation. Every statement names the file and the
+line that shows it. It is one command, `slopmop -inputdir <folder> report`, run over a folder, a
+disk image or a UAC collection, and it never executes anything it reads.
+
+## Why it exists
+
+An AI agent framework, which publishers also call an agentic offensive framework or an AI pentest
+tool, does not work as a person at a keyboard does. A language model (LLM) plans a step, writes a
+script for it, runs it, reads what came back and writes the next. What an investigator recovers is the
+residue of that loop: a working folder of machine-written scripts and their outputs, the files a
+worker left on a host, and a web-server log of machine-written requests. In one intrusion,
+Infrawatch reports that an agent carried out at least 928 tasks in 13 hours, more than one a
+minute, using 23 variants of one exploit and up to 363 requests against a single target
+([campaign research](docs/research/nemesiis/campaign.md)).
+
+Nobody reads that volume line by line, and it is not the kind of evidence that host forensics
+tools are built around. slopMop is built around it. It follows what a framework leaves behind
+and turns it into a single account that a person can check.
+
+## What it tells you
+
+| Question | Where the report answers it |
+| --- | --- |
+| What did the agent do, and in what order? | `timeline`: one block for each intent of the agent's plan, or for each period of files that show the same tactics, at the times the files and the requests of a log give |
+| What kind of intrusion is it? | `tactics`: each tactic the evidence shows, most severe first, with its MITRE ATT&CK and MITRE ATLAS identifiers and the files that show it |
+| What did each step do, and with what? | `findings`: each activity with the lines that show it, each known tool, and each code a request had a server compile |
+| Who and what was it aimed at? | `targeted`: the IP addresses, hostnames and email addresses the scripts name outright, and whether the agent knew each beforehand or found it during the run |
+| What did it take? | `exposure`: the passwords, tokens, keys and accounts the files hold, whose each is, what it is used against, and whether an output collected it or a script brought it |
+| What does it mean, and what should be done about it? | `impact`, `remediation` and `mitigation`: each with the files, the lines and the accounts it rests on |
+
+## How it differs
+
+| | |
+| --- | --- |
+| **It traces; it raises no alert** | It is not a detection tool, and it has no rules that fire. It explains evidence after the fact: what was done, in what order and to what. |
+| **It says what a line does** | `curl`, `Invoke-RestMethod` and `az` say nothing about what a call does. slopMop names the operation a line shows: a role assignment in Entra ID, a mailbox read, a Key Vault secret read, a scheduled job, a reverse shell, a web shell that runs a field of the request. It knows more than 120 such activities across more than 110 ATT&CK techniques, and reads from the line what it acts on: an account, a file, a host. |
+| **It keeps the agent's own structure** | A framework numbers the intents of its plan, and the number stands in its folders and file names: `i7` as ARTEX writes it, `i014` as Cairn does. The timeline is told intent by intent, as the agent ran it. The form of an identifier tells the two frameworks apart, but it is not used for attribution. |
+| **It reads what was taken** | A secret is recognised by the name of its field, by where it appears or by its shape, and a placeholder is not reported as a secret. A token is decoded to show whose it is and what it is for. Impact and remediation name the accounts and credentials they concern. |
+| **It turns volume into findings** | Every request that carries the same injected code is one finding, with who sent it, when, what it ran and which files hold it. A loop counts once. An ordinary visitor's requests are not treated as indicators. |
+| **It never runs evidence** | Evidence is attacker-controlled text. It is never executed, never handed to an interpreter and never written to. The folder is opened read-only, the output is never saved inside it, and every value is escaped before it reaches a terminal or a page. |
+| **Nothing in it guesses** | It calls no model, opens no network connection and starts no process. Everything it knows lives in embedded data files that are validated when they are loaded. The output of a run does not depend on how many processors the machine has, and nothing is remembered between runs. |
+| **Its claims can be checked** | What a pattern reads is traced to the source of the tool or the framework that writes it, by file and line, under [rules of research](docs/research/research-rules.md) that give every claim its standing. One gate, `make conform`, holds the code, the documents and the expected output of every fixture. |
+
+## What it reads
+
+| Evidence | How it is read |
+| --- | --- |
+| Scripts | bash, PowerShell, Python and batch. A command that launches another is followed four levels deep: `cmd /c`, `powershell -Command`, `sh -c`, `ssh`, `docker exec`. |
+| Outputs | plain text, JSON and JSON Lines, XML and HTML. Where an output is a record of processes, of Sysmon, Defender, Falco, auditd or `strace`, the commands it records are read as the commands of a script are. |
+| Encoded payloads | the argument of `-EncodedCommand` and Base64 handed to `FromBase64String`, `b64decode`, `base64 -d` or `atob`, decoded two layers deep. Nothing is run. |
+| Web-server logs | the W3C extended format of IIS, the error log of HTTP.sys and the common and combined formats of Apache httpd and nginx, by their requests. Each request is dated by its own entry and tied to the file among the evidence it asks for. |
+| Binaries | never run and never disassembled: read for the addresses that sign a known tool, such as mimikatz, Impacket or NetExec, and for the path a compiled page keeps. |
+| Disk images | E01, raw, VMDK, VHDX, VHD, QCOW2, VDI and DMG, and the archive of a UAC collection, read-only and without mounting anything. |
+
+## Coverage
+
+| Covered | What slopmop reads of it |
+| --- | --- |
+| ARTEX | the scripts its workers wrote and the outputs they produced, by intent |
+| Cairn | what a worker left on a host it reached, and the access log of that host's web server |
+| NemesIIS (CVE-2026-142748) | the IIS log, the error log of HTTP.sys and what a compilation left under `Temporary ASP.NET Files` |
 
 A framework such as Cairn runs on the attacker's own machines, which an investigator never
 holds. Of such a run the folder holds what a worker left on a host it reached, a web shell, a
@@ -25,14 +98,6 @@ source, the preservation file and the assembly that hold the same code, and to t
 command wrote and the request that read it back. It reads the error log of HTTP.sys, `HTTPERR`,
 too: a request HTTP.sys refused before the server read it is listed as an attempt whose code
 started nothing.
-
-## Coverage
-
-| Covered | What slopmop reads of it |
-| --- | --- |
-| ARTEX | the scripts its workers wrote and the outputs they produced, by intent |
-| Cairn | what a worker left on a host it reached, and the access log of that host's web server |
-| NemesIIS (CVE-2026-142748) | the IIS log, the error log of HTTP.sys and what a compilation left under `Temporary ASP.NET Files` |
 
 ## Build
 
