@@ -524,8 +524,8 @@ format, so it is read as plain text.
 | ProcessEvents | ParentCommandLine | a command (`parentcommandline`) | `formats.json` |
 | PowerShellEvents | Text | text (no matching command field) | `formats.json` |
 | PowerShellEvents | Decoded | text (no matching command field) | `formats.json` |
-| NemesIISLogs | Line | text (no matching command field) | `formats.json` |
-| NemesIISLogs | Payload | text (no matching command field) | `formats.json` |
+| NemesIISLogs | Line | text (no matching command field); a line that holds an exploit request is read for the code it injects, with `+` for each space | `formats.json`, `internal/trace/injected.go` |
+| NemesIISLogs | Payload | text (no matching command field): the body the artifact made readable has no line separator left, so it is read for no injected code | `formats.json`, `internal/injection/injection.go` |
 | TempFiles | Head | text (no matching command field) | `formats.json` |
 | All sources | Confidence, Indicators, Indicator | text | `formats.json` |
 | All sources | OSPath, SHA256 | text; SHA256 is an indicator type in `indicators.json` | `indicators.json` |
@@ -537,17 +537,28 @@ format, so it is read as plain text.
 (read in source, `internal/activity/activities.json`). These match commands the artifact
 reports in `ProcessEvents.CommandLine` and `PowerShellEvents.Text`.
 
-`activities.json` holds no pattern for `appcmd`, `findstr` with `machineKey` arguments,
-`aspnet_regiis -pd`, web-shell file creation, or IIS module installation (checked:
-`evidence-formats.md` section 8 confirms each of these gaps).
+`activities.json` reads `appcmd` handed `machineKey`, `findstr` handed `machineKey`,
+`validationKey` or `decryptionKey`, `aspnet_regiis -pd` and a `reg query` of the
+`AutoGenKeys` as `MachineKeyRead` (T1552.001, T1552.002). It holds no pattern for an
+`.aspx` web shell or a command that writes one, or for IIS module installation; its
+web-shell activities read PHP (checked: `evidence-formats.md` section 9 states each).
 
 `exposures.json` lists `machinekey`, `validationkey` and `decryptionkey` as API-key
 field-name suffixes, so a plain-text line containing `validationKey="AABBCCDD..."` is
 matched (read in source, `internal/exposure/exposures.json`).
 
-slopMop does not parse IIS W3C log files as structured data: the `NemesIISLogs` Line column
-arrives as a text value in the JSON output and is searched as plain text
-(`evidence-formats.md` section 1 confirms this).
+slopMop reads an IIS W3C log file by its requests (`internal/weblog`;
+`docs/03-Architecture.md` section 10; `evidence-formats.md` section 1), and the code a
+request injects with the commands it starts. The `NemesIISLogs` Line column is a text
+value of a JSON file, which `weblog` does not take for a log (`docs/03-Architecture.md`
+section 10): it is searched as plain text, as every other text value of the collection
+is, and a value that holds an exploit request as the log writes it is read for the code
+it holds, as a line of any file that is no log is (`evidence-formats.md` section 8). Such
+a value has no time of its own, so what it shows stands at the time of its file.
+
+slopMop reads the files `CodeGenYara` and `CompiledPages` look at, where a collection
+holds them: the generated source, the preservation file and the assembly of a compiled
+page, each for the code the path of its page holds (`evidence-formats.md` section 8).
 
 
 ## Not confirmed

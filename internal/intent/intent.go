@@ -1,6 +1,6 @@
-// Package intent names the ARTEX intent a file of evidence belongs to. ARTEX
-// gives each intent a run folder, tasks/<task>/i<number>, and a session name,
-// and a file may carry the name of its intent in its own.
+// Package intent names the intent a file of evidence belongs to, by an ARTEX
+// run folder or session name or by the identifier a file or folder carries,
+// and the frameworks whose form that identifier has.
 package intent
 
 import (
@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"regexp/syntax"
 	"slices"
 )
 
@@ -31,10 +32,17 @@ type rule struct {
 	id, task int
 }
 
-// Table holds the rules that find an intent in a path, in the order they are tried.
+type form struct {
+	name string
+	rx   *regexp.Regexp
+}
+
+// Table holds the rules that find an intent in a path, in the order they are
+// tried, and the forms of the identifiers of each framework.
 type Table struct {
 	rules  []rule
 	reject []string
+	forms  []form
 }
 
 // Ref names an intent, and its task where the path gives one.
@@ -54,6 +62,7 @@ func decode(data []byte) (Table, error) {
 	var doc struct {
 		Rules  []ruleSpec `json:"rules"`
 		Reject []string   `json:"reject"`
+		Forms  []ruleSpec `json:"forms"`
 	}
 	if err := dec.Decode(&doc); err != nil {
 		return Table{}, fmt.Errorf("paths.json: %w", err)
@@ -91,7 +100,64 @@ func decode(data []byte) (Table, error) {
 			return Table{}, fmt.Errorf("paths.json: the rejected name %q is empty or listed twice", id)
 		}
 	}
+	forms, err := decodeForms(doc.Forms)
+	if err != nil {
+		return Table{}, err
+	}
+	table.forms = forms
 	return table, nil
+}
+
+func decodeForms(specs []ruleSpec) ([]form, error) {
+	if len(specs) == 0 {
+		return nil, errors.New("paths.json: no forms")
+	}
+	var forms []form
+	for i, spec := range specs {
+		if spec.Name == "" || slices.ContainsFunc(specs[:i], func(s ruleSpec) bool { return s.Name == spec.Name }) {
+			return nil, fmt.Errorf("paths.json: the form name %q is empty or used twice", spec.Name)
+		}
+		rx, err := regexp.Compile(spec.Pattern)
+		if err != nil {
+			return nil, fmt.Errorf("paths.json: the form of %s: %w", spec.Name, err)
+		}
+		if !anchored(spec.Pattern) {
+			return nil, fmt.Errorf("paths.json: the form of %s is not anchored at both ends: write ^(?:...)$", spec.Name)
+		}
+		if rx.NumSubexp() > 0 {
+			return nil, fmt.Errorf("paths.json: the form of %s has a group", spec.Name)
+		}
+		forms = append(forms, form{name: spec.Name, rx: rx})
+	}
+	return forms, nil
+}
+
+// anchored reports whether every match of a pattern begins at the start of
+// the text and ends at its end.
+func anchored(pattern string) bool {
+	re, err := syntax.Parse(pattern, syntax.Perl)
+	if err != nil {
+		return false
+	}
+	re = re.Simplify()
+	return re.Op == syntax.OpConcat && len(re.Sub) >= 2 &&
+		re.Sub[0].Op == syntax.OpBeginText && re.Sub[len(re.Sub)-1].Op == syntax.OpEndText
+}
+
+// Classify names the frameworks whose form an identifier has, in the order of
+// the table. A form says how a framework writes an identifier and attributes
+// nothing; a rejected name has none.
+func (t Table) Classify(id string) []string {
+	if slices.Contains(t.reject, id) {
+		return nil
+	}
+	var names []string
+	for _, f := range t.forms {
+		if f.rx.MatchString(id) {
+			names = append(names, f.name)
+		}
+	}
+	return names
 }
 
 // Of returns the intent a slash-separated path names. The first rule that

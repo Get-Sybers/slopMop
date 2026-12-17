@@ -180,10 +180,12 @@ findings. The workspace path structure uses an engagement slug rather than
 numeric task and intent IDs.
 
 **slopMop's intent rules** (`internal/intent/paths.json`) match the
-pattern `i<digits>` in file paths and session names. These patterns are
-specific to ARTEX's naming convention. No rule in `paths.json` matches
-Decepticon's `FIND-NNN`, `PATH-NNN`, or opaque objective-ID naming
-(**read in source**: `internal/intent/paths.json:1-21`).
+pattern `i<digits>` in file paths and session names. The run-folder and
+session rules are ARTEX's naming convention; the file-name and folder rules
+read an identifier of ARTEX or of Cairn, and the `forms` of the table say
+which framework writes an identifier in that form. No rule in `paths.json`
+matches Decepticon's `FIND-NNN`, `PATH-NNN`, or opaque objective-ID naming
+(**read in source**: `internal/intent/paths.json:1-31`).
 
 
 ## 2. Where the agents run and how they reach targets
@@ -501,19 +503,23 @@ No forks were examined beyond the main repository.
 
 ## What slopMop reads now and what it holds nothing for
 
-`internal/tooling/tools.json` names 15 tools that Decepticon's sandbox
-installs or its agents prescribe: Nmap (grey), Hydra, mimikatz,
-CrackMapExec, NetExec, Impacket, Responder, Evil-WinRM, BloodHound.py,
-ldapdomaindump, theHarvester, Wget (grey), Medusa, OpenLDAP (grey,
-as `ldapsearch`), enum4linux. It does not name Sliver, Havoc, nuclei,
-sqlmap, subfinder, httpx, katana, naabu, gobuster, nikto, Certipy,
-Rubeus, Chisel, Ligolo-ng, Hashcat, or searchsploit
-(**read in source**: `internal/tooling/tools.json:1-47`).
+`internal/tooling/tools.json` names 21 tools that Decepticon's sandbox
+installs, its agents prescribe or its kill-chain reference names: Nmap
+(grey), Hydra, mimikatz, CrackMapExec, NetExec, Impacket, Responder,
+Evil-WinRM, BloodHound.py, ldapdomaindump, theHarvester, Wget (grey),
+Medusa, OpenLDAP (grey, as `ldapsearch`), enum4linux, sqlmap, gobuster,
+WhatWeb (grey), ffuf, chisel (grey) and Frida (grey). It names gobuster,
+ffuf and WhatWeb by the user agent each sends by default alone, and Nmap,
+Hydra and sqlmap by their addresses and by their user agents. It does
+not name Sliver, Havoc, nuclei, subfinder, httpx, katana, naabu, nikto,
+Certipy, Rubeus, Ligolo-ng, Hashcat, or searchsploit
+(**read in source**: `internal/tooling/tools.json:1-58`).
 
-`internal/intent/paths.json` matches ARTEX's `i<N>` pattern in file paths.
+`internal/intent/paths.json` matches the `i<N>` identifier of ARTEX and of
+Cairn in file paths.
 No rule matches Decepticon's `FIND-NNN`, `PATH-NNN`, objective IDs,
 engagement slug paths, or the `/workspace/` root
-(**read in source**: `paths.json:1-21`).
+(**read in source**: `paths.json:1-31`).
 
 No file in `internal/` contains the string `decepticon`
 or `Decepticon`
@@ -612,5 +618,5 @@ The BHCE Neo4j (`neo4j:4.4.48-community`) holds BloodHound AD topology
 | `skills/decepticon/SKILL.md` | Yes |
 | `internal/intent/paths.json` | Yes |
 | `internal/intent/intent.go` | Yes |
-| `internal/tooling/tools.json` | Grep only |
+| `internal/tooling/tools.json` | Yes |
 | `internal/activity/activities.json` | Grep only |

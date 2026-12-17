@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestDetect(t *testing.T) {
+func TestRead(t *testing.T) {
 	utc := func(y int, mo time.Month, d, h, mi, s int) time.Time {
 		return time.Date(y, mo, d, h, mi, s, 0, time.UTC)
 	}
@@ -79,16 +79,16 @@ func TestDetect(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, found := Detect(c.file)
+			got, found := Read(c.file)
 			if found != c.found {
-				t.Fatalf("Detect(%q) found = %v, want %v", c.file, found, c.found)
+				t.Fatalf("Read(%q) found = %v, want %v", c.file, found, c.found)
 			}
 			if !got.Time.Equal(c.want.Time) || got.Precision != c.want.Precision ||
 				got.Text != c.want.Text || got.Local != c.want.Local {
-				t.Errorf("Detect(%q) = %+v, want %+v", c.file, got, c.want)
+				t.Errorf("Read(%q) = %+v, want %+v", c.file, got, c.want)
 			}
 			if found && got.Time.Location() != time.UTC {
-				t.Errorf("Detect(%q) location = %v, want UTC", c.file, got.Time.Location())
+				t.Errorf("Read(%q) location = %v, want UTC", c.file, got.Time.Location())
 			}
 		})
 	}

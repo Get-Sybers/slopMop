@@ -235,7 +235,7 @@ Checked against the data tables and parsers at the current commit.
 | Observed artefact | slopMop coverage | File checked |
 |---|---|---|
 | `certutil` download | `activities.json` has `certutil` with `-urlcache`/`-verifyctl` pattern (T1105) | `activities.json` |
-| Key Vault secret reads (`SecretGet`, `az keyvault secret`) | `KeyVaultSecretRead` activity (T1555.006) | `activities.json` |
+| Key Vault secret reads (`SecretGet`, `az keyvault secret`) | `KeyVaultSecretRead` activity (T1555.006) matches `az keyvault secret` with `list`, `show`, `download` or `backup`, a request to `/secrets` of a vault and the cmdlets that read a secret; it holds no pattern for the operation name `SecretGet` | `activities.json` |
 | Key Vault key unwrap | `KeyVaultKeyUnwrap` activity (T1555.006) | `activities.json` |
 | Key Vault key enumeration | `KeyVaultKeyEnumeration` activity (T1580) | `activities.json` |
 | Azure resource enumeration | `AzureResourceEnumeration` activity (T1580, T1526) | `activities.json` |
@@ -243,36 +243,36 @@ Checked against the data tables and parsers at the current commit.
 | App role assignment (`appRoleAssignments`, `oauth2PermissionGrants`) | `AppRoleAssignment` activity (T1098.003) | `activities.json` |
 | SPN sign-in (`az login --service-principal`) | `TokenRequest` activity (T1078.004) | `activities.json` |
 | Lateral movement via SSH, WinRM | `ssh`, `sshpass`, `evil-winrm`, `winrs` commands in `tactics.json` | `tactics.json` |
-| `nmap`, `sqlmap`, `hydra`, `medusa`, `nuclei`, `nikto`, `gobuster`, `ffuf`, `john`, `hashcat`, `msfconsole` | Commands in `tactics.json` | `tactics.json` |
-| `Hydra`, `Medusa` tools by address | `tools.json` has addresses for both | `tools.json` |
-| Secret-file reads (`.aws/credentials`, `.azure/*`, `.kube/config`, `.git-credentials`, `.pgpass`) | `CredentialFileRead` activity (T1552.001) matches these paths | `activities.json` |
+| `nmap`, `sqlmap`, `hydra`, `medusa`, `nuclei`, `nikto`, `gobuster`, `ffuf`, `john`, `hashcat`, `msfconsole` | Commands in `tactics.json`: `nuclei` and `nikto` under `T1595.002` and `gobuster` and `ffuf` under `T1595.003`, Reconnaissance | `tactics.json` |
+| `Hydra`, `Medusa` tools by address | `tools.json` has addresses for both, and names Hydra also by the user agent it sends by default | `tools.json` |
+| Secret-file reads (`.aws/credentials`, `.azure/*`, `.kube/config`, `.git-credentials`, `.pgpass`) | `CredentialFileRead` activity (T1552.001) matches these paths, of `.azure/` only `accessTokens.json` and `msal_token_cache` | `activities.json` |
 | `/etc/shadow` reads | `ShadowFileRead` activity (T1003.008) | `activities.json` |
-| SSH key exposure (`id_rsa`, `id_ecdsa`, `id_ed25519`) | `exposures.json` `sshkey` exposure detects private-key headers and `-i` arguments | `exposures.json` |
+| SSH key exposure (`id_rsa`, `id_ecdsa`, `id_ed25519`) | `exposures.json` `sshkey` exposure finds private-key headers and `-i` arguments | `exposures.json` |
 | Secrets in `web.config` | `exposures.json` extracts secret values from XML `<add key= value=>` patterns | `exposures.json` |
 | AWS CLI commands (`aws ec2 describe-*`, `aws s3api list-buckets`, `aws iam list-users`, `aws sts get-caller-identity`, `aws logs filter-log-events`, `aws cloudtrail lookup-events`) | `CloudInfrastructureDiscovery`, `CloudAccountEnumeration`, `LogEnumeration` activities match these CLI commands | `activities.json` |
-| AWS CloudTrail JSON events (`ListUsers`, `ListRoles`, `GetCallerIdentity`, `GetLogEvents`) | `eventName`-based patterns in `AccountEnumeration` and `LogEnumeration` match some event names | `activities.json` |
-| `gzip` commands in scripts | `internal/parse/bash.go` and `internal/parse/python.go` recognise `gzip` as a tool | `internal/parse/bash.go` |
+| AWS CloudTrail JSON events (`ListUsers`, `ListRoles`, `GetCallerIdentity`, `GetLogEvents`) | `eventName`-based patterns in `AccountEnumeration` match `ListUsers`, `ListRoles` and `GetCallerIdentity`, and `LogEnumeration` matches `GetLogEvents` in any text | `activities.json` |
+| `gzip` commands in scripts | `internal/parse/bash.go` and `internal/parse/python.go` recognise `gzip` as a transform, `GZip` | `internal/parse/bash.go` |
 | Certificate export (`certutil -exportpfx`) | `CertificateExport` activity (T1649) | `activities.json` |
-| ARTEX intent number in file paths (`i<N>`) | `paths.json` rules for run-folder and session patterns | `paths.json` (checked in `findings.md`) |
+| ARTEX intent number in file paths (`i<N>`) | `paths.json` rules for the run folder, the session, the name of a file and a folder; its `forms` say whether an identifier has the form of ARTEX, of Cairn or of both, and attribute nothing | `paths.json` |
 | Base64-encoded commands (`-EncodedCommand`, `base64 -d` piping) | `parse.Decoded` reads base64 in multiple forms | `internal/parse/decode.go` |
 | Auditd log parsing | `internal/parse/audit.go` reads Linux audit records | `internal/parse/audit.go` |
+| IIS W3C log format | `internal/weblog` reads the W3C extended format IIS writes, and the common and combined formats, and `internal/trace` reads such a log by its requests: `WordlistScan`, `PathTraversalRequest`, `SqlInjectionRequest` and `ServiceProbe`, Nmap's service probe, are found in them, and a known tool by the user agent it sends by default; a log exposes nothing and names no target (`docs/03-Architecture.md` sections 10, 11, 13 and 17) | `internal/weblog/w3c.go`, `internal/trace/trace.go`, `activities.json` |
 
 ### What slopMop does not read that the incident reports describe
 
 | Observed artefact | Gap | File checked |
 |---|---|---|
-| AWS CloudTrail JSON events beyond those covered (e.g. `FilterLogEvents`, `ListBuckets` as JSON `eventName`, `SignUp`, `InitiateAuth`, `DescribeLogGroups`, `ListSecrets`, `DescribeParameters`, `ListTopics`, `GetRestApis`, `DescribeRepositories`, `ListFunctions20150331`) | `activities.json` has `eventName`-based patterns for `ListUsers`, `ListRoles`, `GetCallerIdentity`, `GetLogEvents`, `ListGroups` and a few others, but not for the broader set of event names observed in the Datadog and GTIG reports; `formats.json` holds no CloudTrail structured-log format | `activities.json`, `formats.json` |
+| AWS CloudTrail JSON events beyond those covered (e.g. `FilterLogEvents`, `ListBuckets` as JSON `eventName`, `SignUp`, `InitiateAuth`, `DescribeLogGroups`, `ListSecrets`, `DescribeParameters`, `ListTopics`, `GetRestApis`, `DescribeRepositories`, `ListFunctions20150331`) | `activities.json` has `eventName`-based patterns for `ListUsers`, `ListRoles`, `GetCallerIdentity`, `ListGroups` and a few others, and a pattern for `GetLogEvents`, but not for the broader set of event names observed in the Datadog and GTIG reports. slopMop has no reader of a cloud audit trail, by its design (`AGENTS.md`, rule 5): `formats.json` names no format of CloudTrail, and a record in a `.json` file is read as any JSON file is | `activities.json`, `formats.json` |
 | AWS Cognito abuse (`SignUp`, `InitiateAuth`, `RespondToAuthChallenge`, `GetUser`) | No coverage as event names or as API calls | `activities.json` |
-| Credential-file reads for `.env`, `id_rsa`, `id_ecdsa`, `id_ed25519`, `wp-config.php`, `appsettings.json` as file-read commands | `CredentialFileRead` matches `.aws/credentials`, `.azure/*`, `.kube/config`, `.git-credentials`, `.pgpass`, `.docker/config.json` and `.netrc` but not the other paths Microsoft lists; the exposure module separately detects secret values in `web.config` and SSH private-key headers, but those detect content, not the read command | `activities.json`, `exposures.json` |
-| IIS W3C log format | `formats.json` holds no IIS W3C format; `internal/parse/` has no IIS parser | `formats.json`, `internal/parse/` |
-| SQL injection payloads (`WAITFOR DELAY`, `xp_cmdshell`, `sys_exec`/`sys_eval`, `IS_SRVROLEMEMBER`) | `activities.json` holds no pattern for SQL injection commands | `activities.json` |
+| Credential-file reads for `.env`, `id_rsa`, `id_ecdsa`, `id_ed25519`, `wp-config.php`, `appsettings.json` as file-read commands | `CredentialFileRead` matches `.aws/credentials`, two files of `.azure/`, `.kube/config`, `.git-credentials`, `.pgpass`, `.docker/config.json` and `.netrc` but not the other paths Microsoft lists; `PrivateKeyRead` (T1552.004) matches `.ssh/id_rsa`, `.ssh/id_ecdsa` and `.ssh/id_ed25519`, and no activity matches `.env`, `wp-config.php` or `appsettings.json`; the exposure module separately finds secret values in `web.config` and SSH private-key headers, but those detect content, not the read command | `activities.json`, `exposures.json` |
+| SQL injection payloads (`WAITFOR DELAY`, `xp_cmdshell`, `sys_exec`/`sys_eval`, `IS_SRVROLEMEMBER`) | `SqlInjectionRequest` (T1190) matches `WAITFOR DELAY` in the target of a request of a web-server log, and no pattern matches `xp_cmdshell`, `sys_exec`, `sys_eval` or `IS_SRVROLEMEMBER`. Its patterns are anchored on the line of a request, so a script shows none of them | `activities.json` |
 | SQL Server linked-server pivoting | No coverage | `activities.json` |
 | MySQL log-poisoning (`general_log_file` redirection to web directories) | No coverage | `activities.json` |
 | vshell, WISP, AdaptixC2 (RATs used by Storm-3358) | `tools.json` holds no entry for vshell, WISP or AdaptixC2 | `tools.json` |
 | `webhook.site` as C2 channel | No specific pattern | `activities.json` |
-| Entra ID audit-log format (operations like `"Add service principal credentials"`) | The activities match the Graph API and PowerShell commands that perform these operations; the Entra audit-log JSON record format itself is not a parsed structured format in `formats.json` | `formats.json` |
-| Microsoft Graph activity-log format | No specific parser | `formats.json` |
-| ARTEX-branded user agents (`artex-pentest/1.0`, `artex-readonly/1.0`, etc.) as indicators in evidence files | `indicators.json` holds no ARTEX-specific user-agent patterns | `indicators.json` |
+| Entra ID audit-log format (operations like `"Add service principal credentials"`) | The activities match the Graph API and PowerShell commands that perform these operations. slopMop has no reader of an audit log, by its design (`AGENTS.md`, rule 5); `formats.json` names no format of Entra ID | `formats.json` |
+| Microsoft Graph activity-log format | slopMop has no reader of an activity log of a cloud, by its design (`AGENTS.md`, rule 5) | `formats.json` |
+| ARTEX-branded user agents (`artex-pentest/1.0`, `artex-readonly/1.0`, etc.) as indicators in evidence files | `indicators.json` holds no ARTEX-specific user-agent patterns. Its type `UserAgent` takes such a product and version where a script or an output writes it after `--user-agent`, after `-A` of `curl`, as the value of `"userAgent"` or after `User-Agent:`, and, in a web-server log, the user agent of a request whose client is shown, cut to 200 bytes; it names no framework | `indicators.json`, `internal/trace/trace.go` |
 | Cognito `PreSignUp` error messages as evidence | No coverage | `activities.json` |
 | Docker image hashes (backdoored `tomicdd/artex`) | `tools.json` holds no entry for the backdoored image | `tools.json` |
 | `php://filter`, `data://`, `phar://` PHP stream-wrapper exploitation payloads | `parse.Decoded` reads base64 but does not read PHP stream-wrapper encodings | `internal/parse/decode.go` |
@@ -322,3 +322,4 @@ Same as `incidents.md` Sources table, plus:
 | R | Bitrise | `https://bitrise.io/artex-incident-report` (read in full) | English |
 | S | Datadog Security Labs | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` (read in full) | English |
 | T | Dragos Inc. (HD Moore) | `https://www.dragos.com/blog/ai-supply-chain-security-canary-tokens` (read in full; see `dragos.md`) | English |
+| U | slopMop | `internal/weblog/`, `internal/trace/trace.go`, `docs/03-Architecture.md` sections 10, 11, 13 and 17 (read) | -- |

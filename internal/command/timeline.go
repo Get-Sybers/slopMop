@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/render"
@@ -16,16 +17,102 @@ import (
 // half and the last, since how a run began and how it ended say most.
 const fewPeriods = 40
 
-// period is a stretch of the timeline: the files, one after another, that
+// period is a stretch of the timeline: the events, one after another, that
 // show something and show no tactic the first of them does not.
 type period struct {
-	first, last trace.Step
-	// tactics are those of the first file, in the order of the tactic table.
+	from, until time.Time
+	// first and last are the paths of the files of its first and last event.
+	first, last string
+	// tactics are those of the first event, in the order of the tactic table.
 	tactics []string
 	// techniques are those of the activities its files show, tools what
 	// its files run, and hits the watchlist matches.
 	techniques
 	tools, hits []string
+	// asked is how the requests of the logs use its files.
+	asked
+}
+
+// event is what the timeline places at a time: a file at its own, or what
+// the requests of a web-server log show, from the first of them until the last.
+type event struct {
+	from, until time.Time
+	path        string
+	tactics     []string
+	shown       []activity.Hit
+	tools       []string
+	hits        []string
+	asked       trace.Requests
+}
+
+// events lists what shows something, in the order of time: a file at its
+// time, and of a log whose requests give a time, each activity and each known
+// tool they show, at the times of those requests.
+func (w reportRun) events() (all []event, quiet int) {
+	for _, s := range w.result.timeline.Steps {
+		if len(s.Tactics) == 0 && len(s.IntelHits) == 0 {
+			quiet++
+			continue
+		}
+		at := s.Time()
+		whole := event{from: at, until: at, path: s.File.Path, tactics: s.Tactics, shown: s.Activities, tools: s.Tools, asked: s.Requests}
+		for _, h := range s.IntelHits {
+			whole.hits = appendUnique(whole.hits, h.Attribution+": "+h.Value)
+		}
+		parts, dated := w.requested(s)
+		if !dated {
+			all = append(all, whole)
+			continue
+		}
+		parts[0].hits, parts[0].asked = whole.hits, whole.asked
+		all = append(all, parts...)
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		if !all[i].from.Equal(all[j].from) {
+			return all[i].from.Before(all[j].from)
+		}
+		return all[i].path < all[j].path
+	})
+	return all, quiet
+}
+
+// requested cuts the step of a log into an event for each activity and each
+// known tool its requests show, and says whether a request gives one of them
+// a time. One that no request dates has no time: a log takes none from its file.
+func (w reportRun) requested(s trace.Step) (parts []event, dated bool) {
+	if s.Log == "" {
+		return nil, false
+	}
+	part := func(span trace.Span, is bool) event {
+		e := event{path: s.File.Path}
+		if is {
+			e.from, e.until, dated = span.First, span.Last, true
+		}
+		return e
+	}
+	for _, hit := range s.Activities {
+		e := part(s.Showing(hit.Name))
+		e.tactics, e.shown = hit.Tactics, []activity.Hit{hit}
+		parts = append(parts, e)
+	}
+	for _, tool := range s.Known {
+		if tool.Command == "" || !slices.Contains(s.Tools, tool.Command) {
+			continue
+		}
+		e := part(s.Sending(tool.Name))
+		e.tactics, e.tools = w.pipe.tactics.Tactics(tool.Command), []string{tool.Command}
+		parts = append(parts, e)
+	}
+	// A command that injected code starts stands at the requests that carry the code.
+	for _, tool := range s.Tools {
+		span, runs := s.Running(tool)
+		if tactics := w.pipe.tactics.Tactics(tool); runs && len(tactics) > 0 {
+			e := part(span, true)
+			e.tactics, e.tools = tactics, []string{tool}
+			parts = append(parts, e)
+		}
+	}
+	return parts, dated && len(parts) > 0
 }
 
 // techniques are the ATT&CK techniques some files show, each once, in the
@@ -76,34 +163,33 @@ func (t *techniques) run(p pipeline, tools []string) {
 // of what was done, however many of them there are.
 func (w reportRun) periods() (all []period, quiet int) {
 	order := w.pipe.tactics.Names()
-	for _, s := range w.result.timeline.Steps {
-		if len(s.Tactics) == 0 && len(s.IntelHits) == 0 {
-			quiet++
-			continue
-		}
-		// A period ends where a file shows a tactic its first file did not.
-		begins := len(all) == 0 || slices.ContainsFunc(s.Tactics, func(name string) bool {
+	events, quiet := w.events()
+	for _, e := range events {
+		// A period ends where an event shows a tactic its first event did not.
+		begins := len(all) == 0 || slices.ContainsFunc(e.tactics, func(name string) bool {
 			return !slices.Contains(all[len(all)-1].tactics, name)
 		})
 		if begins {
-			p := period{first: s}
+			p := period{from: e.from, until: e.until, first: e.path}
 			for _, name := range order {
-				if slices.Contains(s.Tactics, name) {
+				if slices.Contains(e.tactics, name) {
 					p.tactics = append(p.tactics, name)
 				}
 			}
 			all = append(all, p)
 		}
 		p := &all[len(all)-1]
-		p.last = s
-		p.tools = appendUnique(p.tools, s.Tools...)
-		for _, a := range s.Activities {
+		p.last = e.path
+		if e.until.After(p.until) {
+			p.until = e.until
+		}
+		p.tools = appendUnique(p.tools, e.tools...)
+		for _, a := range e.shown {
 			p.add(w.pipe, a)
 		}
-		p.run(w.pipe, s.Tools)
-		for _, h := range s.IntelHits {
-			p.hits = appendUnique(p.hits, h.Attribution+": "+h.Value)
-		}
+		p.run(w.pipe, e.tools)
+		p.hits = appendUnique(p.hits, e.hits...)
+		p.ask(e.asked)
 	}
 	return all, quiet
 }
@@ -129,8 +215,8 @@ func (w reportRun) timeline() []render.Group {
 	}
 	entries := make([]render.Entry, len(all))
 	for i, p := range all {
-		when := stepTime(p.first)
-		if until := stepTime(p.last); until != when {
+		when := stampOf(p.from)
+		if until := stampOf(p.until); until != when {
 			when += " to " + until
 		}
 		name, level := "-", ""
@@ -139,6 +225,9 @@ func (w reportRun) timeline() []render.Group {
 		}
 		entries[i] = render.Entry{Level: level, Cells: []string{name, when}}
 		entries[i].Rows, entries[i].Detail = w.block(p.tactics, p.techniques, p.tools, p.hits)
+		if line, is := p.asking(); is {
+			entries[i].Detail = append(entries[i].Detail, line)
+		}
 	}
 	// A line that is no block stands in a group of its own.
 	note := func(text string) render.Group {

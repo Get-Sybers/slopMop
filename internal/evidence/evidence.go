@@ -46,6 +46,9 @@ type File struct {
 	// Addresses are those the read looked for that the bytes of a file whose
 	// text is not read hold: a binary, or a file over the limit of a text.
 	Addresses []string
+	// Strings are the UTF-16 strings of a binary that hold a mark the read
+	// looked for: a compiled page keeps the path it was compiled for.
+	Strings []string
 }
 
 // Origin is where a file lies in an image: the image, the place of its

@@ -1,7 +1,7 @@
 {
   "formats": [
     {"name": "json", "extensions": [".json", ".jsonl", ".ndjson"]},
-    {"name": "xml", "extensions": [".xml"]},
+    {"name": "xml", "extensions": [".xml", ".compiled"]},
     {"name": "html", "extensions": [".html", ".htm"]}
   ],
   "command_fields": ["command", "commands", "cmd", "cmds", "cmdline", "commandline", "argv", "exec",

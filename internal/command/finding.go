@@ -17,8 +17,17 @@ import (
 const (
 	kindActivity  = "activity"
 	kindIndicator = "indicator"
+	kindInjected  = "injected"
 	kindTactic    = "tactic"
 	kindTool      = "tool"
+)
+
+// The labels of what injected code names: who sent it, what it starts and
+// the page it is compiled as, each in the column of its label.
+const (
+	labelClient  = "asked by"
+	labelCommand = "command"
+	labelFile    = "file"
 )
 
 // What a known tool is: made to attack, or grey, made for administrators and
@@ -28,8 +37,8 @@ const (
 	toolGrey   = "grey"
 )
 
-// finding is one detection: an activity, a distinct indicator value, a
-// tactic cluster, or a known tool.
+// finding is one thing the trace shows: an activity, a distinct indicator
+// value, a tactic cluster, or a known tool.
 type finding struct {
 	kind         string
 	label        string
@@ -40,12 +49,31 @@ type finding struct {
 	attributions []string
 	// tool says what a known tool is, attack or grey; it is empty on any other finding.
 	tool string
+	// code is injected code made readable, and requests how many requests
+	// of the logs carry it; any other finding has neither.
+	code     string
+	requests int
+	// refused is how many of those requests HTTP.sys answered itself, and
+	// reasons the reasons it gave.
+	refused int
+	reasons []string
+	// runs are the command lines injected code starts as far as it writes
+	// them, fed where each line it does not write comes from, and reads the
+	// fields of the request it reads.
+	runs, fed, reads []string
+	// pages are the pages the code is compiled as, held the files that hold
+	// it and wrote the files among the evidence that its commands write.
+	pages, held, wrote []string
+	// readBack are the requests that use a file the code wrote and do not
+	// carry the code: those that fetched what a command put out.
+	readBack []dated
 	// attack and atlas are technique identifiers on an activity and tactic
 	// identifiers on a tactic.
 	attack []string
 	atlas  []string
 	// first and last are the times of the earliest and the latest file that
-	// shows it; both are zero when no file that shows it has a time.
+	// shows it, or of the requests that show it in a web-server log; both are
+	// zero when nothing that shows it has a time.
 	first, last time.Time
 	// evidence holds the lines that show an activity.
 	evidence []dated
@@ -56,10 +84,32 @@ type finding struct {
 	named map[string][]string
 }
 
-// dated is one line of evidence and the time of its file.
+// dated is one line of evidence and its time: that of its file, or that of
+// the request where the line is a request of a web-server log.
 type dated struct {
 	cited
 	at time.Time
+}
+
+// lineTime is the time of a line of evidence a step keeps: of a request of
+// a web-server log, the time the log gives it or none; of a line of any
+// other file, the time of the file.
+func lineTime(s trace.Step, line int) time.Time {
+	if at, is := s.At(line); is {
+		return at
+	}
+	return s.FileTime()
+}
+
+// shown widens the period of a finding by what a step shows: by the times of
+// the requests that show it in a log, and else by the time the file gives.
+func (f *finding) shown(of trace.Span, dated bool, file time.Time) {
+	if !dated {
+		f.seen(file)
+		return
+	}
+	f.seen(of.First)
+	f.seen(of.Last)
 }
 
 // seen widens the period of a finding to hold the time of a file that shows it.
@@ -73,6 +123,12 @@ func (f *finding) seen(at time.Time) {
 	if at.After(f.last) {
 		f.last = at
 	}
+}
+
+// reached reports injected code the server read: a request HTTP.sys did not
+// refuse carries it, or a file holds it.
+func (f finding) reached() bool {
+	return f.kind == kindInjected && (f.requests > f.refused || len(f.held) > 0)
 }
 
 // mitre joins the identifiers of a finding, those of ATT&CK first.
@@ -107,7 +163,7 @@ func (p pipeline) listFindings(a analysis) []finding {
 	var order []*finding
 	files := seenFiles{}
 	for _, s := range a.timeline.Steps {
-		path, at := s.File.Path, s.File.Time()
+		path, at := s.File.Path, s.FileTime()
 		for _, hit := range s.Activities {
 			f, ok := byActivity[hit.Name]
 			if !ok {
@@ -121,7 +177,8 @@ func (p pipeline) listFindings(a analysis) []finding {
 			if files.fresh("a\x00"+hit.Name, path) {
 				f.files = append(f.files, path)
 			}
-			f.seen(at)
+			span, dated := s.Showing(hit.Name)
+			f.shown(span, dated, at)
 		}
 		// A tactic is of every file that shows it, a script or what a script
 		// wrote: the timeline gives an intent the tactics of all its files.
@@ -138,9 +195,10 @@ func (p pipeline) listFindings(a analysis) []finding {
 			if files.fresh("t\x00"+name, path) {
 				f.files = append(f.files, path)
 			}
-			f.seen(at)
+			span, dated := s.During(name)
+			f.shown(span, dated, at)
 		}
-		for _, m := range s.Matches {
+		for n, m := range s.Matches {
 			key := m.Type + "\x00" + m.Value
 			f, ok := byIndicator[key]
 			if !ok {
@@ -156,7 +214,8 @@ func (p pipeline) listFindings(a analysis) []finding {
 			if files.fresh("i\x00"+key, path) {
 				f.files = append(f.files, path)
 			}
-			f.seen(at)
+			span, dated := s.Held(n)
+			f.shown(span, dated, at)
 			f.tactics = appendUnique(f.tactics, s.Tactics...)
 			f.tactics = appendUnique(f.tactics, inherited[path]...)
 		}
@@ -168,17 +227,19 @@ func (p pipeline) listFindings(a analysis) []finding {
 				order = append(order, f)
 			}
 			f.files = append(f.files, path)
-			f.seen(at)
-			for _, line := range signedLines(path, s.Signed, tool) {
+			span, dated := s.Sending(tool.Name)
+			f.shown(span, dated, at)
+			for _, line := range signedLines(s, tool) {
 				if len(f.evidence) < maxCited {
-					f.evidence = append(f.evidence, dated{cited: line, at: at})
+					f.evidence = append(f.evidence, line)
 				}
 			}
 		}
 	}
+	order = append(order, p.listInjected(a.timeline.Steps)...)
 	kept(a.timeline.Steps, func(s trace.Step, hit activity.Hit, n int) {
 		f, line := byActivity[hit.Name], a.cited(s.File.Path, hit.Evidence[n])
-		f.evidence = append(f.evidence, dated{cited: line, at: s.File.Time()})
+		f.evidence = append(f.evidence, dated{cited: line, at: lineTime(s, hit.Evidence[n].Line)})
 		f.targets = appendUnique(f.targets, line.targets()...)
 		p.entities.file(f, a.named[evidenceAt{s.File.Path, hit.Name, n}])
 	})
@@ -200,6 +261,13 @@ func (p pipeline) listFindings(a analysis) []finding {
 		}
 		if x.label != y.label {
 			return x.label < y.label
+		}
+		// Injected code stands in the order it was first sent.
+		if x.kind == kindInjected && !x.first.Equal(y.first) {
+			return !x.first.IsZero() && (y.first.IsZero() || x.first.Before(y.first))
+		}
+		if x.code != y.code {
+			return x.code < y.code
 		}
 		if x.indicator != y.indicator {
 			return x.indicator < y.indicator
@@ -225,35 +293,43 @@ func (p pipeline) toolFinding(tool tooling.Tool) *finding {
 	return f
 }
 
-// signedLines quotes each line of a file that holds an address that signs a
-// tool, and where the text of the file is not read, the addresses it holds.
-func signedLines(path string, signed []trace.Signature, tool tooling.Tool) []cited {
-	var lines []cited
+// signedLines quotes each line of a step that holds an address that signs a
+// tool, or the addresses of a file whose text is not read; then each request
+// of a log the tool sent. A line of a log has the time of its request.
+func signedLines(s trace.Step, tool tooling.Tool) []dated {
+	path := s.File.Path
+	var lines []dated
 	var bare []string
-	for _, sig := range signed {
+	for _, sig := range s.Signed {
 		switch {
 		case !slices.Contains(tool.Addresses, sig.Address):
 		case sig.Text == "":
 			bare = append(bare, sig.Address)
 		default:
-			lines = append(lines, cited{cite: cite{path, sig.Line}, text: sig.Text, command: sig.Text})
+			lines = append(lines, dated{cited{cite: cite{path, sig.Line}, text: sig.Text, command: sig.Text}, lineTime(s, sig.Line)})
 		}
 	}
 	if len(bare) > 0 {
 		text := strings.Join(bare, ", ")
-		lines = append(lines, cited{cite: cite{path, 0}, text: text, command: text})
+		lines = append(lines, dated{cited{cite: cite{path, 0}, text: text, command: text}, s.FileTime()})
+	}
+	for _, r := range s.Sent {
+		if r.Tool == tool.Name {
+			lines = append(lines, dated{cited{cite: cite{path, r.Line}, text: r.Text, command: r.Text}, r.At})
+		}
 	}
 	return lines
 }
 
 // severityOf is the highest severity among a finding's tactics. A watchlist
-// match is high whatever the tactic, and a tool made to attack is medium at least.
+// match is high whatever the tactic; a tool made to attack and injected code
+// the server read are medium at least.
 func severityOf(f finding, tactics tactic.Table) tactic.Severity {
 	if len(f.attributions) > 0 {
 		return tactic.High
 	}
 	severity := tactic.Low
-	if f.tool == toolAttack {
+	if f.tool == toolAttack || f.reached() {
 		severity = tactic.Medium
 	}
 	for _, name := range f.tactics {
@@ -321,6 +397,9 @@ func findingRow(f finding, named entities, columns []render.Column) ([]render.Va
 		"tactic":      list(f.tactics),
 		"indicator":   render.NotApplicable(),
 		"tool":        render.NotApplicable(),
+		"code":        render.NotApplicable(),
+		"requests":    render.NotApplicable(),
+		"refused":     render.NotApplicable(),
 		"files":       list(f.files),
 		"attribution": list(f.attributions),
 		"first":       when(f.first),
@@ -364,6 +443,13 @@ func findingRow(f finding, named entities, columns []render.Column) ([]render.Va
 	}
 	if f.tool != "" {
 		cells["tool"] = render.Text(f.tool)
+	}
+	if f.kind == kindInjected {
+		cells["requests"] = render.Int(int64(f.requests))
+		cells["refused"] = render.Int(int64(f.refused))
+		if f.code != "" {
+			cells["code"] = render.Text(f.code)
+		}
 	}
 	return orderCells("finding", cells, columns)
 }

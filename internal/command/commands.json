@@ -20,8 +20,8 @@
       "sections": [
         {"name": "summary", "title": "Summary", "summary": "the counts"},
         {"name": "tactics", "title": "Tactics", "summary": "each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers and the intents that show it", "note": "tactic, identifiers, files"},
-        {"name": "timeline", "title": "Timeline", "summary": "what was done, in order of time: a block for each ARTEX intent i<number>, or for each period where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it", "note": "a block for each intent, from the first of its files to be created until the last, or for each period of files that show the same tactics; a row is an ATT&CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for"},
-        {"name": "findings", "title": "Findings", "summary": "each activity and each known tool, most severe first, with the lines that show it"},
+        {"name": "timeline", "title": "Timeline", "summary": "what was done, in order of time: a block for each intent i<number>, with the frameworks whose form its identifier has, or for each period where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it", "note": "a block for each intent, from the first of its files to be created until the last, or for each period of files, and of requests of a web-server log, that show the same tactics; a row is an ATT&CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for; asked for: the requests of the logs that use its files"},
+        {"name": "findings", "title": "Findings", "summary": "each activity and each known tool, most severe first, with the lines that show it, and each code that requests inject, in the order of time, with what it starts"},
         {"name": "targeted", "title": "Targeted", "summary": "what the scripts name and what activities acted on", "note": "hardcoded values: prior means no earlier output holds it, discovered means one does; subjects: each entity an activity acted on"},
         {"name": "exposure", "title": "Exposure", "summary": "the passwords, usernames, emails, tenants, SSH keys, API keys, applications, cloud resources, devices and addresses the files hold, and what is of Microsoft 365 and of Google Cloud", "note": "collected: first seen in an output; used: first seen in a script; a token or a value in base64 is written decoded, and the saved exposure file holds it as it stands"},
         {"name": "impact", "title": "Impact", "summary": "what the findings mean, with the exposed accounts and credentials each concerns"},
@@ -86,6 +86,11 @@
         {"header": "TRANSFORMS", "key": "transforms"},
         {"header": "ACTIVITIES", "key": "activities", "wide": true},
         {"header": "OUTPUTS", "key": "outputs", "wide": true},
+        {"header": "ASKS", "key": "asks", "wide": true},
+        {"header": "ASKED", "key": "asked", "wide": true},
+        {"header": "ASKED FROM", "key": "asked_from", "wide": true},
+        {"header": "ASKED TO", "key": "asked_to", "wide": true},
+        {"header": "REQUESTS", "key": "requests", "wide": true},
         {"header": "INDICATORS", "key": "indicators", "wide": true},
         {"header": "INTEL", "key": "intel", "wide": true},
         {"header": "NOTE", "key": "note", "wide": true}
@@ -99,6 +104,9 @@
         {"header": "TACTIC", "key": "tactic"},
         {"header": "INDICATOR", "key": "indicator"},
         {"header": "TOOL", "key": "tool"},
+        {"header": "CODE", "key": "code", "wide": true},
+        {"header": "REQUESTS", "key": "requests", "wide": true},
+        {"header": "REFUSED", "key": "refused", "wide": true},
         {"header": "FILES", "key": "files"},
         {"header": "ATTRIBUTION", "key": "attribution"},
         {"header": "FIRST", "key": "first"},
@@ -131,7 +139,7 @@
         {"header": "REGISTRY", "key": "registry", "wide": true}
       ],
       "entities": [
-        {"column": "ip", "kinds": ["ip"], "indicators": ["IPv4"]},
+        {"column": "ip", "labels": ["asked by"], "kinds": ["ip"], "indicators": ["IPv4"]},
         {"column": "host", "labels": ["host"], "kinds": ["device"], "indicators": ["Domain"]},
         {"column": "port", "labels": ["port"]},
         {"column": "url", "labels": ["url"], "indicators": ["URL", "GraphEndpoint", "AzureManagementEndpoint", "EntraLoginEndpoint", "KeyVaultEndpoint"]},
@@ -213,6 +221,7 @@
         {"header": "FROM", "key": "from"},
         {"header": "UNTIL", "key": "until"},
         {"header": "INTENT", "key": "intent"},
+        {"header": "FORM", "key": "form"},
         {"header": "ATTACK", "key": "attack"},
         {"header": "ATLAS", "key": "atlas"},
         {"header": "FILES", "key": "files"},
@@ -221,7 +230,10 @@
         {"header": "TIMED BY", "key": "timed_by", "wide": true},
         {"header": "SEVERITY", "key": "severity", "wide": true},
         {"header": "TACTICS", "key": "tactics", "wide": true},
-        {"header": "ACTIVITIES", "key": "activities", "wide": true}
+        {"header": "ACTIVITIES", "key": "activities", "wide": true},
+        {"header": "ASKED", "key": "asked", "wide": true},
+        {"header": "ASKED FROM", "key": "asked_from", "wide": true},
+        {"header": "ASKED TO", "key": "asked_to", "wide": true}
       ]
     }
   ]

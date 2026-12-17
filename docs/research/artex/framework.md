@@ -360,16 +360,24 @@ names these artefacts:
 Checked against the data tables at the commits in this repository:
 
 - `internal/intent/paths.json` reads the run folder `tasks/<task>/i<N>/` and the session
-  name `exp<E>-worker-i<N>` to identify ARTEX intents. It does not read the side-question
-  key `task-<T>-exp-<E>-worker-i<N>`.
-- `internal/tooling/tools.json` names Nmap (grey), bbot, sqlmap and Frida (grey). nuclei,
-  httpx, naabu, ffuf, playwright and ghidra have no entry because their binaries carry no
-  address slopMop matches on.
-- `internal/tactic/tactics.json` names `curl`, `wget`, `nmap`, `naabu`, `nuclei`, `httpx`,
-  `subfinder`, `ffuf`, `sqlmap`, `katana`, `dalfox`, `bbot`, `telnet`, `kubectl` and
-  others as commands filed under Discovery and Execution.
+  name `exp<E>-worker-i<N>`, which are ARTEX's, and an identifier that the name of a file or
+  a whole folder name carries. Its `forms` give the form of ARTEX, `i` and a number with no
+  leading zero, and the form of Cairn, `i` and a number from 1 padded to three digits
+  (`paths.json:21-30`); `intent.Table.Classify`
+  names the frameworks whose form an identifier has, and a form attributes nothing. No rule
+  is written for the side-question key `task-<T>-exp-<E>-worker-i<N>`: as a folder it names
+  no intent, and as the name of a file the `file name` rule reads the `i<N>` at its end.
+- `internal/tooling/tools.json` names Nmap (grey), bbot, sqlmap and Frida (grey) by the
+  addresses that sign their files, and Nmap, sqlmap and ffuf by the user agent each sends by
+  default (`agents`). nuclei, httpx, naabu, playwright and ghidra have no entry: their
+  binaries carry no address slopMop matches on, and the default user agent of nuclei is the
+  string of a browser, which names no tool (`docs/03-Architecture.md` section 17).
+- `internal/tactic/tactics.json` files `nuclei` and `dalfox` under `T1595.002` and `ffuf`
+  under `T1595.003`, Reconnaissance; names `curl`, `wget`, `nmap`, `naabu`, `telnet`,
+  `httpx`, `subfinder`, `katana`, `bbot`, `kubectl` and others under Discovery; and names
+  `sqlmap` under Execution.
 - `activities.json` holds patterns for the activities in the architecture document
-  (section 10) but holds no pattern for ARTEX-specific operations such as `record_fact`,
+  (section 11) but holds no pattern for ARTEX-specific operations such as `record_fact`,
   `report_finding`, `save_task_credential`, `add_intent`, or the enrichment probe's
   request shape.
 - `internal/structured/formats.json` reads JSON, XML and HTML. It does not read the ARTEX
@@ -411,6 +419,8 @@ Checked against the data tables at the commits in this repository:
 | slopMop `internal/tooling/tools.json` | read in source | current |
 | slopMop `internal/tactic/tactics.json` | read in source | current |
 | slopMop `internal/intent/paths.json` | read in source | current |
+| slopMop `internal/intent/intent.go` | read in source | current |
+| slopMop `docs/03-Architecture.md`, sections 11 and 17 | read in source | current |
 | slopMop `internal/activity/activities.json` | read in source | current |
 | slopMop `internal/structured/formats.json` | read in source | current |
 | bdg9412/artex-ko-plus `guard/guard.go:171` | read in source | 556495c |

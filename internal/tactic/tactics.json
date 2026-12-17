@@ -1,5 +1,15 @@
 [
   {
+    "tactic": "Reconnaissance",
+    "severity": "low",
+    "id": "TA0043",
+    "atlas": "AML.TA0002",
+    "techniques": {
+      "T1595.002": ["nikto", "nuclei", "wpscan", "dalfox"],
+      "T1595.003": ["gobuster", "dirb", "ffuf", "feroxbuster", "wfuzz", "dirsearch", "kiterunner"]
+    }
+  },
+  {
     "tactic": "InitialAccess",
     "severity": "high",
     "id": "TA0001",
@@ -117,9 +127,8 @@
     "commands": [
       "dig", "nslookup", "host", "whois", "mount", "env", "printenv", "getent",
       "service", "enum4linux", "enum4linux-ng", "smbclient", "snmpwalk",
-      "nikto", "gobuster", "ffuf", "dirb", "feroxbuster", "wfuzz", "whatweb",
-      "wpscan", "nuclei", "httpx", "subfinder", "amass", "katana", "dalfox",
-      "bbot", "kiterunner", "sslscan", "kubectl",
+      "whatweb", "httpx", "subfinder", "amass", "katana", "bbot", "sslscan",
+      "kubectl",
       "docker", "aws", "az", "gcloud", "bloodhound-python", "ldapdomaindump",
       "get-addomain", "get-adforest", "get-adobject", "get-adsyncconnector",
       "get-adsyncscheduler", "get-adsyncglobalsettings",

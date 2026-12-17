@@ -129,11 +129,18 @@ and `go.sum` are restored.
 ## 8. Release
 
 `.github/workflows/release.yml` is run by hand. It builds the Windows binary from any branch and
-keeps it with the run for 14 days; run with `publish` on `main`, it publishes that build as a
-GitHub release.
+keeps it with the run for 14 days; run with `publish`, it publishes that build as a GitHub
+release.
 
 - The version is never an input: it is the newest `## [X.Y.Z]` of `CHANGELOG.md`, raised in the pull
   request that cuts the release. A build that is not a publish is `v0.0.0`, which is no release.
+- A version with a hyphen after it is a pre-release: `## [0.7.0-alpha]` and `## [0.7.0-alpha.2]`.
+  What follows the hyphen is letters and digits, in parts that a dot divides.
+- The branch the workflow is run on says what it may publish. `main` publishes a release, `X.Y.Z`,
+  and no pre-release. A branch named after a pre-release, `v` and the version, publishes that
+  pre-release and any that adds parts to it after a dot: `v0.7.0-alpha` publishes `0.7.0-alpha`
+  and `0.7.0-alpha.2`, and neither `0.7.0-beta` nor `0.7.0`. No other branch and no tag publishes.
+- A pre-release is published as one, and is never the latest release.
 - A release is made once. A publish stops when the tag of the version is there already: when the
   run begins, and again before the release is made.
 - The `build` job runs on Windows with a token that reads: the tests, the integration test, then
@@ -151,7 +158,11 @@ GitHub release.
   It runs in the `release` environment, where a required reviewer approves it when the repository
   settings name one. It takes the build of the `build` job, checks it against its checksum, attests
   its provenance, and publishes `slopmop-<version>-windows-amd64.exe` and its `.sha256` as the
-  release, which tags the commit with the version.
+  release, which tags the commit with the version. The commit is the one the run was started
+  on, the head of `main` or of the branch of the pre-release.
+- A pre-release whose version is the name of its branch gives the repository a tag and a branch
+  of one name, `v0.7.0-alpha`. GitHub keeps the two apart; `git` asks which is meant where the
+  name stands alone, and takes `refs/tags/v0.7.0-alpha` or `refs/heads/v0.7.0-alpha` in full.
 - `gh attestation verify slopmop-<version>-windows-amd64.exe -R Get-Sybers/slopMop` shows that the
   workflow built a downloaded file.
 

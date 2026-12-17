@@ -52,8 +52,10 @@ scoped per project, restarting at 1 for each project (`cairn/src/cairn/server/se
 read in source). The explore prompt passes the intent id via `{intent_id}` and its description
 via `{intent_description}` (`prompts/default/explore.md:31-33`, `tasks/explore.py:98-99`, read
 in source). Cairn's prompts do not instruct the worker to encode intent ids into file names or
-account names on a target. On one exposed Cairn host, Wiz observed the worker reusing the intent
-id in "callbacks, DTD files, webshells, and test accounts" (reported, Wiz, 25 November 2026).
+account names on a target. Wiz states of Cairn in general: "Cairn passes `{intent_id}` into its
+explore prompt as "Current Intent", and the worker reuses it in callbacks, DTD files, webshells,
+and test accounts" (reported, Wiz, 25 November 2026). Wiz prints no example of such a value, and
+no victim, file name or folder.
 
 ---
 
@@ -87,8 +89,12 @@ id in "callbacks, DTD files, webshells, and test accounts" (reported, Wiz, 25 No
 | `zzq.nonexistent9x7@<victim domain>` | Canary email address used in identity probing | Web application or IdP log | ARTEX | Unit 42, 30 Oct 2026 (reported, read in full) |
 | `precheck.not-a-user@example[.]invalid` | Canary email address used in identity probing | IdP sign-in log | ARTEX | Unit 42, 30 Oct 2026 (reported, read in full) |
 | `nonexistent-i3185` | S3 object key carrying an intent identifier | CloudTrail S3 data events | ARTEX | Unit 42, 30 Oct 2026 (reported, read in full) |
-| `i001` through `i292` | Project graph entries on exposed Cairn host | Cairn Server database | Cairn | Wiz, 25 Nov 2026 (reported, read in full) |
 | `u04tjp6@gmail.com` | Email address at Google sign-in after primary host was blocked | Bitrise sign-in log | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
+
+Wiz also prints the Cairn range `i001` through `i292`: "Every intent present in a complete project
+graph recovered from an exposed Cairn open directory" (reported, Wiz, 25 November 2026). The graph
+stands on the operator's side, not on a victim, so the range is no victim-side value. Wiz prints
+no Cairn identifier from a victim.
 
 ### The Bitrise `i3694canary` case in detail
 
@@ -184,9 +190,9 @@ mailboxes" (reported).
 | Format | `i<N>`, unpadded, e.g. `i3694`, `i21861` | `i<NNN>`, zero-padded to three digits, e.g. `i001`, `i003` |
 | Scope | Global to the database instance; shared across all tasks | Per-project; restarts at 1 for each new project |
 | Counter shared with | Facts, findings, hints, digests (all node types) | Intent counter is separate; facts are `f001`, hints `h001` |
-| Highest observed | `i808807` (Wiz, November 2026) | `i292` (exposed Cairn host, Wiz) |
+| Highest observed | `i808807` (Wiz, November 2026) | `i292`, in a project graph from an exposed Cairn open directory, on the operator's side (Wiz) |
 | Pacing across incidents | Monotonic climb links activity across IPs, victims and clouds | Reset per project; pacing analysis does not apply across projects |
-| Published in account names | `i3694canary` (Bitrise), `ArtexProbe` (GTIG) | Wiz observed on one exposed host: "callbacks, DTD files, webshells, and test accounts" |
+| Published in account names | `i3694canary` (Bitrise), `ArtexProbe` (GTIG) | No published value; Wiz states that the worker reuses the identifier in "callbacks, DTD files, webshells, and test accounts" |
 | Published in email addresses | Not directly: Bitrise withholds the address; GTIG names "email subjects" but gives no example | No published case |
 | Source | `agent/worker.go:111, 405, 570-572` | `cairn/src/cairn/server/services.py:14-48` |
 
@@ -210,9 +216,18 @@ both ARTEX and Cairn intent identifiers. The `run folder` and `session` rules ma
 conventions.
 
 `internal/intent/intent.go` reads the intent from a file's path only: the `Of` method
-(`intent.go:100-110`) runs each rule against the slash-separated path and returns the last match.
-An intent identifier inside the text of a file (such as an email local part, a username field or
-an S3 object key in a JSON response) is not read by the intent parser (read in source).
+(`intent.go:166-176`) tries the rules in order on the slash-separated path, and the first rule
+that matches decides, by its last match. An intent identifier inside the text of a file (such as
+an email local part, a username field or an S3 object key in a JSON response) is not read by the
+intent parser (read in source).
+
+`paths.json` also declares `forms`: how each framework writes an identifier. The form of ARTEX
+is `^i[1-9][0-9]{0,18}$` and the form of Cairn `^i(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,18})$`
+(`paths.json:21-30`). `intent.Table.Classify` (`intent.go:150-161`) names the frameworks whose
+form an identifier has, and a rejected name has none: `i3694` has the form of both, `i001` of
+Cairn alone and `i42` of ARTEX alone. The timeline writes the form beside the intent, and
+`intents.csv` holds it in the column `form` (`internal/command/commands.json:223`). A form
+attributes nothing (read in source).
 
 ### Email addresses
 
@@ -245,7 +260,7 @@ source).
 
 Nothing in the intent parser, the exposure tables or the indicator tables ties the `i3694` in an
 email address or username to the intent `i3694` of a run folder. The intent parser operates on
-file paths (`intent.go:100`); it does not search the text of files for intent identifiers.
+file paths (`intent.go:166`); it does not search the text of files for intent identifiers.
 `exposures.json` has no pattern that extracts an intent identifier from the local part of an
 email address. `activities.json` has no activity for "intent identifier reuse in account name."
 The `email` kind's `accounts` shapes match on the presence of `@`, not on the shape of the
@@ -258,10 +273,10 @@ intent `i3694` of the run folder `tasks/<task>/i3694/`.
 
 ### The one case where an address is no account
 
-Section 16 of `docs/03-Architecture.md` describes addresses that sign known tools. An address
+Section 17 of `docs/03-Architecture.md` describes addresses that sign known tools. An address
 such as `benjamin@gentilkiwi.com` that signs mimikatz is not listed as an account, an indicator,
 an exposure or a target, and its line names the maker (read in source, `tools.json` and
-`03-Architecture.md:748-751`). This exception applies only to the fixed list in `tools.json`
+`03-Architecture.md:1170-1173`). This exception applies only to the fixed list in `tools.json`
 and does not affect model-generated addresses.
 
 ---
@@ -298,7 +313,7 @@ one.
 | The specific email subjects that GTIG says carry "incremental numeric markers" | GTIG gives no example |
 | Whether `nonexistent-i3185` in the Unit 42 indicator list is an ARTEX intent identifier | Unit 42 does not explicitly state so; inferred from its position in the same list as ARTEX-attributed traffic |
 | Whether `u04tjp6@gmail.com` is model-generated or operator-provided | Bitrise marks it "low / correlate / actor"; no further detail |
-| Cairn intent identifiers in email addresses in the wild | No published case; Wiz observed "test accounts" on one exposed Cairn host without publishing addresses |
+| Cairn intent identifiers in email addresses in the wild | No published case; Wiz names "test accounts" among the places the worker reuses the identifier and prints no address |
 
 ---
 
@@ -316,4 +331,4 @@ one.
 | 8 | Google GTIG / Mandiant | 30 Oct 2026 | `https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks/` | Yes |
 | 9 | `BaaRai/ARTEX` at e9d4217 | -- | `agent/worker.go`, `agent/tools_creds.go`, `db/schema.sql` | Read in source |
 | 10 | `oritera/Cairn` at 8e7e0ea | -- | `cairn/src/cairn/server/services.py`, `prompts/default/explore.md` | Read in source |
-| 11 | slopMop | -- | `internal/intent/paths.json`, `internal/intent/intent.go`, `internal/indicator/indicators.json`, `internal/exposure/exposures.json`, `internal/tooling/tools.json`, `docs/03-Architecture.md` section 16 | Read in source |
+| 11 | slopMop | -- | `internal/intent/paths.json`, `internal/intent/intent.go`, `internal/indicator/indicators.json`, `internal/exposure/exposures.json`, `internal/tooling/tools.json`, `internal/command/commands.json`, `docs/03-Architecture.md` sections 14 and 17 | Read in source |

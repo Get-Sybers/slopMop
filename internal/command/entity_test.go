@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/get-sybers/slopmop/internal/evidencetest"
+	"github.com/get-sybers/slopmop/internal/exposure"
+	"github.com/get-sybers/slopmop/internal/indicator"
 	"github.com/get-sybers/slopmop/internal/render"
 )
 
@@ -21,7 +23,7 @@ func shownWhat(t *testing.T, readout string) map[string][]string {
 	if !found {
 		t.Fatalf("the readout has no findings:\n%s", readout)
 	}
-	entry := regexp.MustCompile(`^    \[.\] (\S+) `)
+	entry := regexp.MustCompile(`^    \[.\] (\S+(?: \S+)*?)  `)
 	shown := map[string][]string{}
 	name := ""
 	for _, line := range strings.Split(section, "\n") {
@@ -30,7 +32,7 @@ func shownWhat(t *testing.T, readout string) map[string][]string {
 			name = m[1]
 		case strings.HasPrefix(line, "        "):
 			shown[name] = append(shown[name], strings.TrimPrefix(strings.TrimSpace(line), "what  "))
-		case line != "" && !strings.HasPrefix(line, " "):
+		case line == "  injected" || line != "" && !strings.HasPrefix(line, " "):
 			return shown
 		}
 	}
@@ -54,6 +56,10 @@ func TestFindingsHoldWhatTheReportWrites(t *testing.T) {
 				what, _ := row["what"].(string)
 				name, _ := row["finding"].(string)
 				lines, isActivity := shown[name]
+				// Injected code has a group of its own, which TestInjectedCodeIsListed reads.
+				if row["requests"] != nil {
+					continue
+				}
 				if row["indicator"] != nil || !isActivity {
 					if row["what"] != nil || row["targets"] != nil {
 						t.Errorf("%s %v: what = %v and targets = %v, want neither on a row the report lists no lines for", name, row["indicator"], row["what"], row["targets"])
@@ -336,7 +342,7 @@ func TestLoadEntitiesRejects(t *testing.T) {
 			doc.Classes[finding].Entities[0].Patterns = []shapeSpec{{Pattern: "(?P<host>a)", Value: "share"}}
 		}, `writes "share", which names no group of its pattern`},
 		{"entities of another class", func(doc *commandsDoc) { doc.Classes[0].Entities = doc.Classes[finding].Entities }, "the class file names entities"},
-		{"a column no entity fills", func(doc *commandsDoc) { doc.Classes[finding].Entities = doc.Classes[finding].Entities[1:] }, "the class finding declares 35 columns and fills 34"},
+		{"a column no entity fills", func(doc *commandsDoc) { doc.Classes[finding].Entities = doc.Classes[finding].Entities[1:] }, "the class finding declares 38 columns and fills 37"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -393,5 +399,32 @@ func TestEntitiesFillTheirColumns(t *testing.T) {
 	// An address and a domain are read as the exposure reads them; a URL is filed by its type.
 	if table.apart["IPv4"] || table.apart["Domain"] || table.apart["Email"] || !table.apart["URL"] {
 		t.Errorf("apart = %v, want the types the exposure does not read and no other", table.apart)
+	}
+}
+
+// A value after "$" is a variable, where the text holds the value at its
+// place; a value the trace places at the end of a line, as it places a user
+// agent after its request, follows nothing, whatever the line ends in.
+func TestIndicatedLeavesOutAVariable(t *testing.T) {
+	pipe, err := loadPipeline()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const request = "2026-09-08T04:01:02Z 203.0.113.66 GET 200 /a$"
+	tests := []struct {
+		name, text string
+		match      indicator.Match
+		want       bool
+	}{
+		{"an address after $", "ping $203.0.113.5", indicator.Match{Type: "IPv4", Value: "203.0.113.5", Start: 6, Line: 1}, false},
+		{"an address after a space", "ping 203.0.113.5", indicator.Match{Type: "IPv4", Value: "203.0.113.5", Start: 5, Line: 1}, true},
+		{"a value at the end of a request that ends in $", request, indicator.Match{Type: "IPv4", Value: "203.0.113.5", Start: len(request), Line: 1}, true},
+	}
+	for _, tt := range tests {
+		seen := false
+		pipe.indicated(tt.text, []indicator.Match{tt.match}, nil, func(exposure.Item, bool) { seen = true })
+		if seen != tt.want {
+			t.Errorf("%s: read %v, want %v", tt.name, seen, tt.want)
+		}
 	}
 }

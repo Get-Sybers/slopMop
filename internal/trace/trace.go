@@ -6,17 +6,21 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/evidence"
 	"github.com/get-sybers/slopmop/internal/indicator"
+	"github.com/get-sybers/slopmop/internal/injection"
 	"github.com/get-sybers/slopmop/internal/intel"
 	"github.com/get-sybers/slopmop/internal/parallel"
 	"github.com/get-sybers/slopmop/internal/parse"
 	"github.com/get-sybers/slopmop/internal/structured"
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/tooling"
+	"github.com/get-sybers/slopmop/internal/vars"
+	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
 // Step is one file placed in the timeline.
@@ -37,6 +41,61 @@ type Step struct {
 	// Known the tools they show.
 	Signed []Signature
 	Known  []tooling.Tool
+	// Log is the format of the web-server log the file is, read by its
+	// requests; it is empty for any other file. Sent holds the requests of
+	// a log whose user agent is the default of a known tool.
+	Log  string
+	Sent []Sent
+	// Truncated says that a log holds more than weblog.MaxRequests requests.
+	Truncated bool
+	// Unread counts the requests of a log that are not read: their time is
+	// outside the window of the run, or they have none.
+	Unread int
+	// Requests is how the requests of the logs among the evidence use the
+	// file, and Asks names the files the requests of a log use.
+	Requests Requests
+	Asks     []string
+	// Injections is the code the requests of a log inject, each code once in
+	// the order of its first request, and Dropped how many requests carry a
+	// code past the most a log keeps. Holds is the code any other file holds.
+	Injections []Injection
+	Dropped    int
+	Holds      []Held
+	// stamps holds the time of the request on each line the step of a log
+	// keeps, spans when its requests show each thing, and held when they hold
+	// each of Matches. began is the time of the first request of a log.
+	stamps map[int]time.Time
+	spans  map[string]Span
+	held   []Span
+	began  time.Time
+}
+
+// Time is when a step is placed in the timeline. A web-server log stands at
+// the time of its first request, and at none where its requests give none:
+// it takes no time from its file. Any other file stands at the time of the file.
+func (s Step) Time() time.Time {
+	if s.Log != "" {
+		return s.began
+	}
+	return s.File.Time()
+}
+
+// FileTime is the time of the file, for what a step shows that has no time
+// of its own. A web-server log has none: each of its requests is dated.
+func (s Step) FileTime() time.Time {
+	if s.Log != "" {
+		return time.Time{}
+	}
+	return s.File.Time()
+}
+
+// Sent is a request whose user agent is the default of a known tool: the
+// tool, the line of the request, its time and the request as its line.
+type Sent struct {
+	Tool string
+	Line int
+	At   time.Time
+	Text string
 }
 
 // Signature is an address that signs a known tool, the first time a file
@@ -62,6 +121,17 @@ type Tables struct {
 	Formats    structured.Table
 	Watchlist  *intel.Watchlist
 	Tooling    tooling.Table
+	// Fields reads the fields of a request a file reads by name. Named
+	// reports whether a path names an intent; it may be nil.
+	Fields vars.Fields
+	Named  func(path string) bool
+	// Injections reads the code a request injects into a page a server compiles.
+	Injections injection.Table
+	// Reasons says which requests of the error log of HTTP.sys it answered itself.
+	Reasons weblog.Reasons
+	// From and Until bound the time of the requests of a log that are read,
+	// as they bound the time of a file; a zero time leaves that side open.
+	From, Until time.Time
 }
 
 // Build reads the inventory result and produces a trace timeline. Each file
@@ -108,13 +178,15 @@ func BuildWatched(files []evidence.File, texts map[string]string, tables Tables,
 			parsed[f.Path] = *scripts[i]
 		}
 	}
-	linked := linkOutputs(ordered, parsed)
 	// A report is not a turn and links no output, so it stays out of the linking.
 	read := make([]reading, len(ordered))
 	parallel.Each(len(ordered), func(i int) {
 		defer watch(ordered[i].Path)()
-		read[i] = readFile(ordered[i], texts[ordered[i].Path], scripts[i], tables.Formats)
+		read[i] = readFile(ordered[i], texts[ordered[i].Path], scripts[i], tables)
 	})
+	// A log stands where its first request does, which is known once it is read.
+	ordered, scripts, read = placed(ordered, scripts, read)
+	linked := linkOutputs(ordered, parsed)
 	steps := make([]Step, len(ordered))
 	turn := 0
 	for i, f := range ordered {
@@ -122,11 +194,15 @@ func BuildWatched(files []evidence.File, texts map[string]string, tables Tables,
 			turn++
 		}
 		steps[i] = Step{File: f, Turn: turn, Outputs: linked[f.Path]}
+		if read[i].log != nil {
+			steps[i].began = began(read[i].log)
+		}
 	}
 	parallel.Each(len(ordered), func(i int) {
 		defer watch(ordered[i].Path)()
-		steps[i].fill(read[i], tables)
+		steps[i].fill(&read[i], tables)
 	})
+	tie(steps, read, texts, tables)
 	return Timeline{Steps: steps}
 }
 
@@ -137,12 +213,61 @@ type reading struct {
 	text   string
 	// asRead is how many bytes of the text are the file as it stands, where a line has its number.
 	asRead int
+	// log holds the requests of a web-server log, whose text is a line for
+	// each, acts the lines of it that show an activity, and unread how many
+	// of its requests the window of the run leaves out.
+	log    *weblog.Log
+	acts   []int
+	unread int
+	// codes are the codes the requests of a log inject, carried the requests
+	// that carry one, and holds the code any other file holds.
+	codes   []sent
+	carried []carried
+	holds   []Held
 }
 
-func readFile(f evidence.File, text string, script *parse.Script, formats structured.Table) reading {
+// IsWebLog reports whether a file is read as the requests of a web-server
+// log: a file that is no script and whose text the reader of logs recognises.
+func IsWebLog(f evidence.File, text string) bool {
+	return f.Role != evidence.Script && text != "" && weblog.IsLog(text)
+}
+
+func readFile(f evidence.File, text string, script *parse.Script, tables Tables) reading {
 	r := reading{parsed: script, text: text, asRead: len(text)}
+	// A log is read by its requests alone: not as free text, a record of a sensor or a report.
+	if f.Role != evidence.Script && text != "" {
+		if log, ok := weblog.Read(text); ok {
+			r.unread = window(&log, tables.From, tables.Until)
+			var started parse.Script
+			if r.codes, r.carried, started = carry(&log, tables.Injections, tables.Reasons); len(started.Commands) > 0 {
+				r.parsed = &started
+			}
+			r.text, r.log = log.Text(), &log
+			r.asRead = len(r.text)
+			return r
+		}
+	}
+	formats := tables.Formats
 	if p, decoded, ok := parseReport(f, text, formats); ok {
 		r.parsed, r.text, r.asRead = &p, decoded, 0
+	}
+	// A line that holds injected code is read with the code readable, and
+	// the commands the code starts as those of the file.
+	if f.Role != evidence.Script {
+		var codes []injection.Code
+		r.text, codes = hold(f, r.text, tables.Injections)
+		r.asRead = min(r.asRead, len(r.text))
+		var p parse.Script
+		if r.parsed != nil {
+			p = *r.parsed
+		}
+		for _, c := range codes {
+			all, tools, _ := started(c.Commands, 0, &p)
+			r.holds = append(r.holds, Held{Form: c.Form, Code: c.Text, Commands: all, Fed: c.Fed, Takes: c.Takes, Tools: tools, Page: c.Page})
+		}
+		if len(p.Commands) > 0 {
+			r.parsed = &p
+		}
 	}
 	// A .cmd file is an output by role, and is a batch file all the same.
 	if r.parsed == nil && isBatch(f) && r.text != "" {
@@ -178,22 +303,36 @@ func readFile(f evidence.File, text string, script *parse.Script, formats struct
 }
 
 // fill gives a step what its file shows.
-func (s *Step) fill(r reading, tables Tables) {
+func (s *Step) fill(r *reading, tables Tables) {
 	if r.parsed != nil {
 		s.Tools = uniqueTools(r.parsed.Commands)
-		s.Commands = firstCommands(r.parsed.Commands, s.File.Role == evidence.Script)
+		// A command injected code starts stands on the line of its request.
+		s.Commands = firstCommands(r.parsed.Commands, s.File.Role == evidence.Script || r.log != nil)
 		s.Tactics = classifyTools(s.Tools, tables.Tactics)
 		s.Transforms = uniqueMethods(r.parsed.Transforms)
 	}
+	s.Holds = r.holds
 	for _, a := range s.File.Addresses {
 		s.Signed = append(s.Signed, Signature{Address: a})
 	}
-	defer s.know(tables, r.text)
+	var sent []tooling.Tool
+	shown := map[int]bool{}
+	if r.log != nil {
+		s.Log, s.Truncated, s.Unread = r.log.Format, r.log.Truncated, r.unread
+		s.inject(r, tables.Tactics.Tactics)
+		sent = s.send(r.log, tables.Tooling, shown)
+	}
+	defer s.know(tables, r.text, sent)
 	if r.text == "" {
 		return
 	}
 	// An activity adds its tactics to those of the commands that ran.
-	s.Activities = tables.Activities.Detect(r.text)
+	var lines []int
+	if r.log != nil {
+		s.Activities, lines = readLog(s.File.Path, r.log, tables)
+	} else {
+		s.Activities, lines = tables.Activities.ReadLines(s.File.Path, r.text)
+	}
 	numberLines(r.text, r.asRead, s.Activities, nil)
 	for _, a := range s.Activities {
 		for _, name := range a.Tactics {
@@ -202,11 +341,36 @@ func (s *Step) fill(r reading, tables Tables) {
 			}
 		}
 	}
-	matches := tables.Patterns.Extract(r.text)
-	numberLines(r.text, r.asRead, nil, matches)
-	matches = s.sign(r.text, matches, tables.Tooling)
+	text, known := r.text, r.asRead
+	var read func(weblog.Request) bool
+	if r.log != nil {
+		r.acts = lines
+		s.date(r.log)
+		for _, n := range lines {
+			shown[n] = true
+		}
+		// A request that injects code shows something, refused or not.
+		for _, c := range r.carried {
+			shown[r.log.Requests[c.request].Line] = true
+		}
+		read = readable(r.log, shown)
+		text = r.log.TextOf(read)
+		known = len(text)
+	}
+	matches := tables.Patterns.Extract(text)
+	numberLines(text, known, nil, matches)
+	if r.log != nil {
+		matches = agents(r.log, text, matches)
+	}
+	matches = s.sign(text, matches, tables.Tooling)
 	s.Indicators = len(matches)
 	s.Matches = matches
+	if r.log != nil {
+		s.hold(r.log, read)
+		for _, sig := range s.Signed {
+			s.stamp(r.log, sig.Line)
+		}
+	}
 	if tables.Watchlist != nil {
 		s.IntelHits = tables.Watchlist.Match(matches)
 	}
@@ -244,11 +408,95 @@ func (s *Step) sign(text string, matches []indicator.Match, t tooling.Table) []i
 	})
 }
 
-// know names the tools the signatures show, telling two an address shares apart
-// by the names the text holds. An output a tool printed records its run, so the
+// maxSent is how many requests of a log a known tool keeps as evidence.
+const maxSent = 24
+
+// send reads the user agent of every request of a log. A request whose user
+// agent is the default of a known tool records that the tool ran against the
+// server, and shows its line. It returns the tools in the order it meets them.
+func (s *Step) send(log *weblog.Log, t tooling.Table, shown map[int]bool) []tooling.Tool {
+	of := map[string][]tooling.Tool{}
+	kept := map[string]int{}
+	var tools []tooling.Tool
+	for _, r := range log.Requests {
+		found, read := of[r.Agent]
+		if !read {
+			found = t.OfAgent(r.Agent)
+			of[r.Agent] = found
+		}
+		if len(found) > 0 {
+			shown[r.Line] = true
+		}
+		for _, tool := range found {
+			if kept[tool.Name] == 0 {
+				tools = append(tools, tool)
+			}
+			if kept[tool.Name] < maxSent {
+				s.Sent = append(s.Sent, Sent{Tool: tool.Name, Line: r.Line, At: r.Time, Text: shortened(r.String())})
+			}
+			kept[tool.Name]++
+			s.widen(spanTool+tool.Name, r.Time)
+		}
+	}
+	return tools
+}
+
+// readable says which requests of a log are read for indicators: every
+// request of a client one of whose requests shows something. The requests of
+// any other client are those of visitors, and are read for none.
+func readable(log *weblog.Log, shown map[int]bool) func(weblog.Request) bool {
+	clients := map[string]bool{}
+	for _, r := range log.Requests {
+		if shown[r.Line] && r.Client != "" {
+			clients[r.Client] = true
+		}
+	}
+	return func(r weblog.Request) bool {
+		return shown[r.Line] || r.Client != "" && clients[r.Client]
+	}
+}
+
+// agents adds to the indicators of a log the user agent of each request its
+// text holds, cut to maxLine bytes as evidence is: what a client says of
+// itself is read for nothing else.
+func agents(log *weblog.Log, text string, matches []indicator.Match) []indicator.Match {
+	ends := map[int]int{}
+	for line, at := 1, 0; at < len(text); line++ {
+		n := strings.IndexByte(text[at:], '\n')
+		if n < 0 {
+			n = len(text) - at
+		}
+		if n > 0 {
+			ends[line] = at + n
+		}
+		at += n + 1
+	}
+	seen := map[string]bool{}
+	for _, m := range matches {
+		seen[m.Value] = true
+	}
+	for _, r := range log.Requests {
+		end, read := ends[r.Line]
+		agent := shortened(r.Agent)
+		if !read || agent == "" || seen[agent] {
+			continue
+		}
+		seen[agent] = true
+		matches = append(matches, indicator.Match{Type: UserAgent, Value: agent, Start: end, Line: r.Line})
+	}
+	sort.SliceStable(matches, func(i, j int) bool { return matches[i].Start < matches[j].Start })
+	return matches
+}
+
+// UserAgent is the type of indicator a user agent of a log is; it is a
+// name of indicators.json, and command checks that it stays one.
+const UserAgent = "UserAgent"
+
+// know names the tools the signatures and the user agents of a log show. An
+// output a tool printed records its run, as a log of its requests does: the
 // command of the tool joins those of the file, with the line that shows it.
-func (s *Step) know(tables Tables, text string) {
-	if len(s.Signed) == 0 {
+func (s *Step) know(tables Tables, text string, sent []tooling.Tool) {
+	if len(s.Signed) == 0 && len(sent) == 0 {
 		return
 	}
 	addresses := make([]string, len(s.Signed))
@@ -262,8 +510,8 @@ func (s *Step) know(tables Tables, text string) {
 		}
 		return text != "" && strings.Contains(lower, strings.ToLower(tool))
 	}
-	s.Known = tables.Tooling.Of(addresses, names)
-	if s.File.Role != evidence.Output || s.File.Note != "" {
+	s.Known = inOrder(tables.Tooling, tables.Tooling.Of(addresses, names), sent)
+	if (s.File.Role != evidence.Output && s.Log == "") || s.File.Note != "" {
 		return
 	}
 	for _, tool := range s.Known {
@@ -271,18 +519,56 @@ func (s *Step) know(tables Tables, text string) {
 			continue
 		}
 		s.Tools = append(s.Tools, tool.Command)
+		sent, dated := s.Sending(tool.Name)
 		for _, name := range tables.Tactics.Tactics(tool.Command) {
 			if !slices.Contains(s.Tactics, name) {
 				s.Tactics = append(s.Tactics, name)
 			}
-		}
-		for _, sig := range s.Signed {
-			if slices.Contains(tool.Addresses, sig.Address) {
-				s.Commands = append(s.Commands, parse.Command{Tool: tool.Command, Line: sig.Line, Text: sig.Text})
-				break
+			if dated {
+				s.widen(spanTactic+name, sent.First)
+				s.widen(spanTactic+name, sent.Last)
 			}
 		}
+		if c, ok := s.shows(tool); ok {
+			s.Commands = append(s.Commands, c)
+		}
 	}
+}
+
+// shows returns the first line that shows a known tool: one that holds an
+// address that signs it, or else a request it sent.
+func (s *Step) shows(tool tooling.Tool) (parse.Command, bool) {
+	for _, sig := range s.Signed {
+		if slices.Contains(tool.Addresses, sig.Address) {
+			return parse.Command{Tool: tool.Command, Line: sig.Line, Text: sig.Text}, true
+		}
+	}
+	for _, r := range s.Sent {
+		if r.Tool == tool.Name {
+			return parse.Command{Tool: tool.Command, Line: r.Line, Text: r.Text}, true
+		}
+	}
+	return parse.Command{}, false
+}
+
+// inOrder joins the tools of the addresses and of the user agents, each
+// once, in the order of the table.
+func inOrder(t tooling.Table, signed, sent []tooling.Tool) []tooling.Tool {
+	if len(sent) == 0 {
+		return signed
+	}
+	known := slices.Clone(signed)
+	for _, tool := range sent {
+		if !slices.ContainsFunc(known, func(k tooling.Tool) bool { return k.Name == tool.Name }) {
+			known = append(known, tool)
+		}
+	}
+	order := map[string]int{}
+	for i, tool := range t.Tools() {
+		order[tool.Name] = i
+	}
+	slices.SortStableFunc(known, func(a, b tooling.Tool) int { return order[a.Name] - order[b.Name] })
+	return known
 }
 
 // maxLine is how many bytes of a line a signature keeps.
@@ -301,7 +587,11 @@ func lineBounds(text string, at int) (start, end int) {
 // maxLine bytes, never inside a rune.
 func lineAt(text string, at int) string {
 	start, end := lineBounds(text, at)
-	line := strings.TrimSpace(text[start:end])
+	return shortened(strings.TrimSpace(text[start:end]))
+}
+
+// shortened cuts a line to maxLine bytes, never inside a rune.
+func shortened(line string) string {
 	if len(line) <= maxLine {
 		return line
 	}
@@ -365,6 +655,57 @@ func firstCommands(cmds []parse.Command, numbered bool) []parse.Command {
 		first = append(first, c)
 	}
 	return first
+}
+
+// window leaves a log the requests whose time is from one instant until
+// another, both counted in, and returns how many it took out. A zero instant
+// leaves that side open, and a request with no time is in no window.
+func window(log *weblog.Log, from, until time.Time) int {
+	if from.IsZero() && until.IsZero() {
+		return 0
+	}
+	all := len(log.Requests)
+	log.Requests = slices.DeleteFunc(log.Requests, func(r weblog.Request) bool {
+		return r.Time.IsZero() || !from.IsZero() && r.Time.Before(from) || !until.IsZero() && r.Time.After(until)
+	})
+	return all - len(log.Requests)
+}
+
+// began is the time of the earliest request of a log, and the zero time
+// where no request gives one.
+func began(log *weblog.Log) time.Time {
+	var first time.Time
+	for _, r := range log.Requests {
+		if !r.Time.IsZero() && (first.IsZero() || r.Time.Before(first)) {
+			first = r.Time
+		}
+	}
+	return first
+}
+
+// placed orders the files as they stand in the timeline: a web-server log by
+// its first request, any other file by its own time, and then by path.
+func placed(files []evidence.File, scripts []*parse.Script, read []reading) ([]evidence.File, []*parse.Script, []reading) {
+	at := make([]time.Time, len(files))
+	order := make([]int, len(files))
+	for i, f := range files {
+		order[i], at[i] = i, f.Time()
+		if read[i].log != nil {
+			at[i] = began(read[i].log)
+		}
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		x, y := order[a], order[b]
+		if !at[x].Equal(at[y]) {
+			return at[x].Before(at[y])
+		}
+		return files[x].Path < files[y].Path
+	})
+	f, s, r := make([]evidence.File, len(order)), make([]*parse.Script, len(order)), make([]reading, len(order))
+	for to, from := range order {
+		f[to], s[to], r[to] = files[from], scripts[from], read[from]
+	}
+	return f, s, r
 }
 
 func sortByTime(files []evidence.File) []evidence.File {
@@ -441,7 +782,7 @@ func parseScript(f evidence.File, text string) parse.Script {
 // the commands the report records and the decoded text to search for
 // indicators; ok is false when the file has no format or is malformed.
 func parseReport(f evidence.File, text string, formats structured.Table) (parse.Script, string, bool) {
-	format, known := formats.Detect(f.Path)
+	format, known := formats.Classify(f.Path)
 	if !known || f.Role == evidence.Script || text == "" {
 		return parse.Script{}, "", false
 	}

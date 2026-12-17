@@ -9,6 +9,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/assess"
 	"github.com/get-sybers/slopmop/internal/exposure"
 	"github.com/get-sybers/slopmop/internal/indicator"
+	"github.com/get-sybers/slopmop/internal/injection"
 	"github.com/get-sybers/slopmop/internal/intel"
 	"github.com/get-sybers/slopmop/internal/intent"
 	"github.com/get-sybers/slopmop/internal/inventory"
@@ -20,6 +21,8 @@ import (
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/tooling"
 	"github.com/get-sybers/slopmop/internal/trace"
+	"github.com/get-sybers/slopmop/internal/vars"
+	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
 // analysis is the trace pipeline's result, shared by finding and report.
@@ -38,7 +41,7 @@ type analysis struct {
 	exposed []exposed
 	// targeted is what the scripts name outright: the accounts, addresses and hosts they aim at.
 	targeted []targeted
-	// intents are the ARTEX intents the files lie in, and intentOf names the one of each path.
+	// intents are the intents the files lie in, and intentOf names the one of each path.
 	intents  []intentRun
 	intentOf map[string]string
 	// named is what each line of evidence a finding keeps names; a line that
@@ -56,6 +59,9 @@ type pipeline struct {
 	exposures  exposure.Table
 	intents    intent.Table
 	tooling    tooling.Table
+	fields     vars.Fields
+	injections injection.Table
+	reasons    weblog.Reasons
 	// entities says where a finding lists what its lines name; a pipeline
 	// that was given none lists nothing.
 	entities entities
@@ -78,6 +84,9 @@ func loadPipeline() (pipeline, error) {
 	}
 	patterns, err := indicator.LoadPatterns()
 	if err != nil {
+		return pipeline{}, err
+	}
+	if err = checkTraced(patterns); err != nil {
 		return pipeline{}, err
 	}
 	formats, err := structured.LoadFormats()
@@ -107,11 +116,32 @@ func loadPipeline() (pipeline, error) {
 	if err != nil {
 		return pipeline{}, err
 	}
+	fields, err := vars.LoadFields()
+	if err != nil {
+		return pipeline{}, err
+	}
+	injections, err := injection.Load()
+	if err != nil {
+		return pipeline{}, err
+	}
+	reasons, err := weblog.LoadReasons()
+	if err != nil {
+		return pipeline{}, err
+	}
 	return pipeline{
 		tactics: tactics, activities: activities, patterns: patterns, formats: formats,
 		assessment: assessment, catalogue: catalogue, exposures: exposures, intents: intents,
-		tooling: tools,
+		tooling: tools, fields: fields, injections: injections, reasons: reasons,
 	}, nil
+}
+
+// checkTraced checks that the indicator types the trace gives itself are
+// types of indicators.json.
+func checkTraced(patterns indicator.Table) error {
+	if !patterns.Has(trace.UserAgent) {
+		return fmt.Errorf("the trace gives a user agent the indicator type %q, which indicators.json lacks", trace.UserAgent)
+	}
+	return nil
 }
 
 // loadTooling checks that the command of each known tool is one tactics.json files.
@@ -317,8 +347,10 @@ func loadAssessment(tactics tactic.Table, activities activity.Table, patterns in
 // read analyses what a run reads, levels deep, against the watchlist at path, if any.
 func (p pipeline) read(from source, levels int, period window, path string, meter *progress.Meter) (analysis, error) {
 	meter.Stage(stageRead, 0, 0)
+	// A web-server log is in the window by the times of its requests, not by that of its file.
 	res, err := from.read(inventory.Scope{
 		Depth: levels, From: period.start, Until: period.stop, Watch: meter.Begin, Addresses: p.tooling.Addresses(),
+		Marks: p.injections.Marks(), Dated: trace.IsWebLog,
 	})
 	if err != nil {
 		return analysis{}, err
@@ -331,9 +363,15 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 		}
 		watchlist = &wl
 	}
+	prefix := intentPrefix(from.above())
 	tables := trace.Tables{
 		Tactics: p.tactics, Activities: p.activities, Patterns: p.patterns, Formats: p.formats, Watchlist: watchlist,
-		Tooling: p.tooling,
+		Tooling: p.tooling, Fields: p.fields, Injections: p.injections, Reasons: p.reasons,
+		Named: func(path string) bool {
+			_, named := p.intents.Of(prefix + path)
+			return named
+		},
+		From: period.start, Until: period.stop,
 	}
 	// What the files hold is read while the timeline is built: neither
 	// needs the other, and both read every text.
@@ -343,7 +381,10 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 	reading.Go(func() {
 		parallel.Each(len(res.Files), func(i int) {
 			defer meter.Begin(res.Files[i].Path)()
-			items[i] = p.untooled(p.exposures.Extract(res.Texts[res.Files[i].Path]))
+			// What a server was asked is no value an agent held: a log exposes nothing.
+			if text := res.Texts[res.Files[i].Path]; !trace.IsWebLog(res.Files[i], text) {
+				items[i] = p.untooled(p.exposures.Extract(text))
+			}
 		})
 	})
 	timeline := trace.BuildWatched(res.Files, res.Texts, tables, meter.Begin)

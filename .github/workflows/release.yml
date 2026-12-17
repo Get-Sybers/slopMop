@@ -1,14 +1,14 @@
 name: Release
 
 # Builds the Windows binary from any branch and keeps it with the run. With
-# `publish`, on main, the build is published as the release of the newest
-# version CHANGELOG.md names: the version is never an input.
+# `publish`, it is published as the newest version CHANGELOG.md names, never
+# an input: a release from main, a pre-release from the branch named after it.
 
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish the build as the release of the newest version in CHANGELOG.md (from main only)"
+        description: "Publish the build as the release of the newest version in CHANGELOG.md (a release from main, a pre-release from the branch named after it)"
         required: false
         type: boolean
         default: false
@@ -38,6 +38,7 @@ jobs:
       GOWORK: "off"
     outputs:
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,17 +57,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          named="$(awk '$1 == "##" && $2 ~ /^\[[0-9]+\.[0-9]+\.[0-9]+\]$/ { print substr($2, 2, length($2) - 2); exit }' CHANGELOG.md)"
+          named="$(awk '$1 == "##" && $2 ~ /^\[[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?\]$/ { print substr($2, 2, length($2) - 2); exit }' CHANGELOG.md)"
           [[ -n "${named}" ]] || { echo "::error::CHANGELOG.md names no version"; exit 1; }
           tags="$(gh api "repos/${GH_REPO}/git/matching-refs/tags/v${named}" --jq "map(select(.ref == \"refs/tags/v${named}\")) | length")"
           echo "CHANGELOG.md names v${named}; tags of that name: ${tags}"
           version="v0.0.0"
+          prerelease="false"
           if [[ "${PUBLISH}" == "true" ]]; then
-            [[ "${REF}" == "refs/heads/main" ]] || { echo "::error::a release is published from main, not ${REF}"; exit 1; }
+            # A hyphen marks a pre-release, and the branch says what it publishes: main
+            # a release, v0.7.0-alpha the pre-releases 0.7.0-alpha and 0.7.0-alpha.2.
+            if [[ "${named}" == *-* ]]; then
+              prerelease="true"
+              branch="${REF#refs/heads/}"
+              [[ "${REF}" == refs/heads/v* && ( "v${named}" == "${branch}" || "v${named}" == "${branch}".* ) ]] || { echo "::error::v${named} is a pre-release: it is published from the branch named after it, not ${REF}"; exit 1; }
+            else
+              [[ "${REF}" == "refs/heads/main" ]] || { echo "::error::v${named} is a release: it is published from main, not ${REF}"; exit 1; }
+            fi
             [[ "${tags}" == "0" ]] || { echo "::error::v${named} is released: cut the next version in CHANGELOG.md in a pull request"; exit 1; }
             version="v${named}"
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "prerelease=${prerelease}" >> "${GITHUB_OUTPUT}"
           { echo "VERSION=${version}"; echo "NAMED=${named}"; } >> "${GITHUB_ENV}"
 
       - name: Set up Go
@@ -148,6 +159,7 @@ jobs:
       attestations: write
     env:
       VERSION: ${{ needs.build.outputs.version }}
+      PRERELEASE: ${{ needs.build.outputs.prerelease }}
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Fetch the build
@@ -176,9 +188,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${VERSION}" "dist/slopmop-${VERSION}-windows-amd64.exe" "dist/slopmop-${VERSION}-windows-amd64.exe.sha256" --target "${GITHUB_SHA}" --title "slopmop ${VERSION}" --notes-file dist/notes.md
+          # A pre-release is marked as one, and is never the latest release.
+          kind=()
+          if [[ "${PRERELEASE}" == "true" ]]; then
+            kind=(--prerelease --latest=false)
+          fi
+          gh release create "${VERSION}" "dist/slopmop-${VERSION}-windows-amd64.exe" "dist/slopmop-${VERSION}-windows-amd64.exe.sha256" --target "${GITHUB_SHA}" --title "slopmop ${VERSION}" --notes-file dist/notes.md "${kind[@]}"
           {
-            echo "Published \`${VERSION}\` from \`${GITHUB_SHA}\`"
+            echo "Published \`${VERSION}\` from \`${GITHUB_SHA}\` on \`${GITHUB_REF_NAME}\`"
             echo "- sha256 \`$(cut -d' ' -f1 "dist/slopmop-${VERSION}-windows-amd64.exe.sha256")\`"
             echo "- provenance: \`gh attestation verify slopmop-${VERSION}-windows-amd64.exe -R ${GH_REPO}\`"
           } >> "${GITHUB_STEP_SUMMARY}"

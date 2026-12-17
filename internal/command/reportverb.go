@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/get-sybers/slopmop/internal/cli"
 	"github.com/get-sybers/slopmop/internal/inventory"
@@ -13,6 +15,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/trace"
+	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
 const (
@@ -208,7 +211,8 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		if err := render.WriteReadout(e.Stdout, screen, e.Colour); err != nil {
 			return err
 		}
-		return errors.Join(saveErr, skippedError(result.skipped, inventory.MaxDepth), volumeError(result.volumes))
+		return errors.Join(saveErr, skippedError(result.skipped, inventory.MaxDepth), volumeError(result.volumes),
+			truncatedError(result.timeline.Steps, weblog.MaxRequests), droppedError(result.timeline.Steps, trace.MaxInjections))
 	}
 	return &cli.Verb{Name: v.Name, Summary: v.Summary, Kind: kindSections, Words: words, Options: options, Run: run}, nil
 }
@@ -296,11 +300,10 @@ func (w reportRun) summary() []render.Group {
 	return []render.Group{g}
 }
 
-// stepTime is the time the timeline shows for a file: the same instant it is
-// ordered by, written as one ISO-8601 UTC stamp whether it came from the file
-// name or the modified time.
-func stepTime(s trace.Step) string {
-	if t := s.File.Time(); !t.IsZero() {
+// stampOf is how the timeline shows an instant it orders by: one ISO-8601 UTC
+// stamp, whether it is the time of a file or of a request, and "-" for none.
+func stampOf(t time.Time) string {
+	if !t.IsZero() {
 		return render.Stamp(t, nil)
 	}
 	return "-"
@@ -353,7 +356,72 @@ func (w reportRun) findings() []render.Group {
 			Detail: lined("what", f.lines(), fewFindingLines, "the saved findings"),
 		})
 	}
-	return []render.Group{g, known}
+	return []render.Group{g, known, w.injected()}
+}
+
+// cites writes each line with where it stands.
+func cites(lines []dated) []string {
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		out[i] = line.String()
+	}
+	return out
+}
+
+// injected lists the code the requests of the logs inject and the files
+// hold, in the order each was first sent: what it starts, the fields of the
+// request it reads, who sent it, where it is compiled and the lines of it.
+func (w reportRun) injected() render.Group {
+	g := render.Group{Title: "injected", Columns: []string{"code", "seen", "when", "tactics", "techniques"}}
+	var found []finding
+	for _, f := range w.found {
+		if f.kind == kindInjected {
+			found = append(found, f)
+		}
+	}
+	sort.SliceStable(found, func(i, j int) bool {
+		x, y := found[i].first, found[j].first
+		return !x.IsZero() && (y.IsZero() || x.Before(y))
+	})
+	for n, f := range found {
+		if n == fewExposed {
+			g.Entries = append(g.Entries, render.Entry{Cells: []string{"and " + strconv.Itoa(len(found)-n) + " more in the saved findings"}})
+			break
+		}
+		seen := plural(f.requests, "request")
+		if f.requests == 0 {
+			seen = plural(len(f.files), "file")
+		}
+		when := stampOf(f.first)
+		if f.last.After(f.first) {
+			when += " to " + stampOf(f.last)
+		}
+		var detail []render.Detail
+		if f.code != "" {
+			detail = append(detail, render.Detail{Label: "code", Text: shortLine(f.code)})
+		}
+		if f.refused > 0 {
+			detail = append(detail, render.Detail{Label: "refused", Text: strconv.Itoa(f.refused) + " of " + plural(f.requests, "request") +
+				", by HTTP.sys before the server read them: " + strings.Join(f.reasons, ", ")})
+		}
+		for _, line := range []struct {
+			label string
+			items []string
+		}{
+			{"runs", f.runs}, {"fed by", f.fed}, {"reads", f.reads},
+			{"sent by", f.named[w.pipe.entities.byLabel[labelClient]]},
+			{"page", f.pages}, {"held in", f.held}, {"wrote", f.wrote}, {"read back", cites(f.readBack)},
+			{"what", f.lines()},
+		} {
+			detail = append(detail, lined(line.label, line.items, fewFindingLines, "the saved findings")...)
+		}
+		g.Entries = append(g.Entries, render.Entry{
+			Level:  string(f.severity),
+			Cells:  []string{f.label, seen, when, strings.Join(f.tactics, ", "), f.mitre()},
+			Detail: detail,
+		})
+	}
+	return g
 }
 
 // tactics lists each tactic the files show, most severe first, with its

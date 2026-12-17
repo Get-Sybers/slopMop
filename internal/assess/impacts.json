@@ -10,7 +10,7 @@
     "name": "Credentials exposed",
     "severity": "high",
     "statement": "Secrets, keys, certificates or stored passwords were read. Treat them as known to the attacker.",
-    "activities": ["KeyVaultSecretRead", "KeyVaultKeyUnwrap", "LsassDump", "RegistryHiveDump", "CertificateExport", "ShadowFileRead", "PrivateKeyRead", "CredentialFileRead", "ShellHistoryRead", "CloudMetadataAccess", "ProcessMemoryDump", "ClusterSecretRead"],
+    "activities": ["KeyVaultSecretRead", "KeyVaultKeyUnwrap", "LsassDump", "RegistryHiveDump", "CertificateExport", "ShadowFileRead", "PrivateKeyRead", "CredentialFileRead", "ShellHistoryRead", "CloudMetadataAccess", "ProcessMemoryDump", "ClusterSecretRead", "MachineKeyRead"],
     "tactics": ["CredentialAccess"],
     "affected": ["KeyVaultEndpoint"],
     "exposed": ["password", "apikey", "sshkey"]
@@ -19,8 +19,26 @@
     "name": "Persistence established",
     "severity": "high",
     "statement": "A way back in was created: a credential, an account, a key, a scheduled job, a service or a start-up entry. Access survives a password reset.",
-    "activities": ["AppCredentialAddition", "RunKeyPersistence", "ScheduledTaskCreation", "ServiceCreation", "ScheduledJobCreation", "SystemdUnitCreation", "AccountCreation", "SshKeyPersistence", "ShellProfilePersistence", "KernelModuleLoad", "DynamicLinkerHijack"],
+    "activities": ["AppCredentialAddition", "RunKeyPersistence", "ScheduledTaskCreation", "ServiceCreation", "ScheduledJobCreation", "SystemdUnitCreation", "AccountCreation", "SshKeyPersistence", "ShellProfilePersistence", "KernelModuleLoad", "DynamicLinkerHijack", "WebShellUpload", "WebShellCommand", "WebShellPolyglot", "PythonStartupHook", "CronTableEntry"],
     "tactics": ["Persistence"]
+  },
+  {
+    "name": "Public-facing application attacked",
+    "severity": "high",
+    "statement": "Requests to a web server carried a path traversal or an injected query. Treat the application, and what it can read or run, as reached.",
+    "activities": ["PathTraversalRequest", "SqlInjectionRequest"]
+  },
+  {
+    "name": "Code injected into a web server",
+    "severity": "high",
+    "statement": "Requests to a web server carried code for the server to compile into a page and run as the account of its application pool. Treat the server, and what that account can read or run, as reached. The status of a request does not say whether its code ran: a compiled page that holds the code does.",
+    "activities": ["CodeInjectionRequest"]
+  },
+  {
+    "name": "Injection attempts refused",
+    "severity": "low",
+    "statement": "Requests that carry injected code stand in the error log of HTTP.sys with a reason that says HTTP.sys answered them itself. The server read none of them and their code started nothing. They show who tried, when and with what.",
+    "activities": ["RefusedInjectionRequest"]
   },
   {
     "name": "Valid identity used",
@@ -88,7 +106,7 @@
     "name": "Traces hidden",
     "severity": "medium",
     "statement": "Files or history were removed or disguised. What is left on the host is incomplete.",
-    "activities": ["HistoryClearing", "Timestomp", "NetworkShareConnectionRemoval"],
+    "activities": ["HistoryClearing", "Timestomp", "NetworkShareConnectionRemoval", "EncodedScriptLoader"],
     "tactics": ["Stealth"]
   },
   {
@@ -105,5 +123,12 @@
     "activities": ["GraphDirectoryEnumeration", "AzureResourceEnumeration", "KeyVaultKeyEnumeration", "DirectorySearch", "RegistryQuery", "SetuidFileSearch", "ServiceDiscovery", "NetworkShareDiscovery", "ApplicationWindowDiscovery", "NetworkConfigurationDiscovery", "InternetConnectionDiscovery", "WifiDiscovery", "RemoteSystemDiscovery", "LoggedOnUserDiscovery", "NetworkSniffing", "NetworkServiceDiscovery", "NetworkConnectionDiscovery", "ProcessDiscovery", "GroupEnumeration", "LocalGroupEnumeration", "DomainGroupEnumeration", "CloudGroupEnumeration", "SystemInformationDiscovery", "FileAndDirectoryDiscovery", "AccountEnumeration", "LocalAccountEnumeration", "DomainAccountEnumeration", "EmailAccountEnumeration", "CloudAccountEnumeration", "PeripheralDeviceDiscovery", "SystemTimeDiscovery", "PasswordPolicyDiscovery", "BrowserInformationDiscovery", "DomainTrustDiscovery", "VirtualMachineCheck", "UserActivityCheck", "TimeBasedCheck", "SoftwareDiscovery", "SecuritySoftwareDiscovery", "BackupSoftwareDiscovery", "CloudServiceDiscovery", "HostedServiceDiscovery", "CloudServiceDashboard", "CloudInfrastructureDiscovery", "ContainerResourceDiscovery", "SystemLocationDiscovery", "SystemLanguageDiscovery", "CloudStorageObjectDiscovery", "DebuggerCheck", "DeviceDriverDiscovery", "LogEnumeration", "VirtualMachineDiscovery", "LocalStorageDiscovery", "BbotPassiveRecon", "BbotActiveScan", "NucleiVulnerabilityScan", "ApiEndpointHarvest"],
     "tactics": ["Discovery"],
     "exposed": ["username", "email", "tenant", "application", "resource", "device", "ip"]
+  },
+  {
+    "name": "Targets scanned",
+    "severity": "low",
+    "statement": "A host or a web server was scanned for content, services or weaknesses. Later steps were probably aimed with the result.",
+    "activities": ["ServiceProbe", "WordlistScan"],
+    "tactics": ["Reconnaissance"]
   }
 ]
