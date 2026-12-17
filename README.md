@@ -107,6 +107,10 @@ once, prints the report and saves it to the folder named. Nothing is remembered 
   <img src="docs/report-html.png" alt="The HTML report of a run: the summary, the tactics and the timeline" width="85%">
 </p>
 
+<p align="center">
+  <img src="docs/trace-loop.png" alt="How slopMop traces evidence: the agent's loop, read back from its files" width="85%">
+</p>
+
 `-m` reads an image through [gomount](https://github.com/Get-Sybers/gomount): E01, raw, VMDK, VHDX,
 VHD, QCOW2, VDI, DMG and sparse images, and the archive of a UAC collection, with NTFS, ext2 to
 ext4, XFS, vfat, APFS and HFS+ in their partitions, LVM2 volume groups and APFS containers. The
