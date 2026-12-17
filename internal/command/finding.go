@@ -17,8 +17,17 @@ import (
 const (
 	kindActivity  = "activity"
 	kindIndicator = "indicator"
+	kindInjected  = "injected"
 	kindTactic    = "tactic"
 	kindTool      = "tool"
+)
+
+// The labels of what injected code names: who sent it, what it starts and
+// the page it is compiled as, each in the column of its label.
+const (
+	labelClient  = "asked by"
+	labelCommand = "command"
+	labelFile    = "file"
 )
 
 // What a known tool is: made to attack, or grey, made for administrators and
@@ -40,6 +49,17 @@ type finding struct {
 	attributions []string
 	// tool says what a known tool is, attack or grey; it is empty on any other finding.
 	tool string
+	// code is injected code made readable, and requests how many requests
+	// of the logs carry it; any other finding has neither.
+	code     string
+	requests int
+	// reads are the fields of the request injected code reads, pages the
+	// pages it is compiled as, held the files that hold it and wrote the
+	// files among the evidence that its commands write.
+	reads, pages, held, wrote []string
+	// readBack are the requests that use a file the code wrote and do not
+	// carry the code: those that fetched what a command put out.
+	readBack []dated
 	// attack and atlas are technique identifiers on an activity and tactic
 	// identifiers on a tactic.
 	attack []string
@@ -203,6 +223,7 @@ func (p pipeline) listFindings(a analysis) []finding {
 			}
 		}
 	}
+	order = append(order, p.listInjected(a.timeline.Steps)...)
 	kept(a.timeline.Steps, func(s trace.Step, hit activity.Hit, n int) {
 		f, line := byActivity[hit.Name], a.cited(s.File.Path, hit.Evidence[n])
 		f.evidence = append(f.evidence, dated{cited: line, at: lineTime(s, hit.Evidence[n].Line)})
@@ -227,6 +248,13 @@ func (p pipeline) listFindings(a analysis) []finding {
 		}
 		if x.label != y.label {
 			return x.label < y.label
+		}
+		// Injected code stands in the order it was first sent.
+		if x.kind == kindInjected && !x.first.Equal(y.first) {
+			return !x.first.IsZero() && (y.first.IsZero() || x.first.Before(y.first))
+		}
+		if x.code != y.code {
+			return x.code < y.code
 		}
 		if x.indicator != y.indicator {
 			return x.indicator < y.indicator
@@ -281,13 +309,14 @@ func signedLines(s trace.Step, tool tooling.Tool) []dated {
 }
 
 // severityOf is the highest severity among a finding's tactics. A watchlist
-// match is high whatever the tactic, and a tool made to attack is medium at least.
+// match is high whatever the tactic; a tool made to attack and injected code
+// are medium at least.
 func severityOf(f finding, tactics tactic.Table) tactic.Severity {
 	if len(f.attributions) > 0 {
 		return tactic.High
 	}
 	severity := tactic.Low
-	if f.tool == toolAttack {
+	if f.tool == toolAttack || f.kind == kindInjected {
 		severity = tactic.Medium
 	}
 	for _, name := range f.tactics {
@@ -355,6 +384,8 @@ func findingRow(f finding, named entities, columns []render.Column) ([]render.Va
 		"tactic":      list(f.tactics),
 		"indicator":   render.NotApplicable(),
 		"tool":        render.NotApplicable(),
+		"code":        render.NotApplicable(),
+		"requests":    render.NotApplicable(),
 		"files":       list(f.files),
 		"attribution": list(f.attributions),
 		"first":       when(f.first),
@@ -398,6 +429,12 @@ func findingRow(f finding, named entities, columns []render.Column) ([]render.Va
 	}
 	if f.tool != "" {
 		cells["tool"] = render.Text(f.tool)
+	}
+	if f.kind == kindInjected {
+		cells["requests"] = render.Int(int64(f.requests))
+		if f.code != "" {
+			cells["code"] = render.Text(f.code)
+		}
 	}
 	return orderCells("finding", cells, columns)
 }

@@ -726,6 +726,23 @@
       ]
     },
     {
+      "name": "MachineKeyRead",
+      "tactics": ["CredentialAccess"],
+      "attack": ["T1552.001", "T1552.002"],
+      "patterns": [
+        "(?i)\\bappcmd(?:\\.exe)?\\b.*\\bmachineKey\\b",
+        "(?i)\\b(?:findstr|find|select-string|sls)(?:\\.exe)?\\b.*\\b(?:machineKey|validationKey|decryptionKey)\\b",
+        "(?i)\\baspnet_regiis(?:\\.exe)?\\b.*\\s-pdf?\\b",
+        "(?i)\\breg(?:\\.exe)?\\b\\s+query\\b.*\\bAutoGenKey",
+        "(?i)\\b(?:MachineKeySection|ValidationKeyInternal|DecryptionKeyInternal)\\b",
+        "(?i)\\bGetSection\\(\\s*\"system\\.web/machineKey\""
+      ],
+      "subjects": [
+        {"label": "key", "pattern": "(?i)\\bquery\\s+(\"[^\"]+\"|[^\\s\"]+)"},
+        {"label": "file", "pattern": "(?i)\\b(?:machineKey|validationKey|decryptionKey)\\b\\s+(\"[^\"]+\\.config\"|[^\\s\"]+\\.config)\\b"}
+      ]
+    },
+    {
       "name": "ShellHistoryRead",
       "tactics": ["CredentialAccess"],
       "attack": ["T1552.003"],
@@ -2034,6 +2051,19 @@
       ],
       "subjects": [
         {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-) "}
+      ]
+    },
+    {
+      "name": "CodeInjectionRequest",
+      "tactics": ["InitialAccess"],
+      "attack": ["T1190"],
+      "patterns": [
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) \\S*/:[^\\s,;]{1,9},1\\)",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-) .*?; (?i:Shared Sub New)\\b.*?(?i:End Sub)\\b"
+      ],
+      "subjects": [
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-) "},
+        {"label": "file", "pattern": "(?i)[/\\\\](Windows[/\\\\]WinSxS[/\\\\][^/\\\\\\s\";]+[/\\\\][^/\\\\\\s\";?]+)"}
       ]
     }
   ]

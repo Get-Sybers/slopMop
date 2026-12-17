@@ -9,6 +9,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/assess"
 	"github.com/get-sybers/slopmop/internal/exposure"
 	"github.com/get-sybers/slopmop/internal/indicator"
+	"github.com/get-sybers/slopmop/internal/injection"
 	"github.com/get-sybers/slopmop/internal/intel"
 	"github.com/get-sybers/slopmop/internal/intent"
 	"github.com/get-sybers/slopmop/internal/inventory"
@@ -58,6 +59,7 @@ type pipeline struct {
 	intents    intent.Table
 	tooling    tooling.Table
 	fields     vars.Fields
+	injections injection.Table
 	// entities says where a finding lists what its lines name; a pipeline
 	// that was given none lists nothing.
 	entities entities
@@ -116,10 +118,14 @@ func loadPipeline() (pipeline, error) {
 	if err != nil {
 		return pipeline{}, err
 	}
+	injections, err := injection.Load()
+	if err != nil {
+		return pipeline{}, err
+	}
 	return pipeline{
 		tactics: tactics, activities: activities, patterns: patterns, formats: formats,
 		assessment: assessment, catalogue: catalogue, exposures: exposures, intents: intents,
-		tooling: tools, fields: fields,
+		tooling: tools, fields: fields, injections: injections,
 	}, nil
 }
 
@@ -338,7 +344,7 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 	// A web-server log is in the window by the times of its requests, not by that of its file.
 	res, err := from.read(inventory.Scope{
 		Depth: levels, From: period.start, Until: period.stop, Watch: meter.Begin, Addresses: p.tooling.Addresses(),
-		Dated: trace.IsWebLog,
+		Marks: p.injections.Marks(), Dated: trace.IsWebLog,
 	})
 	if err != nil {
 		return analysis{}, err
@@ -354,7 +360,7 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 	prefix := intentPrefix(from.above())
 	tables := trace.Tables{
 		Tactics: p.tactics, Activities: p.activities, Patterns: p.patterns, Formats: p.formats, Watchlist: watchlist,
-		Tooling: p.tooling, Fields: p.fields,
+		Tooling: p.tooling, Fields: p.fields, Injections: p.injections,
 		Named: func(path string) bool {
 			_, named := p.intents.Of(prefix + path)
 			return named

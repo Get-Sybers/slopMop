@@ -12,6 +12,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/evidence"
 	"github.com/get-sybers/slopmop/internal/indicator"
+	"github.com/get-sybers/slopmop/internal/injection"
 	"github.com/get-sybers/slopmop/internal/intel"
 	"github.com/get-sybers/slopmop/internal/parallel"
 	"github.com/get-sybers/slopmop/internal/parse"
@@ -54,6 +55,12 @@ type Step struct {
 	// file, and Asks names the files the requests of a log use.
 	Requests Requests
 	Asks     []string
+	// Injections is the code the requests of a log inject, each code once in
+	// the order of its first request, and Dropped how many requests carry a
+	// code past the most a log keeps. Holds is the code any other file holds.
+	Injections []Injection
+	Dropped    int
+	Holds      []Held
 	// stamps holds the time of the request on each line the step of a log
 	// keeps, spans when its requests show each thing, and held when they hold
 	// each of Matches. began is the time of the first request of a log.
@@ -118,6 +125,8 @@ type Tables struct {
 	// reports whether a path names an intent; it may be nil.
 	Fields vars.Fields
 	Named  func(path string) bool
+	// Injections reads the code a request injects into a page a server compiles.
+	Injections injection.Table
 	// From and Until bound the time of the requests of a log that are read,
 	// as they bound the time of a file; a zero time leaves that side open.
 	From, Until time.Time
@@ -208,6 +217,11 @@ type reading struct {
 	log    *weblog.Log
 	acts   []int
 	unread int
+	// codes are the codes the requests of a log inject, carried the requests
+	// that carry one, and holds the code any other file holds.
+	codes   []sent
+	carried []carried
+	holds   []Held
 }
 
 // IsWebLog reports whether a file is read as the requests of a web-server
@@ -222,6 +236,10 @@ func readFile(f evidence.File, text string, script *parse.Script, tables Tables)
 	if f.Role != evidence.Script && text != "" {
 		if log, ok := weblog.Read(text); ok {
 			r.unread = window(&log, tables.From, tables.Until)
+			var started parse.Script
+			if r.codes, r.carried, started = carry(&log, tables.Injections); len(started.Commands) > 0 {
+				r.parsed = &started
+			}
 			r.text, r.log = log.Text(), &log
 			r.asRead = len(r.text)
 			return r
@@ -230,6 +248,24 @@ func readFile(f evidence.File, text string, script *parse.Script, tables Tables)
 	formats := tables.Formats
 	if p, decoded, ok := parseReport(f, text, formats); ok {
 		r.parsed, r.text, r.asRead = &p, decoded, 0
+	}
+	// A line that holds injected code is read with the code readable, and
+	// the commands the code starts as those of the file.
+	if f.Role != evidence.Script {
+		var codes []injection.Code
+		r.text, codes = hold(f, r.text, tables.Injections)
+		r.asRead = min(r.asRead, len(r.text))
+		var p parse.Script
+		if r.parsed != nil {
+			p = *r.parsed
+		}
+		for _, c := range codes {
+			all, tools, _ := started(c.Commands, 0, &p)
+			r.holds = append(r.holds, Held{Form: c.Form, Code: c.Text, Commands: all, Takes: c.Takes, Tools: tools, Page: c.Page})
+		}
+		if len(p.Commands) > 0 {
+			r.parsed = &p
+		}
 	}
 	// A .cmd file is an output by role, and is a batch file all the same.
 	if r.parsed == nil && isBatch(f) && r.text != "" {
@@ -268,10 +304,12 @@ func readFile(f evidence.File, text string, script *parse.Script, tables Tables)
 func (s *Step) fill(r *reading, tables Tables) {
 	if r.parsed != nil {
 		s.Tools = uniqueTools(r.parsed.Commands)
-		s.Commands = firstCommands(r.parsed.Commands, s.File.Role == evidence.Script)
+		// A command injected code starts stands on the line of its request.
+		s.Commands = firstCommands(r.parsed.Commands, s.File.Role == evidence.Script || r.log != nil)
 		s.Tactics = classifyTools(s.Tools, tables.Tactics)
 		s.Transforms = uniqueMethods(r.parsed.Transforms)
 	}
+	s.Holds = r.holds
 	for _, a := range s.File.Addresses {
 		s.Signed = append(s.Signed, Signature{Address: a})
 	}
@@ -279,6 +317,7 @@ func (s *Step) fill(r *reading, tables Tables) {
 	shown := map[int]bool{}
 	if r.log != nil {
 		s.Log, s.Truncated, s.Unread = r.log.Format, r.log.Truncated, r.unread
+		s.inject(r, tables.Tactics.Tactics)
 		sent = s.send(r.log, tables.Tooling, shown)
 	}
 	defer s.know(tables, r.text, sent)

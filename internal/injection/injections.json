@@ -1,0 +1,38 @@
+{
+  "breaks": {
+    "to": "; ",
+    "from": ["\u2028", "\u2029", "%E2%80%A8", "%E2%80%A9", "%u2028", "%u2029", "&#x2028;", "&#x2029;"]
+  },
+  "readable": [
+    {
+      "to": "\"",
+      "from": ["\u201c", "\u201d", "\uff02", "%E2%80%9C", "%E2%80%9D", "%EF%BC%82", "%u201C", "%u201D", "%uFF02", "%u0022", "%22", "&quot;", "&#x201c;", "&#x201d;", "&#xff02;"]
+    },
+    {
+      "to": "'",
+      "from": ["\u2018", "\u2019", "%E2%80%98", "%E2%80%99", "%u2018", "%u2019", "%27"]
+    },
+    {
+      "to": " ",
+      "from": ["%20"]
+    }
+  ],
+  "forms": [
+    {
+      "name": "NemesIIS",
+      "opens": "/:[^\\s,;]{1,9},1\\)",
+      "code": "(?is)\\bShared\\s+Sub\\s+New\\b(?:\\s*\\(\\s*\\))?(?P<code>.*?)\\bEnd\\s+Sub\\b",
+      "page": "(?i)[/\\\\](?P<page>Windows[/\\\\]WinSxS[/\\\\][^/\\\\\\s\";]+[/\\\\][^/\\\\\\s\";?]+)",
+      "marks": [")\u2028", ")\u2029"]
+    }
+  ],
+  "starts": [
+    "(?i)\\bProcess\\.Start\\(\\s*\"(?P<program>(?:[^\"]|\"\")*)\"(?:\\s*,\\s*\"(?P<arguments>(?:[^\"]|\"\")*)\")?",
+    "(?i)\\bProcessStartInfo\\(\\s*\"(?P<program>(?:[^\"]|\"\")*)\"(?:\\s*,\\s*\"(?P<arguments>(?:[^\"]|\"\")*)\")?",
+    "(?i)\\.FileName\\s*=\\s*\"(?P<program>(?:[^\"]|\"\")*)\"",
+    "(?i)\\.Arguments\\s*=\\s*\"(?P<arguments>(?:[^\"]|\"\")*)\"",
+    "(?i)\\bShell\\(\\s*\"(?P<program>(?:[^\"]|\"\")*)\"",
+    "(?i)\\.(?:Run|Exec)\\(\\s*\"(?P<program>(?:[^\"]|\"\")*)\""
+  ],
+  "takes": "(?i)\\bRequest\\.(?P<from>Headers|Form|Cookies|Params|QueryString|ServerVariables|Item)\\(\\s*\"(?P<name>[^\"]*)\"\\s*\\)"
+}

@@ -6,6 +6,54 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- The code a request injects into a page the server compiles is read, as the exploit of
+  CVE-2026-142748 (NemesIIS) writes it. `internal/injection` reads it from a path by
+  `injections.json`: a path that holds a line separator and the opening `/:`, a quotation mark
+  and `,1)`, or what stands between `Shared Sub New` and `End Sub`. The code is written readable,
+  a line separator as `; `, a curly quotation mark as `"` and, in the path of a W3C log, `+` as a
+  space.
+- The commands injected code starts are traced. The program and the arguments handed to
+  `Process.Start`, `ProcessStartInfo`, `Shell`, `Run` or `Exec`, or set as `FileName` and
+  `Arguments`, are parsed as the commands of a script: their tools join those of the log, stand
+  on the line of the request and are dated by it, and an encoded command of PowerShell is
+  decoded. A field of the request the code reads, as `Request.Headers("X-Cmd")`, is named, since
+  what the code does with it is in no log.
+- A request that injects code is written with its target readable, so the activities are read on
+  its line as on a line of a script: `reg query` shows `RegistryQuery` and `certutil -urlcache`
+  `FileDownload`, each at the time of the request.
+- The compiled page is traced to the request. The generated source, the preservation file and
+  the assembly that ASP.NET leaves under `Temporary ASP.NET Files` each hold the path of the
+  page, and with it the code: in `#ExternalSource`, in `virtualPath` and as a user string. A file
+  that holds the code a request carries is tied to that request, shows the commands the code
+  starts at the time of the file, and shows them where no log holds the request. `formats.json`
+  reads `.compiled` as XML.
+- `inventory` reads from a binary of 4 MiB or less the UTF-16 strings that hold a mark of
+  `injections.json`, a user string of a .NET assembly by its length; `evidence.File.Strings`
+  holds them.
+- A file a command of injected code writes is tied to the request that wrote it and is an output
+  of the log, and the request that reads it back is tied to it.
+- A finding for each injected code, in the group `injected` of the Findings and in the saved
+  findings: the code, how many requests carry it, the commands it starts, who sent it, the pages
+  it has the server compile, the files that hold it, the files its commands wrote and the
+  requests that read them back. The same code sent at several component folders is one finding.
+  It is `medium` at least and has the tactics and techniques of what it starts and shows. The
+  summary has the row `injected` where a run reads any.
+- The `finding` class has the columns `code` and `requests`.
+- Activities: `CodeInjectionRequest` (`T1190`), a request whose target holds injected code, with
+  the page it has the server compile as its subject; and `MachineKeyRead` (`T1552.001`,
+  `T1552.002`), a read of the machine keys of ASP.NET with `appcmd`, `findstr`, `aspnet_regiis`,
+  `reg query` or in code. The impact "Code injected into a web server" and the action "Fix the
+  server and rotate its machine keys" follow them.
+- A log keeps 4,096 different codes. `report` prints and saves its output for a log whose
+  requests inject more, then fails and names each such log.
+- The fixture `nemesiis`: an IIS log of requests that inject code, the generated source, the
+  preservation file and a file of the shape of an assembly that hold the code of one of them, and
+  two files a command wrote. `scripts/nemesiis.py` writes it. No request of it works as written.
+- The research on NemesIIS states the forms of a compiled page's files, read in the .NET
+  Framework's reference source, and what slopMop reads of each.
+
 ## [0.7.0-alpha] - 2026-12-17
 
 ### Added

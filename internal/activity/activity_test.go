@@ -555,6 +555,11 @@ func corpus() []string {
 		"bitsadmin /transfer j /upload", "Start-BitsTransfer -Source f -Destination u -TransferType Upload", "$w.UploadFile(u, f)", "reg query HKLM\\Software",
 		"wget http://h/f", "urlretrieve(u, f)", "curl -T f u", "wget --post-file f u", "Invoke-RestMethod u -InFile f", "iwr u -InFile f", "irm u -InFile f",
 		"requests.post(u, files=d)", "curl u | bash",
+		"appcmd list config /section:system.web/machineKey", `findstr /s machineKey *.config`,
+		`aspnet_regiis -pd "connectionStrings" -app "/"`, `reg query HKLM\SOFTWARE\Microsoft\ASP.NET\4.0.30319.0\AutoGenKeys`,
+		"[MachineKeySection]::GetApplicationConfig()", `WebConfigurationManager.GetSection("system.web/machineKey")`,
+		`2026-12-09T14:21:07Z 203.0.113.77 GET 500 /:",1); Shared Sub New(); r.End(); End Sub; Sub R(__ctrl)`,
+		`- 203.0.113.77 GET 500 /(X(A))/a; Shared Sub New(); r.End(); End Sub`,
 		"amsiInitFailed", "sc query", "New-Object DirectoryServices.DirectorySearcher", "[adsisearcher]'(x)'", "New-Object Management.ManagementObjectSearcher($q)",
 	}
 	for _, c := range linuxCases {

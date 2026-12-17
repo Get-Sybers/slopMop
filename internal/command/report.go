@@ -43,6 +43,10 @@ const (
 // that were read, and names every volume of the image.
 const volumesRead = "volumes"
 
+// injectedCodes is the row of the summary that counts the codes that
+// requests inject and files hold; a run that read none has no such row.
+const injectedCodes = "injected"
+
 type metric struct {
 	name  string
 	value int
@@ -592,6 +596,20 @@ func listMetrics(a analysis) []metric {
 	slices.SortFunc(tools, func(x, y string) int { return strings.Compare(strings.ToLower(x), strings.ToLower(y)) })
 	for _, name := range tools {
 		metrics = append(metrics, metric{name: "tools " + name, value: known[name]})
+	}
+	// A run that read injected code counts the codes and the requests that carry them.
+	codes, carrying := map[string]bool{}, 0
+	for _, s := range a.timeline.Steps {
+		for _, in := range s.Injections {
+			codes[in.Form+"\x00"+in.Code] = true
+			carrying += in.Requests.Count
+		}
+		for _, h := range s.Holds {
+			codes[h.Form+"\x00"+h.Code] = true
+		}
+	}
+	if len(codes) > 0 {
+		metrics = append(metrics, metric{name: injectedCodes, value: len(codes), detail: "codes, in " + plural(carrying, "request") + " of web-server logs"})
 	}
 	aimed := make([]string, len(a.targeted))
 	for i, t := range a.targeted {
