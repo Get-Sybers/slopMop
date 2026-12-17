@@ -263,7 +263,7 @@ func readFile(f evidence.File, text string, script *parse.Script, tables Tables)
 		}
 		for _, c := range codes {
 			all, tools, _ := started(c.Commands, 0, &p)
-			r.holds = append(r.holds, Held{Form: c.Form, Code: c.Text, Commands: all, Takes: c.Takes, Tools: tools, Page: c.Page})
+			r.holds = append(r.holds, Held{Form: c.Form, Code: c.Text, Commands: all, Fed: c.Fed, Takes: c.Takes, Tools: tools, Page: c.Page})
 		}
 		if len(p.Commands) > 0 {
 			r.parsed = &p

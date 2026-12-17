@@ -404,12 +404,11 @@ func (w reportRun) injected() render.Group {
 			detail = append(detail, render.Detail{Label: "refused", Text: strconv.Itoa(f.refused) + " of " + plural(f.requests, "request") +
 				", by HTTP.sys before the server read them: " + strings.Join(f.reasons, ", ")})
 		}
-		runs := f.named[w.pipe.entities.byLabel[labelCommand]]
 		for _, line := range []struct {
 			label string
 			items []string
 		}{
-			{"runs", runs[:len(runs)-len(f.reads)]}, {"reads", f.reads},
+			{"runs", f.runs}, {"fed by", f.fed}, {"reads", f.reads},
 			{"sent by", f.named[w.pipe.entities.byLabel[labelClient]]},
 			{"page", f.pages}, {"held in", f.held}, {"wrote", f.wrote}, {"read back", cites(f.readBack)},
 			{"what", f.lines()},

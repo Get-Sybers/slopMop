@@ -20,9 +20,10 @@ type Injection struct {
 	Form string
 	// Code is the code made readable; it is empty where it is not read.
 	Code string
-	// Commands are the command lines the code starts, and Takes the fields
-	// of the request it reads: what it does with one is in no log.
-	Commands, Takes []string
+	// Commands are the command lines the code starts, as far as it writes
+	// them, Fed where each line it does not write comes from, and Takes the
+	// fields of the request it reads: what a request sent in one is in no log.
+	Commands, Fed, Takes []string
 	// Tools are the commands those lines run, each once.
 	Tools []string
 	// Pages are the pages the requests have the server compile, Clients who
@@ -44,9 +45,9 @@ type Injection struct {
 // Held is injected code a file that is no log holds: a page the server
 // compiled keeps the path it was compiled for, and the code with it.
 type Held struct {
-	Form, Code             string
-	Commands, Takes, Tools []string
-	Page                   string
+	Form, Code                  string
+	Commands, Fed, Takes, Tools []string
+	Page                        string
 }
 
 // The most that is kept of the code of one file: evidence is hostile.
@@ -79,9 +80,25 @@ type carried struct {
 	refused       bool
 }
 
-// key tells one injected code from another.
+// CodeKey tells one injected code from another.
+func CodeKey(form, code string) string {
+	return form + "\x00" + code
+}
+
 func key(c injection.Code) string {
-	return c.Form + "\x00" + c.Text
+	return CodeKey(c.Form, c.Text)
+}
+
+// names returns the paths and the file names a code holds: those of the
+// command lines it starts and those of its string literals.
+func names(c injection.Code) []string {
+	lines := slices.Clone(c.Commands)
+	for i, part := range strings.Split(c.Text, `"`) {
+		if i%2 == 1 && part != "" {
+			lines = append(lines, part)
+		}
+	}
+	return namedBy(lines)
 }
 
 // Running returns when the requests of a log inject code that starts a command.
@@ -194,7 +211,7 @@ func hold(f evidence.File, text string, t injection.Table) (string, []injection.
 	if text == "" {
 		var readable []string
 		for _, s := range f.Strings {
-			if c, plus, ok := quoted(s, t); ok {
+			if c, plus, ok := t.ReadQuoted(s); ok {
 				take(c)
 				readable = append(readable, t.Readable(s, plus))
 			}
@@ -207,7 +224,7 @@ func hold(f evidence.File, text string, t injection.Table) (string, []injection.
 	var b strings.Builder
 	for rest := text; rest != ""; {
 		line, after, ended := strings.Cut(rest, "\n")
-		if c, plus, ok := quoted(line, t); ok {
+		if c, plus, ok := t.ReadQuoted(line); ok {
 			take(c)
 			line = t.Readable(line, plus)
 		}
@@ -246,25 +263,13 @@ func readLog(path string, log *weblog.Log, tables Tables) ([]activity.Hit, []int
 	return hits, slices.Compact(lines)
 }
 
-// quoted reads the code a line of a file holds. A line that quotes a request
-// as a W3C log writes it has "+" for each space: where the code is read only
-// so, plus says so.
-func quoted(line string, t injection.Table) (code injection.Code, plus, ok bool) {
-	if code, ok = t.Read(line, false); !ok || code.Text != "" {
-		return code, false, ok
-	}
-	if logged, read := t.Read(line, true); read && logged.Text != "" {
-		return logged, true, true
-	}
-	return code, false, true
-}
-
 // inject gives the step of a log the code its requests inject, each code
 // once with the requests that carry it, and dates the commands it starts.
 func (s *Step) inject(r *reading, tactics func(tool string) []string) {
 	for _, c := range r.codes {
 		s.Injections = append(s.Injections, Injection{
-			Form: c.code.Form, Code: c.code.Text, Commands: c.code.Commands, Takes: c.code.Takes, Tools: c.tools, Pages: c.pages,
+			Form: c.code.Form, Code: c.code.Text, Commands: c.code.Commands, Fed: c.code.Fed, Takes: c.code.Takes,
+			Tools: c.tools, Pages: c.pages,
 		})
 	}
 	for _, c := range r.carried {
@@ -330,13 +335,13 @@ type bound struct {
 	byName  map[string]*links
 }
 
-// bind finds the files that hold injected code and marks each file a
-// command of injected code names: a request for it is then one that uses it.
+// bind finds the files that hold injected code and marks each file that
+// injected code names: a request for it is then one that uses it.
 func bind(steps []Step, read []reading, byName map[string]*links) bound {
 	b := bound{holders: map[string][]int{}, byName: byName}
 	for i, s := range steps {
 		for _, h := range s.Holds {
-			k := h.Form + "\x00" + h.Code
+			k := CodeKey(h.Form, h.Code)
 			b.holders[k] = append(b.holders[k], i)
 		}
 	}
@@ -345,7 +350,7 @@ func bind(steps []Step, read []reading, byName map[string]*links) bound {
 			if !c.reached {
 				continue
 			}
-			for _, name := range namedBy(c.code.Commands) {
+			for _, name := range names(c.code) {
 				if at, of := fit(name, byName); at >= 0 {
 					of.marked = true
 					for n := range of.files {
@@ -407,13 +412,13 @@ func fit(name string, byName map[string]*links) (int, *links) {
 
 // uses returns the steps of the files a request that injects a code uses
 // beside those its path names: each file that holds the same code, and each
-// file a command of the code names.
+// file the code names.
 func (b bound) uses(c sent) []int {
 	if !c.reached {
 		return nil
 	}
 	steps := slices.Clone(b.holders[key(c.code)])
-	for _, name := range namedBy(c.code.Commands) {
+	for _, name := range names(c.code) {
 		if at, _ := fit(name, b.byName); at >= 0 && !slices.Contains(steps, at) {
 			steps = append(steps, at)
 		}
@@ -427,7 +432,7 @@ func (b bound) settle(steps []Step, i int, codes []sent) {
 	s := &steps[i]
 	at := map[string]int{}
 	for n, in := range s.Injections {
-		at[in.Form+"\x00"+in.Code] = n
+		at[CodeKey(in.Form, in.Code)] = n
 	}
 	for _, c := range codes {
 		n, known := at[key(c.code)]

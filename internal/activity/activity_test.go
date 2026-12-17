@@ -558,9 +558,12 @@ func corpus() []string {
 		"appcmd list config /section:system.web/machineKey", `findstr /s machineKey *.config`,
 		`aspnet_regiis -pd "connectionStrings" -app "/"`, `reg query HKLM\SOFTWARE\Microsoft\ASP.NET\4.0.30319.0\AutoGenKeys`,
 		"[MachineKeySection]::GetApplicationConfig()", `WebConfigurationManager.GetSection("system.web/machineKey")`,
-		`2026-12-09T14:21:07Z 203.0.113.77 GET 500 /:",1); Shared Sub New(); r.End(); End Sub; Sub R(__ctrl)`,
+		`2026-12-09T14:21:07Z 203.0.113.77 GET 500 /HNHFea:",1); #If P=0; End Sub; Shared Sub New; r.End; End Sub; Sub R(__ctrl); #Const P=1; #EndIf; '`,
 		`- 203.0.113.77 GET 500 /(X(A))/a; Shared Sub New(); r.End(); End Sub`,
-		"2026-12-09T14:20:58Z 203.0.113.77 GET 400:URL /:\u201d,1)%E2%80%A8Shared+Sub+New()%E2%80%A8r.End()%E2%80%A8End+Sub",
+		"2026-12-09T14:20:58Z 203.0.113.77 GET 400:URL /:%u201d,1)%u2028Shared%20Sub%20New%u2028r.End%u2028End%20Sub",
+		"- 203.0.113.77 GET 400:URL /a%E2%80%9D,1)%E2%80%A8r.End", "- 203.0.113.77 GET 400:URL /t01_%22,1)%0d%0a.txt",
+		"- 203.0.113.77 GET 400:URL /t19_%22%20,%201)%0a.txt", "- 203.0.113.77 GET 400:URL /t07_%u0022,1)%u000a.txt",
+		`Diagnostics.Process.Start("whoami.exe")`, `CreateObject("WScript.Shell").Exec(c)`, `GetType(HttpRuntime).GetField("s_autogenKeys",40)`,
 		"amsiInitFailed", "sc query", "New-Object DirectoryServices.DirectorySearcher", "[adsisearcher]'(x)'", "New-Object Management.ManagementObjectSearcher($q)",
 	}
 	for _, c := range linuxCases {

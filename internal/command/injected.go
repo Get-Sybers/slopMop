@@ -17,14 +17,14 @@ func (p pipeline) listInjected(steps []trace.Step) []*finding {
 	// started keeps what each code starts until it is known whether the server read the code.
 	type started struct{ commands, tools []string }
 	starts := map[*finding]started{}
-	of := func(form, code string, commands, takes, tools []string) *finding {
-		key := form + "\x00" + code
+	of := func(form, code string, commands, fed, takes, tools []string) *finding {
+		key := trace.CodeKey(form, code)
 		f, known := byCode[key]
 		if !known {
 			f = &finding{kind: kindInjected, label: form, code: code, named: map[string][]string{}}
 			starts[f] = started{commands, tools}
-			p.name(f, labelCommand, append(slices.Clone(commands), takes...)...)
-			f.reads = takes
+			p.name(f, labelCommand, slices.Concat(commands, takes, fed)...)
+			f.runs, f.fed, f.reads = commands, fed, takes
 			byCode[key] = f
 			order = append(order, f)
 		}
@@ -32,7 +32,7 @@ func (p pipeline) listInjected(steps []trace.Step) []*finding {
 	}
 	for _, s := range steps {
 		for _, in := range s.Injections {
-			f := of(in.Form, in.Code, in.Commands, in.Takes, in.Tools)
+			f := of(in.Form, in.Code, in.Commands, in.Fed, in.Takes, in.Tools)
 			f.files = appendUnique(f.files, s.File.Path)
 			f.files = appendUnique(f.files, in.Held...)
 			f.pages = appendUnique(f.pages, in.Pages...)
@@ -56,7 +56,7 @@ func (p pipeline) listInjected(steps []trace.Step) []*finding {
 	// where no request of a log carries the code.
 	for _, s := range steps {
 		for _, h := range s.Holds {
-			f := of(h.Form, h.Code, h.Commands, h.Takes, h.Tools)
+			f := of(h.Form, h.Code, h.Commands, h.Fed, h.Takes, h.Tools)
 			f.files = appendUnique(f.files, s.File.Path)
 			f.held = appendUnique(f.held, s.File.Path)
 			f.seen(s.FileTime())

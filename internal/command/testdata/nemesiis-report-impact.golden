@@ -1,20 +1,20 @@
 slopmop report   <folder>
-[x] HIGH - 7 impacts: 4 high, 3 low
+[x] HIGH - 7 impacts: 3 high, 1 medium, 3 low
 [x] high   [!] medium   [i] low
 
 Impact
   [x] Credentials exposed
       Secrets, keys, certificates or stored passwords were read. Treat them as known to the attacker.
       basis  MachineKeyRead
-  [x] Persistence established
-      A way back in was created: a credential, an account, a key, a scheduled job, a service or a start-up entry. Access survives a password reset.
-      basis  ScheduledTaskCreation, Persistence tools
   [x] Code injected into a web server
       Requests to a web server carried code for the server to compile into a page and run as the account of its application pool. Treat the server, and what that account can read or run, as reached. The status of a request does not say whether its code ran: a compiled page that holds the code does.
       basis  CodeInjectionRequest
   [x] Outside hosts contacted
-      Files or commands were fetched from, or a channel was opened to, hosts outside the environment. Affected: 198.51.100.200, 198.51.100.23, 203.0.113.77, 203.0.113.9.
+      Files or commands were fetched from, or a channel was opened to, hosts outside the environment. Affected: 198.51.100.200, 198.51.100.23, 198.51.100.88, 203.0.113.77, 203.0.113.9.
       basis  FileDownload
+  [!] Code run outside normal controls
+      Code was run in ways that avoid application control and leave little on disk.
+      basis  ProcessStart
   [i] Injection attempts refused
       Requests that carry injected code stand in the error log of HTTP.sys with a reason that says HTTP.sys answered them itself. The server read none of them and their code started nothing. They show who tried, when and with what.
       basis  RefusedInjectionRequest
@@ -32,15 +32,12 @@ Remediation   (most urgent first)
   [x] Rotate what was read
       Rotate every secret, key and certificate that was read, and reset the accounts of any host whose credentials were dumped.
       basis  MachineKeyRead
-  [x] Remove persistence
-      Delete the scheduled jobs, services, accounts, keys and start-up entries that were created, and the files they start.
-      basis  ScheduledTaskCreation, Persistence tools
   [x] Block and hunt the infrastructure
       Block the addresses and domains in the findings, and search proxy, DNS and firewall logs for other hosts that reached them.
       basis  FileDownload
   [!] Find the delivered files
       Collect the files that were downloaded, dropped or loaded, hash them, and search every host for the same hashes.
-      basis  FileDownload
+      basis  FileDownload, ProcessStart
   [i] Follow the clients of the refused attempts
       Look for the clients and the code of the refused attempts in the access log of the server and among the pages it compiled: an attempt HTTP.sys refused is often followed by one it let through.
       basis  RefusedInjectionRequest
@@ -48,6 +45,6 @@ Remediation   (most urgent first)
       Use what was listed to predict targets: check those identities, vaults and hosts for later activity.
       basis  RegistryQuery, BackupSoftwareDiscovery, Discovery tools, exposed ip
 
-[x] HIGH - 7 impacts: 4 high, 3 low
+[x] HIGH - 7 impacts: 3 high, 1 medium, 3 low
 -> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json
 -> one section: slopmop -inputdir <folder> report impact
