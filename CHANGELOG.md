@@ -6,11 +6,25 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- `docs/05-Build.md` holds the section `Build` that `README.md` held.
+
 ### Changed
 
-- `README.md` opens with what slopMop is and why it exists, and sets out in the sections
-  `What it tells you`, `How it differs` and `What it reads` the questions a report answers, how
-  the tool differs and the evidence it reads.
+- `README.md` opens with what slopMop is, and sets out in the sections `Offered outputs` and
+  `Currently traced` the questions a report answers and the evidence it reads.
+- `README.md` lists its documents under the banner, among them the research folder of ARTEX, of
+  Cairn, of Decepticon and of NemesIIS. It says in `Why slopMop` where the research is, and
+  names what is covered under `AI Harnesses and campaigns covered`.
+- The section `Use` of `README.md` is `Quick start`. It shows two commands, one that reads a
+  folder of an image and one that reads a folder, each with `-start` and `-outdir`, and a
+  picture of the HTML report, `docs/report-html.png`, where it showed the printed report.
+
+### Removed
+
+- `README.md` holds no table of the sections of the report and none of the commands. The command
+  grammar holds both.
 
 ## [0.7.0] - 2026-12-17
 
