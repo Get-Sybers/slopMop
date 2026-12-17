@@ -47,6 +47,7 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | a known tool, the addresses that sign it, the user agent it sends by default, or a name a protocol writes as an address | `internal/tooling/tools.json` |
 | how a framework writes an intent identifier, or where a path names one | `internal/intent/paths.json` |
 | how a script reads a field of a request by its name | `internal/vars/fields.json` |
+| how a request injects code into a page a server compiles, how that code is written, or how it starts a program | `internal/injection/injections.json` |
 | a role, its extensions or shebang patterns | `internal/inventory/roles.json` |
 | the grammar or an error message | `internal/cli` and [docs/01-Command-Grammar.md](docs/01-Command-Grammar.md) |
 | how a value prints | `internal/render` and [docs/02-Output-Schema.md](docs/02-Output-Schema.md) |
@@ -54,7 +55,9 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | how an image and its volumes are read | `internal/volume` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | how a web-server log is read | `internal/weblog` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | how a request is tied to the files it uses, or dated | `internal/trace/asked.go` and [docs/03-Architecture.md](docs/03-Architecture.md) |
+| how injected code is tied to the files that hold it and the files its commands write | `internal/trace/injected.go` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | an image fixture | `scripts/image.sh`, then `make golden-update` |
+| the fixture `nemesiis` | `scripts/nemesiis.py`, then `make golden-update` |
 | a golden file | `make golden-update`, then read the diff |
 | a linter or Go version | `.pre-commit-config.yaml`, `go.mod` |
 | a research document | read [docs/research/research-rules.md](docs/research/research-rules.md) in full, then the `trace-back.md` of the framework's folder |

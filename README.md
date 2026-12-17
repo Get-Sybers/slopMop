@@ -17,6 +17,13 @@ slopmop reads that log by its requests, dates what they show by the time the log
 ties a request to the file among the evidence it asks for, with the variables it sets that the
 file reads.
 
+A campaign that exploits CVE-2026-142748 (NemesIIS) has an IIS server compile code that a request
+carries in its path. Of such a campaign the folder holds the IIS log and what the compilation
+left under `Temporary ASP.NET Files`. slopmop reads the code of each request and the commands it
+starts, lists each code once with the requests that carry it, and ties it to the generated
+source, the preservation file and the assembly that hold the same code, and to the file a
+command wrote and the request that read it back.
+
 ## Build
 
 The module needs Go 1.27.5; the `go` command fetches that toolchain when the installed one is older.
@@ -72,7 +79,7 @@ hold all of them.
 | `summary` | the counts |
 | `tactics` | each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers, the files that show it and the intents those files are of |
 | `timeline` | what was done, in order of time, as a line of blocks: one for each intent `i<number>`, with the frameworks whose form its identifier has, or for each period of files, and of requests of a web-server log, that show the same tactics where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it, and the requests of the logs that use its files |
-| `findings` | each activity, most severe first, with the lines that show it, and each known tool the files hold the addresses of or a web-server log holds the requests of: attack tooling, or grey tooling that administrators use too |
+| `findings` | each activity, most severe first, with the lines that show it, each known tool the files hold the addresses of or a web-server log holds the requests of: attack tooling, or grey tooling that administrators use too; and each code that requests inject into a page the server compiles, in the order it was first sent, with the commands it starts, who sent it, the files that hold it and the files its commands wrote |
 | `targeted` | the IP addresses, hostnames and email addresses the scripts name outright, without the hosts of vendors that any script reaches for, whether the attacker knew each beforehand, and what each activity acted on: a task with what it runs, an archive, a file |
 | `exposure` | the passwords and other secrets with whose each is and what it is used against, usernames, email addresses, tenants, SSH keys with their hosts, API keys with their services, applications, cloud resources, devices and IP addresses the files hold, and what is of Microsoft 365 and of Google Cloud; a token or a value in base64 is written decoded |
 | `impact` | what the findings mean, with the exposed accounts and credentials each concerns |
@@ -113,7 +120,7 @@ is.
 | `files.csv` | every file with its whole path, role, size, line count, times, SHA-256 and the known tools it holds the addresses of; a file of an image with its image, its volume and its inode or record |
 | `trace.json` | the timeline |
 | `intents.csv` | the intents: the period, the frameworks whose form the identifier has, the techniques and the files of each |
-| `findings.csv` | the activities, indicators and tactics, each with when it was seen, its lines of evidence and what it names in a column of its kind: addresses, hosts, URLs, shares, accounts, tenants, tasks, files, archives and the rest |
+| `findings.csv` | the activities, indicators, tactics, known tools and injected codes, each with when it was seen, its lines of evidence and what it names in a column of its kind: addresses, hosts, URLs, shares, accounts, tenants, tasks, commands, files, archives and the rest |
 | `findings.json` | the same findings as JSON |
 | `targeted.json` | what the scripts name outright |
 | `exposure.csv` | what the files hold, each value as it stands and, where it is encoded, decoded |
@@ -125,7 +132,7 @@ is.
 | --- | --- |
 | `cmd/slopmop/` | the command: wiring and exit codes |
 | `internal/` | the packages, each described in the [architecture](docs/03-Architecture.md) |
-| `scripts/` | the structural lint, the pinned-linter build, the upgrade, the MITRE catalogue builder and the builder of the image fixtures |
+| `scripts/` | the structural lint, the pinned-linter build, the upgrade, the MITRE catalogue builder and the builders of the image fixtures and of the fixture `nemesiis` |
 | `docs/` | command grammar, output schema, architecture, conformance |
 
 ## Documents

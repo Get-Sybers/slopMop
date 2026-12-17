@@ -3,7 +3,7 @@
 Each format and encoding that carries evidence of this campaign, what it looks like, and
 whether slopMop reads it now. `trace-back.md` ties each artefact back to the action on
 the attacker's side that caused it; open that document first. Checked against the slopMop
-data tables and parsers on 2026-12-16. Vendor claims are verified against the primary
+data tables and parsers on 2026-12-17. Vendor claims are verified against the primary
 pages read in full (see sibling documents); slopMop coverage is stated as present-tense
 fact checked in the files named.
 
@@ -46,16 +46,39 @@ request as `%E2%80%A8` and breaks no line (`weblog.go:228-284,315-321`).
 `roles.json` lists `.log` as an `output` extension. `internal/trace` reads a file that is
 no script and whose text `weblog` recognises by its requests alone, one line for each,
 `time client method status target`, and not as free text, a structured report or for an
-encoded payload (`internal/trace/trace.go:219-227`). Activities and the user agents of
+encoded payload (`internal/trace/trace.go:232-246`). Activities and the user agents of
 known tools are found in those lines. A client one of whose requests shows either is read
 for indicators, and the requests of every other client are read for none
-(`trace.go:395-408`). No activity of `activities.json` and no `agents` text of
-`tools.json` names the NemesIIS exploit request, its WinSxS carrier or the PoC user agent
-`nemesiis-cve-2026-142748-poc`; the `/.../` segments of the exploit path are no `../`
-step, so `PathTraversalRequest` does not read them. Such a request stands in the text of
-the log, and its client and user agent are no indicator unless another request of the
-same client shows something. A log exposes nothing, and its indicators feed neither the
-exposure nor the targets (`docs/03-Architecture.md`, section 13).
+(`trace.go:433-446`). A log exposes nothing, and its indicators feed neither the exposure
+nor the targets (`docs/03-Architecture.md`, section 13).
+
+The exploit request is read for the code it injects (`docs/03-Architecture.md`, section 10,
+"The code a request injects"). `internal/injection/injections.json` gives the form
+`NemesIIS`: a path that holds a line separator and either the opening `/:`, a quotation
+mark and `,1)`, or what stands between `Shared Sub New` and `End Sub`. `trace` writes the
+target of such a request readable, a line separator as `; `, a curly quotation mark as
+`"` and `+` as a space, and reads the line as a line of a script
+(`internal/trace/injected.go`, `carry`). The request shows `CodeInjectionRequest`
+(`activities.json:2057`, T1190), with the page under `Windows/WinSxS` as its subject
+`file`, so its client and its user agent, `nemesiis-cve-2026-142748-poc` where the proof
+of concept sent it, are indicators of the log. The commands the code starts are parsed as
+those of a script: their tools join those of the log and are dated by the request, and
+each code is listed once with the requests that carry it. The `/.../` segments of the path
+are no `../` step, so `PathTraversalRequest` does not read them. No `agents` text of
+`tools.json` names the user agent of the proof of concept as a known tool.
+
+Huntress prints the features a logged path has and no whole line: the path begins `/:`, a
+right curly quotation mark and `,1)`; a space is logged as `+`, as in `Shared+Sub+New`;
+the wrapper ends `Sub+R(__ctrl)`, `#Const+P=1` and `#EndIf`; and `/.../` stands 7 or 8
+times before `Windows/WinSxS/`, a folder that holds `aspnet_webadmin_b03f5f7f11d50a3a` and
+`default.aspx` (reported, Huntress). The artifact `Windows.Detection.NemesIIS` matches the
+same parts and reads the body between `Shared Sub New` and `End Sub` as the payload (read
+in source, `Velocidex/velociraptor-docs` at `ca9e95f`, `NemesIIS.yaml` lines 252--263 and
+1262--1270). No source read prints the code of a request that starts a command, so the
+calls `injections.json` reads a command from are those the artifact's `CommandExec` rule
+names, `Diagnostics.Process`, `ProcessStartInfo`, `WScript.Shell` and `Interaction.Shell`
+(read in source, `NemesIIS.yaml` line 522), written as Visual Basic writes them
+(inferred).
 
 OffSeq emphasises that HTTPERR logs are essential (12 of 19 attempts appeared only in
 HTTPERR in their tests; read in source, OffSeq README). slopMop holds no reader made for
@@ -85,7 +108,10 @@ After one round of URL decoding, the Unicode line separator and quotation mark a
 the query of a request once; an escape that is not two hexadecimal digits stands as
 written. In the query `+` reads as a space and `%2B` as `+`; in the path `+` stands
 (`internal/weblog/weblog.go:228-244,315-326`). In a W3C log `+` reads as a space in
-`cs-username`, `cs(User-Agent)` and `cs(Referer)` (`internal/weblog/w3c.go:94-110`). A
+`cs-username`, `cs(User-Agent)` and `cs(Referer)` (`internal/weblog/w3c.go:94-110`). In
+the path of a request that injects code, `+` reads as a space, and so do `%20` and each
+encoded form of a quotation mark and a line separator that `injections.json` lists, among
+them `%u201C`, `%u2028` and `%22` (`internal/injection/injection.go`, `Readable`). A
 value encoded twice is decoded once, so `%2522` stands as `%22`. Activities are matched on
 the decoded request (`docs/03-Architecture.md`, sections 10 and 11). A percent-escape in
 any other file is not decoded: `parse.Decoded` reads Base64 and encoded PowerShell, and no
@@ -117,8 +143,11 @@ architecture (section 9). It does not decode ViewState blobs: ViewState is base6
 text, so `parse.Decoded` drops it because nearly all of the decoded bytes are not
 printable text.
 
-A web-server log is not read for an encoded payload (`internal/trace/trace.go:219-227`):
+A web-server log is not read for an encoded payload (`internal/trace/trace.go:232-246`):
 a Base64 value in the query of a logged request, such as `c=d2hvYW1p`, stands as written.
+The one exception is a command that injected code starts: it is decoded as a command of a
+script is, and what it holds joins the commands of the code
+(`internal/trace/injected.go`, `started`).
 A request holds its time, client, user, method, path, query, status, user agent and
 referer, and no body (`internal/weblog/weblog.go:33-45`), so a forged ViewState posted in
 the body of a request is in nothing slopMop reads of the log.
@@ -266,22 +295,74 @@ file's tools, and the text is searched for activities and indicators (architectu
 section 9). The `EncodedCommand` indicator type in `indicators.json` matches the
 pattern. A web-server log is not read for an encoded payload: an `-EncodedCommand` in the
 query of a logged request is read for activities as it stands and is not decoded
-(`internal/trace/trace.go:219-227`).
+(`internal/trace/trace.go:232-246`). An `-EncodedCommand` that injected code hands to
+PowerShell is decoded, and the commands it holds are listed with those of the code and
+join the tools of the log (`internal/trace/injected.go`, `started`).
 
 
-## 8. Summary table
+## 8. Compiled pages under `Temporary ASP.NET Files`
+
+**What they are.** ASP.NET compiles a page the first time it is asked for and keeps what the
+compilation made under `Temporary ASP.NET Files`, in a folder for each application. A request
+that injects code has the server compile a page whose path is the path of the request, so the
+files of that compilation hold the injected code (reported, Huntress; read in source,
+`Velocidex/velociraptor-docs` at `ca9e95f`, `NemesIIS.yaml` lines 434--437 and 553--677).
+Huntress names the generated `.vb` source and the assembly `App_Web_*.dll`, and reports that
+the generated file is deleted after the compilation, which Sysmon event 23 records (reported,
+Huntress). The artifact reads `.vb`, `.dll`, `.cmdline`, `.rsp`, `.out`, `.err` and
+`.compiled` files there (read in source, `NemesIIS.yaml` line 382).
+
+**What they look like.** Each form is fixed by the .NET Framework's own source
+(`microsoft/referencesource` at `ec9fa9a`; read in source).
+
+| File | Holds the path | Where in the source |
+|---|---|---|
+| Generated source, `App_Web_<page>.<hash>.<token>.<n>.vb` | In a line pragma, `#ExternalSource("<path>",<line>)`, written without escaping | `System/compmod/microsoft/visualbasic/VBCodeProvider.cs:1694-1701`; the name in `System.Web/Compilation/AssemblyBuilder.cs:408-417` |
+| Preservation file, `<page>.<hash>.compiled` | As the attribute `virtualPath` of the element `preserve`, and as the `name` of each `filedep`; the attribute `assembly` names the assembly | `System.Web/Compilation/PreservationFileWriter.cs:45-53,96-100`, `BuildResult.cs:578`, `BuildResultCache.cs:387` |
+| Assembly, `App_Web_<page>.<hash>.<token>.dll` | As a user string, UTF-16: the constructor of the page sets `AppRelativeVirtualPath` to the path | `System.Web/Compilation/TemplateControlCodeDomTreeGenerator.cs:62-75`; the name, made from the path of the page and a random token, in `BuildManager.cs:46-49,1699-1702` |
+
+The rule `EXPL_NemesIIS_CVE_2026_142748_VB_Injection_Dec26`, which the artifact carries,
+matches the assembly by that user string: a curly or full-width quotation mark, `,`, up to
+six characters, `)` and a line or paragraph separator, as UTF-16 (read in source,
+`NemesIIS.yaml` lines 630--659). The artifact reads a preservation file for a path that
+holds `Shared Sub New`, `R(__ctrl)`, a curly quotation mark or a line separator, raw or as
+the entity `&#x2028;` (read in source, `NemesIIS.yaml` lines 434--437).
+
+**slopMop coverage.** A file that is no log and no script is read for the code it holds
+(`docs/03-Architecture.md`, section 10, "The code a request injects").
+
+- The generated source is text: the line that holds the code is read with the code
+  readable, and keeps its number (`internal/trace/injected.go`, `hold`).
+- `formats.json` lists `.compiled` as XML, so a preservation file is read by its values,
+  with its entities decoded.
+- The assembly is a binary, and its text is not kept. `inventory` reads from a binary of
+  4 MiB or less the UTF-16 strings that hold `)` and a line separator, a user string of an
+  assembly by its length (`internal/inventory/strings.go`), and `trace` reads the code from
+  them.
+- The commands the code starts join the tools of the file, at the time of the file, and the
+  requests of the logs that carry the same code are tied to the file: `asked`, `asked_from`,
+  `asked_to` and `requests` of its row in `trace.json`. The code is one row of the findings,
+  with the log and each such file among its `files`.
+- `.cmdline`, `.out` and `.err` files are read as the text they are; no table reads the
+  command line of a compiler from one.
+- slopMop reads no time from a file but the time of the file, so a compilation is dated by
+  the files it left and by the requests tied to them, and by no record of a sensor.
+
+
+## 9. Summary table
 
 | Format / encoding | Example in this campaign | slopMop reads it now | File checked |
 |---|---|---|---|
-| IIS W3C access logs (`.log`) | `cs-uri-stem` with injected Unicode path | Yes, by their requests: the fields `#Fields:` names, path and query decoded once; `sc-bytes`, `time-taken` and the other fields not read | `internal/weblog/w3c.go`, `internal/trace/trace.go` |
-| URL-encoded path/query | `%E2%80%A8` in `cs-uri-stem` | In a web-server log, yes, decoded once; in any other file, no | `internal/weblog/weblog.go`; `internal/parse/`: no `QueryUnescape` |
+| IIS W3C access logs (`.log`) | `cs-uri-stem` with injected Unicode path | Yes, by their requests: the fields `#Fields:` names, path and query decoded once; `sc-bytes`, `time-taken` and the other fields not read. The code a request injects is read, with the commands it starts | `internal/weblog/w3c.go`, `internal/trace/trace.go`, `internal/trace/injected.go`, `internal/injection/injections.json` |
+| Generated source, preservation file and assembly of a compiled page | `#ExternalSource("<path>",1)`, `virtualPath="<path>"`, a user string of `App_Web_*.dll` | Yes: the code the path holds, with the commands it starts, tied to the requests that carry the same code | `internal/trace/injected.go`, `internal/inventory/strings.go`, `formats.json` |
+| URL-encoded path/query | `%E2%80%A8` in `cs-uri-stem` | In a web-server log, yes, decoded once; in the path of a request that injects code, `+`, `%20`, `%22` and the `%u` forms too; in any other file, no | `internal/weblog/weblog.go`, `internal/injection/injection.go`; `internal/parse/`: no `QueryUnescape` |
 | Base64 in scripts | `-EncodedCommand`, `FromBase64String`, piped `base64 -d` | Yes | `internal/parse/decode.go` |
 | ViewState blobs (base64 of .NET serialised objects) | `__VIEWSTATE=/wEPDwUK...` | No (dropped: not printable text; a web-server log is read for no encoded payload, and a request holds no body) | `internal/parse/decode.go`, `internal/trace/trace.go`, `internal/weblog/weblog.go` |
 | .NET binary serialisation (`BinaryFormatter`, `ObjectStateFormatter`) | Gadget type names in deserialised ViewState | No | `formats.json`: no entry |
 | Windows Event XML export | `<EventData><Data Name="CommandLine">...</Data></EventData>` | Its text values, yes; the `CommandLine` data value is text, not a command, since the name stands in the `Name` attribute | `formats.json`, `internal/structured/xml.go` |
 | Windows Event binary (`.evtx`) | Binary event log | No (read as a binary) | `formats.json`: no `.evtx` entry |
 | `web.config` XML (`.config`) | `<machineKey validationKey="..." />` | Partially: suffixes `machinekey`, `validationkey`, `decryptionkey` match on plain-text lines; `.config` is not parsed as XML | `formats.json` (no `.config`); `exposures.json` (suffixes present) |
-| PowerShell `-EncodedCommand` | `powershell.exe -EncodedCommand <base64>` | Yes | `internal/parse/decode.go` |
+| PowerShell `-EncodedCommand` | `powershell.exe -EncodedCommand <base64>` | Yes; in a web-server log, where injected code hands it to PowerShell | `internal/parse/decode.go`, `internal/trace/injected.go` |
 | Sysmon XML (`.xml`) | Process creation events with command lines | Its text values, yes; a command only under an element or an attribute whose name is a command field, which the `Data Name="CommandLine"` form is not | `formats.json`, `internal/structured/xml.go` |
 | HTTPERR logs | Plain text, space-separated | No reader made for them: `cs-uri` and `s-reason` are not read | `internal/weblog/w3c.go` |
 | `appcmd` output | Plain text | Yes (read as plain text) | — |
@@ -291,28 +372,31 @@ query of a logged request is read for activities as it stands and is not decoded
 
 | Activity | In `activities.json` | Standing |
 |---|---|---|
-| Web shell drop (`.aspx` file write to web root) | `WebShellUpload`, `WebShellCommand` and `WebShellPolyglot` (T1505.003) read PHP: `move_uploaded_file`, `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_SERVER['HTTP_...']`, `<?php` | `activities.json` has them at lines 1898, 1912 and 1928; no pattern reads an `.aspx` web shell, such as `eval(Request.Item[...])`, or a command that writes one to a web root (checked: no pattern holds `aspx` or `Request.Item`) |
-| Command handed to a web shell in a logged request | A command a parameter carries shows the activity it is, as in a script | `docs/03-Architecture.md` section 11: `reg query` in a query shows `RegistryQuery`, and `certutil -urlcache` `FileDownload`; a command of `tactics.json` named in a request, such as `whoami`, is no tool of the log (checked) |
-| `appcmd` configuration read | No pattern for `appcmd` | `activities.json` holds no pattern for `appcmd` (checked) |
+| Exploit request | `CodeInjectionRequest` (T1190) reads a request whose target, written readable, holds the opening of an injection or a constructor after a line break | `activities.json` has `CodeInjectionRequest` at line 2057 (checked) |
+| Command that injected code starts | The command is parsed as a command of a script: its tools are those of the log, and the activity it is shows on the line of the request | `docs/03-Architecture.md` section 10: `whoami` in injected code is a tool of the log, dated by the request, `reg query` shows `RegistryQuery` and `certutil -urlcache` `FileDownload` (checked in the fixture `nemesiis`) |
+| Web shell drop (`.aspx` file write to web root) | `WebShellUpload`, `WebShellCommand` and `WebShellPolyglot` (T1505.003) read PHP: `move_uploaded_file`, `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_SERVER['HTTP_...']`, `<?php` | `activities.json` has them at lines 1915, 1929 and 1945; no pattern reads an `.aspx` web shell, such as `eval(Request.Item[...])`, or a command that writes one to a web root (checked: no pattern holds `aspx` or `Request.Item`) |
+| Command handed to a web shell in a logged request | A command a parameter carries shows the activity it is, as in a script | `docs/03-Architecture.md` section 11: `reg query` in a query shows `RegistryQuery`, and `certutil -urlcache` `FileDownload`; a command of `tactics.json` named in the query of a request, such as `whoami`, is no tool of the log (checked) |
+| `appcmd` configuration read | `MachineKeyRead` (T1552.001, T1552.002) reads `appcmd` handed `machineKey` | `activities.json` has `MachineKeyRead` at line 729; `appcmd list vdir` shows nothing (checked) |
 | IIS native module install | No pattern for `<add name="..." />` in `<modules>` | `activities.json` holds no pattern for IIS module installation (checked) |
-| Machine-key read from registry | `RegistryQuery` activity matches `reg query` commands | `activities.json` has `RegistryQuery` (T1012) at line 496 (checked) |
-| Machine-key read from config file | `CredentialFileRead` matches reads of cloud credential files but not `web.config` or `machine.config` | `activities.json` has `CredentialFileRead` (T1552.001) at line 713; its patterns match `.aws/credentials`, `.config/gcloud/`, `.azure/`, `.kube/config`, `.docker/config.json`, `.netrc`, `.git-credentials`, `.pgpass` — not `web.config` or `machine.config` (checked) |
-| `findstr` for machineKey | No pattern for `findstr` in this context | `activities.json` holds no pattern matching `findstr` with `machineKey` arguments (checked) |
-| `aspnet_regiis -pd` | No pattern | `activities.json` holds no pattern for `aspnet_regiis` (checked) |
+| Machine-key read from registry | `RegistryQuery` matches `reg query` commands, and `MachineKeyRead` a `reg query` of a key that holds `AutoGenKey` | `activities.json` has `RegistryQuery` (T1012) at line 496 and `MachineKeyRead` at line 729 (checked) |
+| Machine-key read from config file | `CredentialFileRead` matches reads of cloud credential files but not `web.config` or `machine.config`; `MachineKeyRead` matches a search of files for `machineKey`, `validationKey` or `decryptionKey` | `activities.json` has `CredentialFileRead` (T1552.001) at line 713; its patterns match `.aws/credentials`, `.config/gcloud/`, `.azure/`, `.kube/config`, `.docker/config.json`, `.netrc`, `.git-credentials`, `.pgpass` — not `web.config` or `machine.config` (checked) |
+| `findstr` for machineKey | `MachineKeyRead` reads `findstr`, `find` or `Select-String` handed `machineKey`, `validationKey` or `decryptionKey` | `activities.json`, line 729 (checked) |
+| `aspnet_regiis -pd` | `MachineKeyRead` reads `aspnet_regiis` with `-pd` or `-pdf` | `activities.json`, line 729 (checked) |
+| Machine-key read in injected code | `MachineKeyRead` reads `MachineKeySection`, `ValidationKeyInternal`, `DecryptionKeyInternal` and `GetSection("system.web/machineKey")` | `activities.json`, line 729 (checked) |
 | `certutil` download | `FileDownload` activity matches `certutil` with `-urlcache` or `-verifyctl` flags | `activities.json` has `FileDownload` (T1105) at line 261 (checked) |
 | MSBuild code execution | `SignedBinaryProxyExecution` matches `msbuild.exe` with `.xml`, `.csproj`, etc. | `activities.json` has `SignedBinaryProxyExecution` (T1218, T1127) at line 387 (checked) |
 | Scheduled task creation | `ScheduledTaskCreation` matches `schtasks /create` and PowerShell equivalents | `activities.json` has `ScheduledTaskCreation` (T1053.005) at line 424 (checked) |
-| `RuntimeCompilation` | Matches `Add-Type` with `-TypeDefinition`, `-MemberDefinition`, `-Path` or `-LiteralPath`, `vbc`, `csc` or `jsc` with an `out:`, `target:` or `t:` option after `-` or `/`, and `CSharpCodeProvider`, `VBCodeProvider` and `CompileAssemblyFrom...` | `activities.json` has `RuntimeCompilation` (T1027.004) at line 347 (checked) — but ASP.NET's internal compilation of injected code does not necessarily use those flags, so this may not match the compilation triggered by exploitation |
+| `RuntimeCompilation` | Matches `Add-Type` with `-TypeDefinition`, `-MemberDefinition`, `-Path` or `-LiteralPath`, `vbc`, `csc` or `jsc` with an `out:`, `target:` or `t:` option after `-` or `/`, and `CSharpCodeProvider`, `VBCodeProvider` and `CompileAssemblyFrom...` | `activities.json` has `RuntimeCompilation` (T1027.004) at line 347 (checked). The compilation a request causes runs no command of a script, so it shows no such activity: it is traced by the files it left, section 8 |
 
 ### MITRE ATT&CK technique coverage
 
 `tactics.json` holds no T1190 (Exploit Public-Facing Application). `activities.json`
-files `PathTraversalRequest` (line 2009) and `SqlInjectionRequest` (line 2024) under
-`InitialAccess` with T1190; both read the requests of a web-server log, and neither reads
-the NemesIIS exploit request. `tactics.json` holds Reconnaissance (`TA0043`), whose
-tools are scanners of the web under T1595.002 and T1595.003, and `WordlistScan`
-(T1595.003, line 1995) reads one client answered 404 at thirty paths or more within
-ten minutes of the clock. T1505.003 (Web Shell) is in `activities.json` with the three
+files `PathTraversalRequest` (line 2026), `SqlInjectionRequest` (line 2041) and
+`CodeInjectionRequest` (line 2057) under `InitialAccess` with T1190; all three read the
+requests of a web-server log, and the last reads the NemesIIS exploit request.
+`tactics.json` holds Reconnaissance (`TA0043`), whose tools are scanners of the web under
+T1595.002 and T1595.003, and `WordlistScan` (T1595.003, line 2012) reads one client
+answered 404 at thirty paths or more within ten minutes of the clock. T1505.003 (Web Shell) is in `activities.json` with the three
 web-shell activities of PHP above; T1505.004 (IIS Components) is not (checked).
 
 
@@ -324,6 +408,17 @@ statements are checked against the named files.
 - Whether `weblog` recognises an HTTPERR file as a W3C log: it does where the file opens
   with a `#Fields:` directive naming `cs-method` or `cs-uri-stem`, and no source read
   prints the directive an HTTPERR log opens with.
+- How the code of a request writes the call that starts a command: no source read prints
+  the code of such a request. `injections.json` reads the calls the artifact's
+  `CommandExec` rule names, as Visual Basic writes them (inferred).
+- That the code of a request and the code of the page compiled from it read the same once
+  each is made readable: inferred from the one path being written into the log, the
+  generated source, the preservation file and the assembly. No captured pair of a logged
+  request and its compiled page was read, and Huntress states that its rules for the
+  generated source and the assembly await validation against captured artefacts
+  (reported, Huntress).
+- The line of a request that reads an output file back: Huntress reports that the file
+  name stands in the path of a GET request and prints no such line (reported, Huntress).
 
 
 ## Sources
@@ -331,5 +426,9 @@ statements are checked against the named files.
 Coverage of slopMop is stated as present-tense fact checked in the files named. Campaign
 evidence formats are from the vendor reports cited in `vulnerability.md` and
 `campaign.md` (Sophos, Huntress, eSentire, Infrawatch, CSA, Microsoft, OffSeq,
-BLuef0x27 — all read in full). The HTTPERR field `cs-uri` is from `NemesIIS.yaml` of
-`Velocidex/velociraptor-docs` at `ca9e95f`, recorded in `velociraptor.md`.
+BLuef0x27 — all read in full). The HTTPERR field `cs-uri`, the expressions that match an
+exploit request and the rules that match a compiled page are from `NemesIIS.yaml` of
+`Velocidex/velociraptor-docs` at `ca9e95f`, recorded in `velociraptor.md`. The forms of
+the generated source, the preservation file and the assembly are from
+`microsoft/referencesource` at `ec9fa9a`, the files and lines named in section 8, read as
+data.

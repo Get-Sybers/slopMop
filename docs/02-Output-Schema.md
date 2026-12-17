@@ -85,10 +85,10 @@ Impact
 
 | Section | Entry | Detail lines |
 | --- | --- | --- |
-| Summary | a count and its breakdown, `tools` with the names of the known tools; with a window of time, the row `left out`: the files outside it and what the window left out, and the row `requests left out`: the requests of web-server logs outside it; with an image, the row `volumes`: the volumes that were read, and each volume of the image with its file system or with why it was not read | none |
+| Summary | a count and its breakdown, `tools` with the names of the known tools; where requests inject code or files hold it, the row `injected`: the different codes and the requests of web-server logs that carry them; with a window of time, the row `left out`: the files outside it and what the window left out, and the row `requests left out`: the requests of web-server logs outside it; with an image, the row `volumes`: the volumes that were read, and each volume of the image with its file system or with why it was not read | none |
 | Tactics | tactic, its ATT&CK and ATLAS identifiers, the files that show it | `intents`: the intents of those files, every one, in the order of the timeline |
 | Timeline | a block for each intent, or for each period where no file names an intent: the intent and the frameworks whose form its identifier has, or the tactics of the period, and when it ran | a row for each ATT&CK technique of its files, which an activity or a command shows: the technique, the tactic it is of and the ATLAS technique it infers, each by its identifier and its name; a row for the tools of a tactic that no technique is named for; that no technique was identified, where none was; `watchlist`: the matches of its files |
-| Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it or the logs whose requests carry its user agent, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, the addresses a binary holds and the requests it sent |
+| Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it or the logs whose requests carry its user agent, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK. Then the group `injected`: each code that requests inject and files hold, in the order it was first sent: the form of the injection, how many requests carry it, or how many files hold it where no request does, from when until when, and the tactics and techniques of what it starts and shows | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, the addresses a binary holds and the requests it sent. For injected code: `code`, the code made readable and cut to 200 bytes; `runs`, the command lines it starts; `reads`, the fields of the request it reads; `sent by`, the clients; `page`, the pages it has the server compile; `held in`, the files that hold it; `wrote`, the files among the evidence that its commands write; `read back`, the requests for those files that do not carry the code; `what`, the requests that carry it |
 | Targeted, a group per kind | the value, for an address whether it is private or public, whether it is prior or discovered, the places in the scripts | `from`: the output that held a discovered value first; `what`: the script lines that name it |
 | Targeted, a group per thing the activities acted on | the thing, such as a task, an archive or a file, and the activities that acted on it; a task also with what it runs; a resource after the activities that acted on it | `what`: the lines that act on it |
 | Exposure, a group per kind, then one per service that has a group of its own | the value; where the evidence says so, what the value is, whose it is and what it is for; whether it was collected or used; the places. A password or another secret is listed by what it is first: what, collected or used, the value, the places | none |
@@ -226,6 +226,7 @@ that holds every line it omits, because the screen and the saved report share on
 | the files of an entry | the first 3: `a.sh, b.sh, c.sh and 4 more` |
 | the periods of the timeline, where it is of periods | the first 20 and the last 20, with the number left out between them |
 | each kind of target and of exposure | the first 40 |
+| the codes of the group `injected` | the first 40, in the order of time |
 | the lines of evidence of a finding or a target | the first 3 |
 | the exposed accounts and credentials of an impact, an action or a mitigation | the first 40 of each kind |
 | what one credential is used against | the first 4 |
@@ -459,11 +460,11 @@ A web-server log takes no time from its file: it stands at the time of its first
 | `role` | `script`, `output` or `other` |
 | `time` | the file-name timestamp read as UTC, or else the modified time, or the creation time of a file that was brought to a volume of an image, as one ISO-8601 instant to the second; the file name's own token stays in the `file` class `name_time`. Of a web-server log, the time of its first request, as the log gives it, and `null` where its requests give none |
 | `intent` | the intent the file belongs to, such as `i1042`; `null` when its path names none |
-| `tools` | the commands the file runs or records; an output that holds the addresses that sign a known tool records that the tool ran, and holds its command, and so does a log whose requests carry the user agent of one |
+| `tools` | the commands the file runs or records; an output that holds the addresses that sign a known tool records that the tool ran, and holds its command, and so does a log whose requests carry the user agent of one; on a web-server log, also the commands that the code its requests inject starts, and on a file that holds injected code, those that code starts |
 | `tactics` | the tactics of those tools and of the activities |
 | `transforms` | encodings and ciphers applied |
 | `activities` | the activities the file shows, in the order of `activities.json` |
-| `outputs` | the files a script writes |
+| `outputs` | the files a script writes; on a web-server log, the files among the evidence that the commands of injected code write |
 | `asks` | on a web-server log, the files among the evidence that its requests use; `null` otherwise |
 | `asked` | how many requests of the web-server logs use the file; `null` when none does |
 | `asked_from` | the time of the first of those requests, as its log gives it; `null` when none has a time |
@@ -487,12 +488,16 @@ Each request of `requests` is an object.
 - A request uses a file when a name it uses names the file. The names a request uses are its
   path, unless the server answered 404, and each word of a value of its query that is a path or a
   file name with an extension; an address in a value gives the path after its host.
+- A request that injects code uses, beside those, each file that holds the same code, as the
+  generated source, the preservation file and the assembly of a compiled page do, and each file
+  a command of the code names, such as the file its output is redirected to.
 - A name names a file when it ends in the name of the file and the folders before agree as far
   as both go, whatever the case of their letters: `/pub/media/x.php` names
   `var/www/html/pub/media/x.php` and `media/x.php`, and not `srv/other/x.php`. A name that two
   files fit equally names neither.
 - One of the two shows something: the request, by an activity; or the file, by an activity, a
-  known tool, a watchlist match or an intent its path names. The request of a visitor for a file
+  known tool, a watchlist match, injected code it holds, a command of injected code that names
+  it, or an intent its path names. The request of a visitor for a file
   that shows nothing uses none, and the client of a request is no indicator for using a file.
 - The variables a file reads are those `internal/vars/fields.json` finds in its text: of PHP,
   `$_GET['name']` and `$_REQUEST['name']`. The body of a request is no part of a log, so a
@@ -502,24 +507,26 @@ Each request of `requests` is an object.
 
 ### finding
 
-One row per activity, per distinct indicator, per tactic and per known tool.
+One row per activity, per distinct indicator, per tactic, per known tool and per injected code.
 
 | JSON key | Value |
 | --- | --- |
-| `finding` | the activity's name, the indicator's type, the known tool's name, or `tactic` |
-| `severity` | the highest severity among the tactics; `high` for a watchlist match; `medium` at least for a tool made to attack |
-| `tactic` | the tactics of the activity, of the files that hold the indicator, or of the command of the known tool |
+| `finding` | the activity's name, the indicator's type, the known tool's name, `tactic`, or the form of injected code, such as `NemesIIS` |
+| `severity` | the highest severity among the tactics; `high` for a watchlist match; `medium` at least for a tool made to attack and for injected code |
+| `tactic` | the tactics of the activity, of the files that hold the indicator, or of the command of the known tool; on injected code, those of the tools it starts and of the activities its text shows |
 | `indicator` | the indicator's value; `null` on an activity, tactic or tool row |
 | `tool` | on a known tool, `attack` for a tool made to attack and `grey` for one administrators use too; `null` otherwise |
-| `files` | the files that show it |
+| `code` | on injected code, the code made readable, one statement after another, cut to 4 KiB; `null` where the code of an injection is not read, and on any other row |
+| `requests` | on injected code, how many requests of the web-server logs carry it, `0` where only a file holds it; `null` on any other row |
+| `files` | the files that show it; on injected code, the logs whose requests carry it and the files that hold it |
 | `attribution` | the watchlist attributions of an indicator; `null` otherwise |
-| `first` | the time of the earliest file that shows it; where a web-server log shows it, the time of the earliest request that does, and never that of the file of the log; `null` when nothing that shows it has a time |
+| `first` | the time of the earliest file that shows it; where a web-server log shows it, the time of the earliest request that does, and never that of the file of the log; on injected code, the earliest of the requests that carry it and of the files that hold it; `null` when nothing that shows it has a time |
 | `last` | the time of the latest file that shows it, or of the latest such request; `null` when nothing that shows it has a time |
-| `attack` | on an activity, its MITRE ATT&CK techniques; on a tactic, its ATT&CK tactic; on a known tool, its identifier among the software of ATT&CK, where ATT&CK lists it; `null` on an indicator |
+| `attack` | on an activity, its MITRE ATT&CK techniques; on a tactic, its ATT&CK tactic; on a known tool, its identifier among the software of ATT&CK, where ATT&CK lists it; on injected code, the techniques of the tools it starts and of the activities its text shows; `null` on an indicator |
 | `atlas` | on an activity, its MITRE ATLAS techniques; on a tactic, its ATLAS tactic; `null` on an indicator |
-| `evidence` | on an activity, the first 24 lines that show it, in the order of the timeline; on a known tool, the first 24 lines that hold its addresses, and for a file whose text is not read the addresses it holds, with no line, then the requests of a log it sent; `null` otherwise |
-| `what` | on an activity or a known tool, those lines as the report writes them under `what`, each with its place and every one of them; `null` otherwise |
-| `targets` | on an activity, what those lines act on, each with its kind, and not the client that asked a request, as the `targets` of the `report` class: `account svc; unit sync.service`; `null` otherwise |
+| `evidence` | on an activity, the first 24 lines that show it, in the order of the timeline; on a known tool, the first 24 lines that hold its addresses, and for a file whose text is not read the addresses it holds, with no line, then the requests of a log it sent; on injected code, the earliest 24 requests that carry it, or the file that holds it, with no line, where no request does; `null` otherwise |
+| `what` | on an activity, a known tool or injected code, those lines as the report writes them under `what`, each with its place and every one of them; `null` otherwise |
+| `targets` | on an activity, what those lines act on, each with its kind, and not the client that asked a request, as the `targets` of the `report` class: `account svc; unit sync.service`; on injected code, each command it starts and each field of the request it reads as `command`, and each page it names and each file its commands write as `file`; `null` otherwise |
 | `ip` | the IP addresses the lines name, and the client a request of a log was `asked by`, which is no target; on an `IPv4` indicator, its value |
 | `host` | the hosts the lines act on or name: a device, and a domain that a script names; on a `Domain` indicator, its value |
 | `port` | the ports the lines act on |
@@ -549,12 +556,22 @@ Each line of `evidence` is an object.
 | `time` | the time of the file that holds the line; of a request of a web-server log, the time the log gives that request, and never that of the file of the log; `null` when there is none |
 | `file` | the path of that file below the input folder |
 | `line` | the number of the line in the file; `null` in a structured output, where a record has no line |
-| `text` | the line, as it stands; a request of a web-server log as `weblog.Request.String` writes it: its time in UTC, or `-` where the log gives none, the client, the method, the status and the decoded target, which stands last with its white space, and with a backslash or a backtick that ends it written `%5C` or `%60`; the user agent is no part of it |
+| `text` | the line, as it stands; a request of a web-server log as `weblog.Request.String` writes it: its time in UTC, or `-` where the log gives none, the client, the method, the status and the decoded target, which stands last with its white space, and with a backslash or a backtick that ends it written `%5C` or `%60`; the user agent is no part of it. The target of a request that injects code is written readable: a line separator as `; `, a curly quotation mark as `"`, and in a W3C log `+` as a space |
 
 Sort: severity from `high` to `low`, then activities, indicators and tactics, each by name.
 
 - A tactic row lists every file that shows the tactic: a script, and an output or any other
   file that shows it. The tactics of a file are those of its `trace` row.
+- A row of injected code is one code, whichever requests carry it and whichever files hold it.
+  Two requests carry the same code when their code reads the same once it is made readable:
+  the same code sent at several component folders is one row with several pages. Its `ip` lists
+  the clients that sent it, its `command` the command lines it starts, among them what an encoded
+  command decodes to, and the fields of the request it reads, and its `file` the pages it has the
+  server compile and the files among the evidence that its commands write. The requests that
+  read such a file back are in the `requests` of that file in the `trace` class.
+- The status of a request does not say whether its code ran, so the lines of `evidence` hold
+  every request that carries the code, each with its status. A file that holds the code, among
+  `files`, shows that the server compiled it.
 - The columns from `ip` to `registry` say what a finding names, each value once whatever its
   case, in the order of the lines, and are `null` where it names none; a tactic row names
   nothing. `commands.json` lists them as the `entities` of the class: each with the labels of
