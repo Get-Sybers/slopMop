@@ -8,6 +8,7 @@ All notable changes to this project are recorded in this file. The format follow
 
 ### Added
 
+- `docs/trace-loop.png` and `README.md` show how slopMop traces evidence from an agent's files.
 - `docs/05-Build.md` holds the section `Build` that `README.md` held.
 
 ### Changed
