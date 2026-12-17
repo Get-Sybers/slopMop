@@ -213,7 +213,7 @@ func tie(steps []Step, read []reading, texts map[string]string, tables Tables) {
 		}
 		// A log is marked by nothing: what its requests show is theirs.
 		marked := s.Log == "" && (len(s.Activities) > 0 || len(s.Known) > 0 || len(s.IntelHits) > 0 ||
-			tables.Named != nil && tables.Named(s.File.Path))
+			len(s.Holds) > 0 || tables.Named != nil && tables.Named(s.File.Path))
 		of := byName[parts[len(parts)-1]]
 		if of == nil {
 			of = &links{}
@@ -224,6 +224,7 @@ func tie(steps []Step, read []reading, texts map[string]string, tables Tables) {
 	}
 	uses := map[int]*use{}
 	fields := map[int][]string{}
+	injected := bind(steps, read, byName)
 	for i := range read {
 		log := read[i].log
 		if log == nil {
@@ -233,9 +234,31 @@ func tie(steps []Step, read []reading, texts map[string]string, tables Tables) {
 		for _, n := range read[i].acts {
 			acts[n] = true
 		}
+		// A request that injects code uses the files that hold the code and
+		// those its commands name, beside the file its path names.
+		usedBy := make([][]int, len(read[i].codes))
+		for n, c := range read[i].codes {
+			usedBy[n] = injected.uses(c)
+		}
+		carried := read[i].carried
 		asks := map[int]bool{}
-		for _, r := range log.Requests {
-			for _, at := range named(r, acts[r.Line], byName) {
+		for n, r := range log.Requests {
+			// A request HTTP.sys refused reached no file of the server.
+			var used []int
+			if !tables.Reasons.Refused(r) {
+				used = named(r, acts[r.Line], byName)
+			}
+			if len(carried) > 0 && carried[0].request == n {
+				if code := carried[0].code; code >= 0 && !carried[0].refused {
+					for _, at := range usedBy[code] {
+						if at != i && !slices.Contains(used, at) {
+							used = append(used, at)
+						}
+					}
+				}
+				carried = carried[1:]
+			}
+			for _, at := range used {
 				if _, known := fields[at]; !known {
 					fields[at] = tables.Fields.Read(texts[steps[at].File.Path])
 				}
@@ -252,6 +275,7 @@ func tie(steps []Step, read []reading, texts map[string]string, tables Tables) {
 			steps[i].Asks = append(steps[i].Asks, steps[at].File.Path)
 		}
 		sort.Strings(steps[i].Asks)
+		injected.settle(steps, i, read[i].codes)
 	}
 	for at, u := range uses {
 		steps[at].Requests = Requests{Count: u.count, First: u.first, Last: u.last, Kept: u.kept}

@@ -8,6 +8,13 @@ import (
 
 const fieldsDirective = "#Fields:"
 
+// The fields the error log of HTTP.sys names: the target whole, the query
+// after "?", and the reason of the error.
+const (
+	fieldURI    = "cs-uri"
+	fieldReason = "s-reason"
+)
+
 // isW3C reports whether the text opens with a block of directives, the first
 // of the form #Name:, that holds a #Fields: directive naming a request.
 func isW3C(text string) bool {
@@ -21,7 +28,8 @@ func isW3C(text string) bool {
 			return false
 		}
 		first = false
-		if names, ok := fieldNames(line); ok && (slices.Contains(names, "cs-method") || slices.Contains(names, "cs-uri-stem")) {
+		if names, ok := fieldNames(line); ok && (slices.Contains(names, "cs-method") || slices.Contains(names, "cs-uri-stem") ||
+			slices.Contains(names, fieldURI)) {
 			return true
 		}
 	}
@@ -63,6 +71,10 @@ func readW3C(text string, keep bool) (Log, bool) {
 		if strings.HasPrefix(line, "#") {
 			if strings.HasPrefix(line, fieldsDirective) {
 				names, _ = fieldNames(line)
+				// The error log of HTTP.sys is the one that gives a reason.
+				if slices.Contains(names, fieldReason) {
+					log.Format = FormatHTTPError
+				}
 			}
 			return isDirective(line) || cut && strings.Trim(line[1:], directiveBytes) == ""
 		}
@@ -108,6 +120,10 @@ func w3cRequest(n int, names, values []string) Request {
 	if r.Referer == "" {
 		r.Referer = header("cs(referrer)")
 	}
+	if !slices.Contains(names, "cs-uri-stem") && field[fieldURI] != "" {
+		r.target(field[fieldURI])
+	}
+	r.Reason = kept(field[fieldReason], '\\')
 	r.Status = statusCode(field["sc-status"])
 	if field["date"] != "" && field["time"] != "" {
 		if t, err := time.Parse("2006-01-02 15:04:05", field["date"]+" "+field["time"]); err == nil {

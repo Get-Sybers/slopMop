@@ -103,6 +103,15 @@ func (w reportRun) requested(s trace.Step) (parts []event, dated bool) {
 		e.tactics, e.tools = w.pipe.tactics.Tactics(tool.Command), []string{tool.Command}
 		parts = append(parts, e)
 	}
+	// A command that injected code starts stands at the requests that carry the code.
+	for _, tool := range s.Tools {
+		span, runs := s.Running(tool)
+		if tactics := w.pipe.tactics.Tactics(tool); runs && len(tactics) > 0 {
+			e := part(span, true)
+			e.tactics, e.tools = tactics, []string{tool}
+			parts = append(parts, e)
+		}
+	}
 	return parts, dated && len(parts) > 0
 }
 

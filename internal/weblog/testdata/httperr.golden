@@ -1,0 +1,7 @@
+2002-07-05T18:45:09Z 172.31.77.6 GET 503:ConnLimit /qos/1kbfile.txt
+2002-07-05T19:51:59Z 127.0.0.1 GET 400:Hostname /ThisIsMyUrl.htm
+2002-07-05T19:53:00Z 127.0.0.1 GET 505:Version_N/S /
+2002-07-05T20:06:01Z 172.31.77.6 - -:Timer_MinBytesPerSecond -
+
+2026-12-09T14:20:58Z 203.0.113.77 GET 400:URL /a b/x.aspx?q=1 2
+2026-12-09T14:41:05Z 2001:db8::9%4 GET -:Connection_Abandoned_By_AppPool /app/page.aspx

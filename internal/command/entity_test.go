@@ -32,7 +32,7 @@ func shownWhat(t *testing.T, readout string) map[string][]string {
 			name = m[1]
 		case strings.HasPrefix(line, "        "):
 			shown[name] = append(shown[name], strings.TrimPrefix(strings.TrimSpace(line), "what  "))
-		case line != "" && !strings.HasPrefix(line, " "):
+		case line == "  injected" || line != "" && !strings.HasPrefix(line, " "):
 			return shown
 		}
 	}
@@ -56,6 +56,10 @@ func TestFindingsHoldWhatTheReportWrites(t *testing.T) {
 				what, _ := row["what"].(string)
 				name, _ := row["finding"].(string)
 				lines, isActivity := shown[name]
+				// Injected code has a group of its own, which TestInjectedCodeIsListed reads.
+				if row["requests"] != nil {
+					continue
+				}
 				if row["indicator"] != nil || !isActivity {
 					if row["what"] != nil || row["targets"] != nil {
 						t.Errorf("%s %v: what = %v and targets = %v, want neither on a row the report lists no lines for", name, row["indicator"], row["what"], row["targets"])
@@ -338,7 +342,7 @@ func TestLoadEntitiesRejects(t *testing.T) {
 			doc.Classes[finding].Entities[0].Patterns = []shapeSpec{{Pattern: "(?P<host>a)", Value: "share"}}
 		}, `writes "share", which names no group of its pattern`},
 		{"entities of another class", func(doc *commandsDoc) { doc.Classes[0].Entities = doc.Classes[finding].Entities }, "the class file names entities"},
-		{"a column no entity fills", func(doc *commandsDoc) { doc.Classes[finding].Entities = doc.Classes[finding].Entities[1:] }, "the class finding declares 35 columns and fills 34"},
+		{"a column no entity fills", func(doc *commandsDoc) { doc.Classes[finding].Entities = doc.Classes[finding].Entities[1:] }, "the class finding declares 38 columns and fills 37"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

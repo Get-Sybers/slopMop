@@ -1,0 +1,9 @@
+{
+  "refused": [
+    "AppOffline", "AppPoolTimer", "AppShutdown", "BadRequest", "ConnLimit", "Disabled",
+    "EntityTooLarge", "FieldLength", "Forbidden", "Header", "Hostname", "Invalid_CR/LF",
+    "LengthRequired", "N/A", "N/I", "Number", "Precondition", "QueueFull", "RequestLength",
+    "Timer_AppPool", "Timer_ConnectionIdle", "Timer_EntityBody", "Timer_HeaderWait",
+    "URL", "URL_Length", "Verb", "Version_N/S"
+  ]
+}

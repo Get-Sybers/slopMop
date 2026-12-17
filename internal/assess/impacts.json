@@ -10,7 +10,7 @@
     "name": "Credentials exposed",
     "severity": "high",
     "statement": "Secrets, keys, certificates or stored passwords were read. Treat them as known to the attacker.",
-    "activities": ["KeyVaultSecretRead", "KeyVaultKeyUnwrap", "LsassDump", "RegistryHiveDump", "CertificateExport", "ShadowFileRead", "PrivateKeyRead", "CredentialFileRead", "ShellHistoryRead", "CloudMetadataAccess", "ProcessMemoryDump", "ClusterSecretRead"],
+    "activities": ["KeyVaultSecretRead", "KeyVaultKeyUnwrap", "LsassDump", "RegistryHiveDump", "CertificateExport", "ShadowFileRead", "PrivateKeyRead", "CredentialFileRead", "ShellHistoryRead", "CloudMetadataAccess", "ProcessMemoryDump", "ClusterSecretRead", "MachineKeyRead"],
     "tactics": ["CredentialAccess"],
     "affected": ["KeyVaultEndpoint"],
     "exposed": ["password", "apikey", "sshkey"]
@@ -27,6 +27,18 @@
     "severity": "high",
     "statement": "Requests to a web server carried a path traversal or an injected query. Treat the application, and what it can read or run, as reached.",
     "activities": ["PathTraversalRequest", "SqlInjectionRequest"]
+  },
+  {
+    "name": "Code injected into a web server",
+    "severity": "high",
+    "statement": "Requests to a web server carried code for the server to compile into a page and run as the account of its application pool. Treat the server, and what that account can read or run, as reached. The status of a request does not say whether its code ran: a compiled page that holds the code does.",
+    "activities": ["CodeInjectionRequest"]
+  },
+  {
+    "name": "Injection attempts refused",
+    "severity": "low",
+    "statement": "Requests that carry injected code stand in the error log of HTTP.sys with a reason that says HTTP.sys answered them itself. The server read none of them and their code started nothing. They show who tried, when and with what.",
+    "activities": ["RefusedInjectionRequest"]
   },
   {
     "name": "Valid identity used",

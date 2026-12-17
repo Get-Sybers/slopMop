@@ -271,3 +271,19 @@ func truncatedError(steps []trace.Step, most int) error {
 	}
 	return fmt.Errorf("%d log(s) read in part, to their first %d requests: %s", len(cut), most, strings.Join(cut, ", "))
 }
+
+// droppedError reports, after the output is written, the web-server logs
+// whose requests inject more different codes than a log keeps.
+func droppedError(steps []trace.Step, most int) error {
+	var cut []string
+	for _, s := range steps {
+		if s.Dropped > 0 {
+			cut = append(cut, s.File.Path+": "+strconv.Itoa(s.Dropped))
+		}
+	}
+	if len(cut) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%d log(s) inject more than %d different codes, and the requests past them are not listed: %s",
+		len(cut), most, strings.Join(cut, ", "))
+}

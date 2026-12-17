@@ -363,11 +363,14 @@
       "patterns": [
         "(?i)\\bProcess\\]::Start\\(",
         "(?i)\\bProcessStartInfo\\b",
+        "(?i)\\bProcess\\.Start\\(",
+        "(?i)\\bCreateObject\\(\\s*\"WScript\\.Shell\"\\s*\\)\\s*\\.(?:Run|Exec)\\(",
         "(?i)\\bwmic(?:\\.exe)?\\b.*\\bprocess\\s+call\\s+create\\b",
         "(?i)\\b(?:invoke-wmimethod|invoke-cimmethod)\\b.*\\bwin32_process\\b"
       ],
       "subjects": [
         {"label": "program", "pattern": "(?i)Process\\]::Start\\(\\s*[\"']([^\"']+)"},
+        {"label": "program", "pattern": "(?i)\\bProcess\\.Start\\(\\s*\"([^\"]+)\""},
         {"label": "program", "pattern": "(?i)process\\s+call\\s+create\\s+(\"[^\"]+\"|\\S+)"}
       ]
     },
@@ -723,6 +726,23 @@
       ],
       "subjects": [
         {"label": "file", "pattern": "(\\S*(?:\\.aws/credentials|\\.config/gcloud/\\S+|\\.azure/\\S+|\\.kube/config|\\.docker/config\\.json|\\.netrc|\\.git-credentials|\\.pgpass|\\.my\\.cnf))"}
+      ]
+    },
+    {
+      "name": "MachineKeyRead",
+      "tactics": ["CredentialAccess"],
+      "attack": ["T1552.001", "T1552.002"],
+      "patterns": [
+        "(?i)\\bappcmd(?:\\.exe)?\\b.*\\bmachineKey\\b",
+        "(?i)\\b(?:findstr|find|select-string|sls)(?:\\.exe)?\\b.*\\b(?:machineKey|validationKey|decryptionKey)\\b",
+        "(?i)\\baspnet_regiis(?:\\.exe)?\\b.*\\s-pdf?\\b",
+        "(?i)\\breg(?:\\.exe)?\\b\\s+query\\b.*\\bAutoGenKey",
+        "(?i)\\b(?:MachineKeySection|ValidationKeyInternal|DecryptionKeyInternal|s_autogenKeys)\\b",
+        "(?i)\\bGetSection\\(\\s*\"system\\.web/machineKey\""
+      ],
+      "subjects": [
+        {"label": "key", "pattern": "(?i)\\bquery\\s+(\"[^\"]+\"|[^\\s\"]+)"},
+        {"label": "file", "pattern": "(?i)\\b(?:machineKey|validationKey|decryptionKey)\\b\\s+(\"[^\"]+\\.config\"|[^\\s\"]+\\.config)\\b"}
       ]
     },
     {
@@ -2034,6 +2054,36 @@
       ],
       "subjects": [
         {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-) "}
+      ]
+    },
+    {
+      "name": "CodeInjectionRequest",
+      "tactics": ["InitialAccess"],
+      "attack": ["T1190"],
+      "patterns": [
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-)(?::\\S+)? .*?\"\\s*,\\s*(?:[0-9]+|&[HhOo][0-9A-Fa-f]+)[A-Za-z%&]{0,2}\\s*\\); ",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-)(?::\\S+)? .*?; (?i:Shared Sub New)\\b.*?(?i:End Sub)\\b"
+      ],
+      "subjects": [
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-)(?::\\S+)? "},
+        {"label": "file", "pattern": "(?i)[/\\\\](Windows[/\\\\]WinSxS[/\\\\][^/\\\\\\s\";]+[/\\\\][^/\\\\\\s\";?]+)"}
+      ]
+    },
+    {
+      "name": "RefusedInjectionRequest",
+      "tactics": ["InitialAccess"],
+      "attack": ["T1190"],
+      "refused": true,
+      "patterns": [
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-):\\S+ .*?(?i:\"|\\x{201C}|\\x{201D}|\\x{FF02}|%22|%E2%80%9[CD]|%EF%BC%82|%u201[CD]|%uFF02|%u0022)(?:\\s|%20|\\+)*,(?:\\s|%20|\\+)*(?i:[0-9]+|&[HO][0-9A-F]+)[A-Za-z%&]{0,2}(?:\\s|%20|\\+)*\\)(?:\\s|%20|\\+)*(?i:%E2%80%A[89])",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-):\\S+ .*?(?i:\"|\\x{201C}|\\x{201D}|\\x{FF02}|%22|%E2%80%9[CD]|%EF%BC%82|%u201[CD]|%uFF02|%u0022)(?:\\s|%20|\\+)*,(?:\\s|%20|\\+)*(?i:[0-9]+|&[HO][0-9A-F]+)[A-Za-z%&]{0,2}(?:\\s|%20|\\+)*\\)(?:\\s|%20|\\+)*(?i:%u202[89])",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-):\\S+ .*?(?i:\"|\\x{201C}|\\x{201D}|\\x{FF02}|%22|%E2%80%9[CD]|%EF%BC%82|%u201[CD]|%uFF02|%u0022)(?:\\s|%20|\\+)*,(?:\\s|%20|\\+)*(?i:[0-9]+|&[HO][0-9A-F]+)[A-Za-z%&]{0,2}(?:\\s|%20|\\+)*\\)(?:\\s|%20|\\+)*(?i:%0D)",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-):\\S+ .*?(?i:\"|\\x{201C}|\\x{201D}|\\x{FF02}|%22|%E2%80%9[CD]|%EF%BC%82|%u201[CD]|%uFF02|%u0022)(?:\\s|%20|\\+)*,(?:\\s|%20|\\+)*(?i:[0-9]+|&[HO][0-9A-F]+)[A-Za-z%&]{0,2}(?:\\s|%20|\\+)*\\)(?:\\s|%20|\\+)*(?i:%0A)",
+        "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) \\S+ \\S+ (?:\\d{3}|-):\\S+ .*?(?i:\"|\\x{201C}|\\x{201D}|\\x{FF02}|%22|%E2%80%9[CD]|%EF%BC%82|%u201[CD]|%uFF02|%u0022)(?:\\s|%20|\\+)*,(?:\\s|%20|\\+)*(?i:[0-9]+|&[HO][0-9A-F]+)[A-Za-z%&]{0,2}(?:\\s|%20|\\+)*\\)(?:\\s|%20|\\+)*(?i:%u000[AD])"
+      ],
+      "subjects": [
+        {"label": "asked by", "pattern": "^(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ|-) ([^\\s-]\\S*) \\S+ (?:\\d{3}|-)(?::\\S+)? "},
+        {"label": "file", "pattern": "(?i)[/\\\\](Windows[/\\\\]WinSxS[/\\\\][^/\\\\\\s\";]+[/\\\\][^/\\\\\\s\";?]+)"}
       ]
     }
   ]

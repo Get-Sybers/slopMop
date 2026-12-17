@@ -1,0 +1,65 @@
+{
+  "breaks": {
+    "to": "; ",
+    "from": ["\u2028", "\u2029", "%E2%80%A8", "%E2%80%A9", "%u2028", "%u2029", "&#x2028;", "&#x2029;", "&#8232;", "&#8233;"]
+  },
+  "readable": [
+    {
+      "to": "\"",
+      "from": ["\u201c", "\u201d", "\uff02", "%E2%80%9C", "%E2%80%9D", "%EF%BC%82", "%u201C", "%u201D", "%uFF02", "%u0022", "%22", "&quot;", "&#x201c;", "&#x201d;", "&#xff02;", "&#8220;", "&#8221;", "&#65282;"]
+    },
+    {
+      "to": "'",
+      "from": ["\u2018", "\u2019", "%E2%80%98", "%E2%80%99", "%u2018", "%u2019", "%27", "&apos;", "&#39;"]
+    },
+    {
+      "to": " ",
+      "from": ["%20"]
+    },
+    {
+      "to": "#",
+      "from": ["%23"]
+    },
+    {
+      "to": "&",
+      "from": ["%26", "&amp;"]
+    }
+  ],
+  "forms": [
+    {
+      "name": "NemesIIS",
+      "opens": "\"[ \\t]*,[ \\t]*(?:[0-9]+|&[HhOo][0-9A-Fa-f]+)[A-Za-z%&]{0,2}[ \\t]*\\)[ \\t]*\\n",
+      "closes": "(?i)^(?:'|REM(?:\\s|$)|#\\s*ExternalSource\\b)",
+      "page": "(?i)[/\\\\](?P<page>Windows[/\\\\]WinSxS[/\\\\][^/\\\\\\s\"]+[/\\\\][^/\\\\\\s\"?]+)",
+      "marks": [")\u2028", ")\u2029"]
+    }
+  ],
+  "scaffold": [
+    "(?i)^#\\s*If\\b",
+    "(?i)^#\\s*Const\\b",
+    "(?i)^#\\s*End\\s*If$",
+    "(?i)^#\\s*End\\s+ExternalSource$",
+    "(?i)^#\\s*ExternalSource\\b",
+    "(?i)^End\\s+Sub$",
+    "(?i)^Shared\\s+Sub\\s+New(?:\\s*\\(\\s*\\))?$",
+    "(?i)^Sub\\s+\\w+\\s*\\(\\s*__ctrl\\s*\\)$"
+  ],
+  "assigns": "(?i)^(?:(?:Dim|Static|Const)\\s+)?(?P<name>[A-Za-z_]\\w*)(?:\\s+As\\s+[\\w.]+)?\\s*(?P<adds>&)?=\\s*(?P<value>.+)$",
+  "character": "(?i)^(?:Global\\.)?(?:Microsoft\\.VisualBasic\\.)?(?:Strings\\.)?ChrW?\\s*\\(\\s*(?P<code>[0-9]{1,7}|&H[0-9A-Fa-f]{1,6})\\s*\\)$",
+  "starts": [
+    {"call": "(?i)\\bProcess\\.Start\\s*\\(", "program": 1, "arguments": 2},
+    {"call": "(?i)\\bProcessStartInfo\\s*\\(", "program": 1, "arguments": 2},
+    {"call": "(?i)\\.(?:Run|Exec)\\s*\\(", "with": "(?i)\\bWScript\\.Shell\\b", "program": 1},
+    {"call": "(?i)(?:\\bInteraction\\.|(?:^|[^.\\w]))Shell\\s*\\(", "program": 1},
+    {"set": "(?i)\\.FileName\\s*=", "program": 1},
+    {"set": "(?i)\\.Arguments\\s*=", "arguments": 1}
+  ],
+  "takes": [
+    {"from": "header", "pattern": "(?i)\\bRequest\\.Headers(?:\\.(?:Get|Item))?\\s*\\(\\s*\"(?P<name>[^\"]*)\"\\s*\\)"},
+    {"from": "cookie", "pattern": "(?i)\\bRequest\\.Cookies(?:\\.(?:Get|Item))?\\s*\\(\\s*\"(?P<name>[^\"]*)\"\\s*\\)"},
+    {"from": "server variable", "pattern": "(?i)\\bRequest\\.ServerVariables(?:\\.(?:Get|Item))?\\s*\\(\\s*\"(?P<name>[^\"]*)\"\\s*\\)"},
+    {"from": "field", "pattern": "(?i)\\bRequest(?:\\.(?:Form|QueryString|Params|Item))?(?:\\.(?:Get|Item))?\\s*\\(\\s*\"(?P<name>[^\"]*)\"\\s*\\)"},
+    {"from": "user agent", "pattern": "(?i)\\bRequest\\.UserAgent\\b"},
+    {"from": "body", "pattern": "(?i)\\bRequest\\.(?:InputStream|BinaryRead|Files|GetBufferedInputStream|GetBufferlessInputStream)\\b"}
+  ]
+}

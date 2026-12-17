@@ -6,6 +6,96 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- The code a request injects into a page the server compiles is read, as the exploit of
+  CVE-2026-142748 (NemesIIS) writes it. `internal/injection` reads it from a path by
+  `injections.json`: a path where a quotation mark, a comma, a whole number and a closing
+  bracket end the name the server writes into a line directive, and a line separator follows.
+  The code is the statements between that opening and the line that takes up the rest of the
+  path, without the lines that hold it in place, such as `#If P=0`, `End Sub`,
+  `Shared Sub New` and `Sub R(__ctrl)`. It is written readable, a line separator as `; `, a
+  curly quotation mark as `"`, in the path of a W3C log `+` as a space, and each slash as the
+  backslash the server compiles.
+- The commands injected code starts are traced. What code hands to `Process.Start`,
+  `ProcessStartInfo` or `Shell`, to `Run` or `Exec` of `WScript.Shell`, or sets as `FileName`
+  and `Arguments`, is read as far as the code writes it: a string literal, a character by its
+  number, a name given a value by an earlier statement, and those joined. The command lines
+  are parsed as the commands of a script: their tools join those of the log, stand on the line
+  of the request and are dated by it, and an encoded command of PowerShell is decoded.
+- What injected code takes from the request is named, since no log holds it. A part of a
+  command line stands as `{header:X-Cmd}`, a command line that comes whole from the request
+  is listed as `fed by`, with where it comes from, and each field the code reads is listed as
+  `reads`: a header, a cookie, a server variable, a field of the form or the query, the user
+  agent or the body.
+- A request that injects code is written with its target readable, so the activities are read on
+  its line as on a line of a script: `Process.Start(` shows `ProcessStart`, `reg query`
+  `RegistryQuery` and `certutil -urlcache` `FileDownload`, each at the time of the request.
+- `docs/research/nemesiis/injected-code.md` records how injected code is written: the shape
+  the flaw forces on it, how the published requests write a command, and what the log and the
+  compiled page hold of it. `docs/research/nemesiis/cited-resources.md` logs each source it
+  cites: the address, the day it was posted, the day it was read and the SHA-256 of what the
+  address returned, or the commit of a repository.
+- The compiled page is traced to the request. The generated source, the preservation file and
+  the assembly that ASP.NET leaves under `Temporary ASP.NET Files` each hold the path of the
+  page, and with it the code: in `#ExternalSource`, in `virtualPath` and as a user string. A file
+  that holds the code a request carries is tied to that request, shows the commands the code
+  starts at the time of the file, and shows them where no log holds the request. `formats.json`
+  reads `.compiled` as XML.
+- `inventory` reads from a binary of 4 MiB or less the UTF-16 strings that hold a mark of
+  `injections.json`, a user string of a .NET assembly by its length; `evidence.File.Strings`
+  holds them.
+- A file a command of injected code writes is tied to the request that wrote it and is an output
+  of the log, and the request that reads it back is tied to it, whether it asks for the file or
+  carries code that names it.
+- A finding for each injected code, in the group `injected` of the Findings and in the saved
+  findings: the code, how many requests carry it, the commands it starts, who sent it, the pages
+  it has the server compile, the files that hold it, the files its commands wrote and the
+  requests that read them back. The same code sent at several component folders, or with a
+  token before its opening that changes with each request, is one finding.
+  It is `medium` at least and has the tactics and techniques of what it starts and shows. The
+  summary has the row `injected` where a run reads any.
+- The `finding` class has the columns `code` and `requests`.
+- Activities: `CodeInjectionRequest` (`T1190`), a request whose target holds injected code, with
+  the page it has the server compile as its subject; and `MachineKeyRead` (`T1552.001`,
+  `T1552.002`), a read of the machine keys of ASP.NET with `appcmd`, `findstr`, `aspnet_regiis`,
+  `reg query` or in code, among it the field `s_autogenKeys`. The impact "Code injected into a
+  web server" and the action "Fix the server and rotate its machine keys" follow them.
+  `ProcessStart` reads `Process.Start(` and a `Run` or an `Exec` of
+  `CreateObject("WScript.Shell")`.
+- A log keeps 4,096 different codes. `report` prints and saves its output for a log whose
+  requests inject more, then fails and names each such log.
+- The error log of HTTP.sys, `HTTPERR`, is read by its requests. `internal/weblog` reads it with
+  a `#Fields:` directive, `cs-uri` as the target and `s-reason` as the reason, and with none, by
+  the place of its twelve fields, or of thirteen or fourteen as a later server writes them. Its
+  format is `httperr`, and a request of it is written with its reason after its status, as
+  `400:URL`.
+- `reasons.json` lists the reasons by which HTTP.sys says it answered a request itself: a parse
+  error, a limit, a service that is unavailable and a timer that ran out before a worker took
+  the request. A request with such a reason was read by no application. Any other reason, as
+  `Connection_Abandoned_By_AppPool`, is no refusal.
+- A request HTTP.sys refused that carries injected code is an attempt. It shows
+  `RefusedInjectionRequest` (`T1190`) and no other activity, its code is listed and counted as
+  refused with the reason, and its commands are no tools of the log, date no tactic and tie no
+  file. Its opening is read as the client sent it, the line break as `%E2%80%A8`, `%u2028` or
+  `%0A`. An activity can be marked `refused` in `activities.json`: it is read on the requests a
+  server refused, and no other activity is.
+- The `finding` class has the column `refused`: how many of the requests that carry a code
+  HTTP.sys refused. Code that was refused each time, and that no file holds, has no tactic and
+  is `low`. The summary counts the refused requests, and the impact "Injection attempts
+  refused" and the action "Follow the clients of the refused attempts" follow them.
+- The fixture `nemesiis` holds an error log with the fields of Windows Server 2025: a
+  connection that timed out, four requests HTTP.sys refused and one a worker process abandoned.
+- The fixture `nemesiis`: an IIS log of requests that inject code, each in the lines the
+  research sets out, the generated source, the preservation file and a file of the shape of an
+  assembly that hold the code of one of them, and two files a command wrote. Its codes are a
+  marker, a marker joined of pieces, programs started by name, a command taken from a field of
+  the form with its output kept in a file and read back, a command taken from a header, the
+  generated keys read from their field, and commands joined of pieces and of characters by
+  number. `scripts/nemesiis.py` writes it. No request of it works as written.
+- The research on NemesIIS states the forms of a compiled page's files, read in the .NET
+  Framework's reference source, and what slopMop reads of each.
+
 ## [0.7.0-alpha] - 2026-12-17
 
 ### Added

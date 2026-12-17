@@ -226,7 +226,7 @@ is `^i[1-9][0-9]{0,18}$` and the form of Cairn `^i(?:00[1-9]|0[1-9][0-9]|[1-9][0
 (`paths.json:21-30`). `intent.Table.Classify` (`intent.go:150-161`) names the frameworks whose
 form an identifier has, and a rejected name has none: `i3694` has the form of both, `i001` of
 Cairn alone and `i42` of ARTEX alone. The timeline writes the form beside the intent, and
-`intents.csv` holds it in the column `form` (`internal/command/commands.json:221`). A form
+`intents.csv` holds it in the column `form` (`internal/command/commands.json:223`). A form
 attributes nothing (read in source).
 
 ### Email addresses

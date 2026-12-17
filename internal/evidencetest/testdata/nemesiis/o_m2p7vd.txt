@@ -1,0 +1,12 @@
+WEB01
+
+Windows IP Configuration
+
+   Host Name . . . . . . . . . . . . : WEB01
+   Primary Dns Suffix  . . . . . . . : corp.example.com
+
+Ethernet adapter Ethernet0:
+
+   IPv4 Address. . . . . . . . . . . : 192.0.2.20(Preferred)
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.0.2.1

@@ -53,6 +53,10 @@ type Scope struct {
 	// Addresses are looked for in the bytes of a file whose text is not
 	// read, whatever their case; evidence.File.Addresses holds those found.
 	Addresses []string
+	// Marks are looked for, as UTF-16 little-endian, in the bytes of a binary
+	// of maxMarked bytes or fewer; evidence.File.Strings holds the strings
+	// of the file that hold one.
+	Marks []string
 }
 
 // Read lists the regular files in folder, sorted by path, walking depth levels
@@ -98,7 +102,10 @@ func newReader(limit int64, scope Scope) (*reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &reader{limit: limit, depth: scope.Depth, roles: newClassifier(roles), addresses: indexAddresses(scope.Addresses)}, nil
+	return &reader{
+		limit: limit, depth: scope.Depth, roles: newClassifier(roles),
+		addresses: indexAddresses(scope.Addresses), marks: wideMarks(scope.Marks),
+	}, nil
 }
 
 // read reads the files the walk listed that are in the scope.
@@ -151,8 +158,10 @@ type reader struct {
 	depth     int
 	roles     classifier
 	addresses addresses
-	found     []found
-	skipped   []string
+	// marks are the texts looked for in a binary, as UTF-16 little-endian.
+	marks   [][]byte
+	found   []found
+	skipped []string
 }
 
 // tree is a folder of evidence and all below it: a folder of this system,
@@ -395,6 +404,7 @@ func (r *reader) fileWithText(at found) (evidence.File, string) {
 	text, ok := decode(kept.data)
 	if !ok {
 		f.Note, f.Addresses = evidence.Binary, look.held()
+		f.Strings = wideStrings(kept.data, r.marks)
 		return f, ""
 	}
 	f.Note = ""
