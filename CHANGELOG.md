@@ -6,6 +6,12 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+### Changed
+
+- `README.md` opens with what slopMop is and why it exists, and sets out in the sections
+  `What it tells you`, `How it differs` and `What it reads` the questions a report answers, how
+  the tool differs and the evidence it reads.
+
 ## [0.7.0] - 2026-12-17
 
 ### Added
