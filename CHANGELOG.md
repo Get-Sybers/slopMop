@@ -6,8 +6,12 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
 ### Added
 
+- `README.md` lists what slopmop covers: ARTEX, Cairn, and a campaign that exploits
+  CVE-2026-142748 (NemesIIS).
 - The code a request injects into a page the server compiles is read, as the exploit of
   CVE-2026-142748 (NemesIIS) writes it. `internal/injection` reads it from a path by
   `injections.json`: a path where a quotation mark, a comma, a whole number and a closing

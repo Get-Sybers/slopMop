@@ -26,6 +26,14 @@ command wrote and the request that read it back. It reads the error log of HTTP.
 too: a request HTTP.sys refused before the server read it is listed as an attempt whose code
 started nothing.
 
+## Coverage
+
+| Covered | What slopmop reads of it |
+| --- | --- |
+| ARTEX | the scripts its workers wrote and the outputs they produced, by intent |
+| Cairn | what a worker left on a host it reached, and the access log of that host's web server |
+| NemesIIS (CVE-2026-142748) | the IIS log, the error log of HTTP.sys and what a compilation left under `Temporary ASP.NET Files` |
+
 ## Build
 
 The module needs Go 1.27.5; the `go` command fetches that toolchain when the installed one is older.
