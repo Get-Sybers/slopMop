@@ -6,6 +6,8 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+## [0.7.0-alpha] - 2026-12-17
+
 ### Added
 
 - `AGENTS.md` states four rules. slopMop follows what a framework leaves behind, the scripts, the
