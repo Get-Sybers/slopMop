@@ -226,7 +226,8 @@ The preservation file holds the path as `virtualPath` (`evidence-formats.md`, se
 
 ## Sources
 
-Retrieved 2026-12-17. A page is given with the SHA-256 of what its address returned.
+Retrieved 2026-12-17. A page is given with the SHA-256 of what its address returned;
+`cited-resources.md` holds the record of each source, with its title and the day it was posted.
 
 | Source | Read | Address or repository |
 |---|---|---|

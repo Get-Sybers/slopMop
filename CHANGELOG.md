@@ -33,7 +33,9 @@ All notable changes to this project are recorded in this file. The format follow
   `RegistryQuery` and `certutil -urlcache` `FileDownload`, each at the time of the request.
 - `docs/research/nemesiis/injected-code.md` records how injected code is written: the shape
   the flaw forces on it, how the published requests write a command, and what the log and the
-  compiled page hold of it.
+  compiled page hold of it. `docs/research/nemesiis/cited-resources.md` logs each source it
+  cites: the address, the day it was posted, the day it was read and the SHA-256 of what the
+  address returned, or the commit of a repository.
 - The compiled page is traced to the request. The generated source, the preservation file and
   the assembly that ASP.NET leaves under `Temporary ASP.NET Files` each hold the path of the
   page, and with it the code: in `#ExternalSource`, in `virtualPath` and as a user string. A file
