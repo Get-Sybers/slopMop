@@ -54,12 +54,13 @@ nor the targets (`docs/03-Architecture.md`, section 13).
 
 The exploit request is read for the code it injects (`docs/03-Architecture.md`, section 10,
 "The code a request injects"). `internal/injection/injections.json` gives the form
-`NemesIIS`: a path that holds a line separator and either the opening `/:`, a quotation
-mark and `,1)`, or what stands between `Shared Sub New` and `End Sub`. `trace` writes the
+`NemesIIS`: a path where a quotation mark, a comma, a whole number and a closing bracket
+stand before a line separator. The code is the statements after it, without the lines
+that hold it in place (`injected-code.md`, section 1). `trace` writes the
 target of such a request readable, a line separator as `; `, a curly quotation mark as
 `"` and `+` as a space, and reads the line as a line of a script
 (`internal/trace/injected.go`, `carry`). The request shows `CodeInjectionRequest`
-(`activities.json:2057`, T1190), with the page under `Windows/WinSxS` as its subject
+(`activities.json:2060`, T1190), with the page under `Windows/WinSxS` as its subject
 `file`, so its client and its user agent, `nemesiis-cve-2026-142748-poc` where the proof
 of concept sent it, are indicators of the log. The commands the code starts are parsed as
 those of a script: their tools join those of the log and are dated by the request, and
@@ -74,11 +75,12 @@ times before `Windows/WinSxS/`, a folder that holds `aspnet_webadmin_b03f5f7f11d
 `default.aspx` (reported, Huntress). The artifact `Windows.Detection.NemesIIS` matches the
 same parts and reads the body between `Shared Sub New` and `End Sub` as the payload (read
 in source, `Velocidex/velociraptor-docs` at `ca9e95f`, `NemesIIS.yaml` lines 252--263 and
-1262--1270). No source read prints the code of a request that starts a command, so the
-calls `injections.json` reads a command from are those the artifact's `CommandExec` rule
-names, `Diagnostics.Process`, `ProcessStartInfo`, `WScript.Shell` and `Interaction.Shell`
-(read in source, `NemesIIS.yaml` line 522), written as Visual Basic writes them
-(inferred).
+1262--1270). The SANS Internet Storm Center prints the code of a request that starts a
+command, which it takes from the header `X-Cmd`; `injected-code.md` records it with the
+code the other publishers print, and which of the calls `injections.json` reads each of
+them shows. The artifact's `CommandExec` rule names `Diagnostics.Process`,
+`ProcessStartInfo`, `WScript.Shell` and `Interaction.Shell` (read in source,
+`NemesIIS.yaml` line 522).
 
 ### The error log of HTTP.sys, HTTPERR
 
@@ -108,8 +110,16 @@ The Velociraptor artifact reads the fields of an HTTPERR log from its `#Fields` 
 where it has one, by the names `cs-uri`, `c-port` and `s-reason`, and else by place, with
 the queue after the reason and, on Server 2016 and later, the stream before the status
 (read in source, `Velocidex/velociraptor-docs` at `ca9e95f`, `NemesIIS.yaml` lines
-296--325). The two sources differ on the headings and on the fields after the reason, and
-both stand.
+296--325). The log fixtures of OffSeq's checker open with `#Software: Microsoft HTTP API
+2.0`, `#Version: 1.0`, a `#Date:` and a `#Fields:` line. The one named for Windows Server
+2016 has thirteen fields, `date time c-ip c-port s-ip s-port cs-version cs-method cs-uri
+sc-status s-siteid s-reason s-queuename`; the one named for Windows Server 2025 has
+eighteen, with `streamid streamid_ex` before `sc-status` and `transport fault-code
+extended-fault-code` after `s-queuename`. A request with `%u201c,1)%u2028` in its path
+stands there as sent, with `400` and the reason `URL` (read in source,
+`offseq/nemesiis-check` at `741792f`, `tests/hunter/fixtures/httperr_2016.log:1-5`,
+`httperr_2025.log:1-6`). Microsoft's page and the two others differ on the headings and on
+the fields after the reason, and each stands with its publisher.
 
 The reason says what happened to the request (read in source,
 `types-of-errors-logged-by-the-http-server-api.md` lines 35--66):
@@ -133,12 +143,14 @@ request with one of them as refused; both readings stand with their publishers.
 **slopMop coverage.** `internal/weblog` reads the error log (`docs/03-Architecture.md`,
 section 10): by the names of a `#Fields:` directive, `cs-uri` as the target and `s-reason`
 as the reason, and with no directive by the place of twelve, thirteen or fourteen fields
-(`internal/weblog/httperr.go`, `internal/weblog/w3c.go`). A request is written with its
+(`internal/weblog/httperr.go`, `internal/weblog/w3c.go`); the eighteen fields of Windows
+Server 2025 are read by their names. A request is written with its
 reason after its status, as `400:URL`. `internal/weblog/reasons.json` lists the reasons
 of the table above that are a refusal.
 
 - A request HTTP.sys refused that carries injected code shows `RefusedInjectionRequest`
-  (`activities.json:2070`, T1190) and no other activity. Its code is read and listed, and
+  (`activities.json:2073`, T1190) and no other activity. Its opening is read as the client
+  sent it, the line break as `%E2%80%A8`, `%u2028` or `%0A`. Its code is read and listed, and
   counted as refused with its reason; its commands are no tools of the log, date no tactic
   and are tied to no file (`internal/trace/injected.go`, `carry` and `readLog`).
 - Code that HTTP.sys refused each time, and that no file holds, is a finding with no
@@ -399,7 +411,11 @@ the entity `&#x2028;` (read in source, `NemesIIS.yaml` lines 434--437).
 - The assembly is a binary, and its text is not kept. `inventory` reads from a binary of
   4 MiB or less the UTF-16 strings that hold `)` and a line separator, a user string of an
   assembly by its length (`internal/inventory/strings.go`), and `trace` reads the code from
-  them.
+  them. What else the assembly holds of the code is set out in `injected-code.md`,
+  section 5.
+- The generated source holds a backslash where the request holds a slash. `injection`
+  reads each slash of code as that backslash, so the code of a request and the code of the
+  source read the same.
 - The commands the code starts join the tools of the file, at the time of the file, and the
   requests of the logs that carry the same code are tied to the file: `asked`, `asked_from`,
   `asked_to` and `requests` of its row in `trace.json`. The code is one row of the findings,
@@ -468,18 +484,16 @@ statements are checked against the named files.
 
 - The directives an HTTPERR log opens with: Microsoft's page says the log has no column
   headings, and the artifact reads a `#Fields` header by the names `cs-uri`, `c-port` and
-  `s-reason` and prints no whole header. The fixture `nemesiis` opens its error log with
-  the directives and the field names a Windows server writes; the names slopMop does not
-  read, `cs-version`, `streamid`, `s-siteid` and `s-queuename`, are in no source read.
+  `s-reason` and prints no whole header. The fixture `nemesiis` opens its error log as the
+  fixture of OffSeq's checker named for Windows Server 2025 does. That fixture is a file of
+  a checker's tests, and no page of Microsoft read here prints those headings.
 - `Connection_Abandoned_By_ReqQueue`: the artifact names it beside
   `Connection_Abandoned_By_AppPool`, and Microsoft's page does not list it. slopMop reads
   it as no refusal, as any reason its table does not list.
-- How HTTP.sys writes the URL of an exploit request it refuses: no source read prints such
-  a line. The fixture writes it as the client sent it, with its percent-escapes, which is
-  what Microsoft's page says of a URL that is not parsed.
-- How the code of a request writes the call that starts a command: no source read prints
-  the code of such a request. `injections.json` reads the calls the artifact's
-  `CommandExec` rule names, as Visual Basic writes them (inferred).
+- How HTTP.sys writes the URL of a whole exploit request it refuses: OffSeq's fixtures
+  hold the opening of one, `%u201c,1)%u2028`, and no more of it. The fixture `nemesiis`
+  writes the whole path so, as the client sent it, which is what Microsoft's page says of a
+  URL that is not parsed.
 - That the code of a request and the code of the page compiled from it read the same once
   each is made readable: inferred from the one path being written into the log, the
   generated source, the preservation file and the assembly. No captured pair of a logged
@@ -503,4 +517,7 @@ the generated source, the preservation file and the assembly are from
 data. The format of the HTTP.sys error log and its reason phrases are from
 `MicrosoftDocs/win32` at `bc82a65`, `desktop-src/Http/error-logging-in-the-http-server-api.md`,
 `format-of-the-http-server-api-error-logs.md` and
-`types-of-errors-logged-by-the-http-server-api.md`, each read in full.
+`types-of-errors-logged-by-the-http-server-api.md`, each read in full. The headings of an
+error log as a server writes them are from the fixtures of `offseq/nemesiis-check` at
+`741792f`, `tests/hunter/fixtures/httperr_2016.log` and `httperr_2025.log`. How injected
+code is written, with its sources, is in `injected-code.md`.

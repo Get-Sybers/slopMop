@@ -81,7 +81,7 @@ standard library alone.
 | `internal/intent/paths.json` | the rules that find an intent in a path, in the order they are tried, and the names that are none; under `forms`, each framework by its name and the expression its identifiers match | a rule has a name of its own and a pattern that compiles with a group named `id` and no group but `id` and `task`; a rejected name is present once; there is a form, and a form has a name of its own and an expression that compiles, is anchored at the start and at the end of the identifier and has no capturing group |
 | `internal/vars/fields.json` | how a script reads a field of the query of a request by its name: a pattern for each language, by the name of the language | a language has a name of its own and a pattern that compiles, with the group `name` and no other |
 | `internal/weblog/reasons.json` | under `refused`, the reasons by which HTTP.sys says in its error log that it answered a request itself, so that no application read it | there is a reason; a reason is not empty, holds no space and is given once, whatever its case |
-| `internal/injection/injections.json` | how injected code is written and read: under `breaks`, each way a line break is written and what it is read as; under `readable`, each way a quotation mark and a space are written; under `forms`, each form of injection by its name, the expression that opens it, the expression whose group `code` is the code, the expression whose group `page` is the page the server compiles, and the marks a binary that holds the code holds as UTF-16; under `starts`, how code starts a program, by the groups `program` and `arguments`; and `takes`, how code reads a field of the request | what is written and what it is read as are present, and a way is given once; there is a form, and a form has a name of its own, an opening with no group, code with the group `code` alone, a page with the group `page` alone and marks of two characters or more, each once; there is a start, and each has the group `program`, the group `arguments` or both, and no other; `takes` has the groups `from` and `name` and no other; every expression compiles |
+| `internal/injection/injections.json` | how injected code is written and read: under `breaks`, each way a line break is written and what it is read as; under `readable`, each way a quotation mark, an apostrophe, a space, `#` and `&` are written; under `forms`, each form of injection by its name, the expression that opens it, the expression of the line that takes up the rest of the path, the expression whose group `page` is the page the server compiles, and the marks a binary that holds the code holds as UTF-16; under `scaffold`, the lines that hold code in place and are no part of what it does; `assigns`, how a statement gives a name a value; `character`, how code writes a character by its number; under `starts`, how code starts a program, each a `call` whose arguments are numbered from one or a `set` of a property, with the place of the program, of the arguments or of both, and `with`, an expression the code holds where the call counts; and under `takes`, how code reads a field of the request and where the field is from | what is written and what it is read as are present, and a way is given once; there is a form, and a form has a name of its own, an opening and a closing with no group, a page with the group `page` alone and marks of two characters or more, each once; there is a line of `scaffold`; `assigns` has the groups `name` and `value` and may have `adds`; `character` has the group `code` alone; there is a start, each a `call` or a `set` and not both, with a place for the program, for the arguments or for both, each its own, and a `set` gives one of them as 1; there is a take, each with where it is from and a pattern with no group but `name`; every expression compiles |
 | `internal/mitre/catalogue.json` | for ATT&CK and for ATLAS: the version, the tactics, the mitigations with a one-sentence summary, and each technique's name, tactics and mitigations | a version, tactics, techniques and mitigations are present; a technique names only tactics and mitigations that are listed |
 | `internal/mitre/analogues.json` | the ATLAS technique that stands for an ATT&CK technique which no technique of ATLAS refers to | both techniques are in the catalogue; a pair says nothing the catalogue says already, of the technique or of the technique it is a part of, and stands once |
 | `internal/indicator/indicators.json` | indicator types and their regex patterns, with what a match must not follow on its line and what must not follow it | every entry has a type and a pattern; every expression compiles |
@@ -615,37 +615,62 @@ reads the code from each, `trace` reads the commands the code starts as those of
 ties a request to the files that hold the same code.
 
 - A text injects code where it holds a line break, U+2028 or U+2029 in one of the ways
-  `injections.json` lists, and either the opening of a form or its code. The opening of the form
-  `NemesIIS` is `/:`, a quotation mark and `,1)`, and its code is what stands between
-  `Shared Sub New` and `End Sub`: the expressions `BreakoutRegex` and `VBConstructorRegex` of the
-  artifact `Windows.Detection.NemesIIS` (`content/exchange/artifacts/NemesIIS.yaml:252-257` of
-  `Velocidex/velociraptor-docs` at `ca9e95f`), and its `PayloadOf` reads the same body
-  (`:1262-1270`). A text with no line break is read for none, so a class of Visual Basic that has
-  such a constructor is no injection.
-- The code is read readable, as `Readable` of the artifact writes it (`:1252-1260`): a line break
-  as `; `, a curly or a full-width quotation mark and each of their encoded forms as `"`, a
-  curly apostrophe as `'`, and `%20` as a space. The server writes a space of a path as `+` in a W3C log, so `+` reads as a
-  space in the path of such a log; a `+` the code itself holds reads as a space there too. The
-  statements stand one after another, cut to 4 KiB.
-- The page is what follows `Windows/WinSxS/`: the folder of the component and the page in it,
-  which the request has the server compile. A scanner tries one folder after another, so one code
-  names several pages.
+  `injections.json` lists, and the opening of a form with a line break after it. The opening of
+  the form `NemesIIS` is what ends the name ASP.NET writes into a line directive: a quotation
+  mark, a comma, a whole number as Visual Basic writes one, and a closing bracket
+  (`ExternalSourceGroup`, `spec/preprocessing-directives.md:210-212` of `dotnet/vblang` at
+  `0712f0b`). What stands before it in the path is not read: a colon, padding, or a token that
+  changes from one request to the next. A text with no line break, or with no opening, is read
+  for none, so a class of Visual Basic that has a shared constructor is no injection.
+  `docs/research/nemesiis/injected-code.md` gives where each part of the shape comes from.
+- The code is the lines after the opening, up to the line that takes up the rest of the path:
+  one that begins with a comment mark or with `#ExternalSource`. The lines of `scaffold` are
+  left out, since they hold the code in place and do nothing of their own: `#If`, `#Const`,
+  `#EndIf`, `End Sub`, `Shared Sub New`, the `Sub` that takes `__ctrl`, and
+  `#End ExternalSource`. A line is cut into its statements at each `:` outside a string literal
+  and outside brackets. The statements stand one after another, `; ` between two, cut to
+  4 KiB. A code is read from 512 lines at most.
+- The code is read readable, as `Readable` of the artifact `Windows.Detection.NemesIIS` writes
+  it (`content/exchange/artifacts/NemesIIS.yaml:1252-1260` of `Velocidex/velociraptor-docs` at
+  `ca9e95f`): a line break as `; `, a curly or a full-width quotation mark and each of their
+  encoded forms as `"`, a curly apostrophe as `'`, `%20` as a space, `%23` as `#` and `%26` as
+  `&`. The server writes a space of a path as `+` in a W3C log, so `+` reads as a space in the
+  path of such a log; a `+` the code itself holds reads as a space there too.
+- Each slash of the code is read as a backslash. ASP.NET writes into the directive the path as
+  it stands on disk (`System.Web/Compilation/BaseCodeDomTreeGenerator.cs:894` of
+  `microsoft/referencesource` at `ec9fa9a`), so what the server compiles holds a backslash for
+  each slash of the request, and code holds no other slash: the slash of `cmd /c` is written
+  as `Chr(47)`, or comes with the request.
+- The page is what follows `Windows/WinSxS/` in the rest of the path: the folder of the
+  component and the page in it, which the request has the server compile. A scanner tries one
+  folder after another, so one code names several pages.
 - A command the code starts is read by the `starts` of `injections.json`: the program and the
   arguments handed to `Process.Start` or `ProcessStartInfo`, set as `FileName` and `Arguments`,
-  or handed to `Shell`, `Run` or `Exec`, each a string literal, a quotation mark written twice
-  read as one. `takes` reads a field of the request the code reads, as
-  `Request.Headers("X-Cmd")`: what the code does with it is in no log, since a W3C log records
-  neither a header nor a body. A code yields at most 32 commands of 2 KiB each.
+  handed to `Shell`, or handed to `Run` or `Exec` where the code holds `WScript.Shell`. What is
+  handed is read as far as the code writes it: a string literal, a quotation mark written twice
+  read as one; a character by its number, `Chr` or `ChrW`; a name an earlier statement gives a
+  value; and those joined by `&` or `+`. A part the code takes from the request stands in the
+  command as `{header:X-Cmd}`, and a part it works out some other way as `{?}`.
+- Where the code does not write the program, the line is no command: `Injection.Fed` says
+  where it comes from, as `header X-Cmd`, or holds the expression as the code writes it, cut to
+  96 bytes. A call that is handed a name alone, or an object it makes on the spot, gives
+  neither: the program is set on the object. `takes` reads each field of the request the code reads: a header, a cookie, a
+  server variable, a field of the form or of the query, the user agent, or the body. What a
+  request sent in one is in no log, since a W3C log records neither a header nor a body. A code
+  yields at most 32 commands of 2 KiB each; a value is followed through 8 names or brackets,
+  and a code through 4,096 expressions.
 - A request that injects code is written with its path and its query readable, so its line reads
-  as a line of a script does: `Request.String` writes `/:",1); Shared Sub New(); ...`. Every
-  activity is read on it as it stands, `reg query` as `RegistryQuery` and `certutil -urlcache` as
-  `FileDownload`, and the indicators of the line are those of the readable text.
+  as a line of a script does: `Request.String` writes `/:",1); #If P=0; End Sub; Shared Sub
+  New; ...`. Every activity is read on it as it stands, `Process.Start(` as `ProcessStart` and
+  `s_autogenKeys` as `MachineKeyRead`, and the indicators of the line are those of the readable
+  text. The line keeps each slash as the log holds it.
 - Each command is parsed as section 7 sets out. Its tools join those of the log, each first
   command stands on the line of its request, and the tactics of a tool are dated by the requests
   that carry the code: `Step.Running` gives the first and the last. An encoded command is decoded
   as section 9 describes, and the commands it holds join the lines.
 - `Step.Injections` holds each code of a log once, in the order of its first request: its form,
-  the code, its commands and the fields it reads, the tools, the pages, the clients and the
+  the code, its commands, where a command line it does not write comes from, the fields it
+  reads, the tools, the pages, the clients and the
   statuses the server answered with, the count of the requests that carry it with the earliest
   24, the files that hold it and the files its commands write. A log keeps 4,096 different codes;
   `Step.Dropped` counts the requests that carry another, and `report` names the log as an error
@@ -677,7 +702,8 @@ A file that is no log and no script is read for the code it holds.
   `.compiled` (`BuildResultCache.cs:387`).
 - A line of a text that holds code is read with the code readable, in place, so it keeps its
   number. A line that quotes a request as a W3C log writes it, with `+` for each space, is read
-  so where only that gives its code. A binary is read by `evidence.File.Strings`, section 3: the
+  so where the lines of its code hold a `+` and no space. A binary is read by
+  `evidence.File.Strings`, section 3: the
   marks of the form are `)` and a line separator, which the user string of a compiled page holds
   after the opening (`$sc1` of the rule `EXPL_NemesIIS_CVE_2026_142748_VB_Injection_Dec26`,
   `NemesIIS.yaml:645`). The readable strings are its text, with no line of the file.
@@ -685,12 +711,13 @@ A file that is no log and no script is read for the code it holds.
   tools of the file and its tactics follow, at the time of the file: a compiled page shows what
   its code starts where no log holds the request.
 - A request that injects code uses, beside the file its path names, each file that holds the
-  same code and each file a command of the code names: a word of a command line that is a path
-  or a file name with an extension, fitted to a file as a name of a request is. The file a
-  redirection writes, `> C:\Windows\TEMP\o_k3x9qa.txt`, is so tied to the request that wrote
-  it, and is one of `Step.Outputs` of the log.
-- A file that holds code, and a file a command of injected code names, shows something by
-  itself: a request for it is tied to it, as the request that reads an output back is.
+  same code and each file the code names: a word of a command line or of a string literal that
+  is a path or a file name with an extension, fitted to a file as a name of a request is. The
+  file a redirection writes, `> C:\Windows\TEMP\o_k3x9qa.txt`, is so tied to the request that
+  wrote it, and is one of `Step.Outputs` of the log; the request whose code reads that file
+  into its response is tied to it too.
+- A file that holds code, and a file injected code names, shows something by itself: a request
+  for it is tied to it, as the request that reads an output back is.
 - `command` lists each code once as a finding of the kind `injected`, whichever logs and files
   hold it. Its tactics and techniques are those of the tools it starts and of the activities
   its text shows, and it is `medium` at least. Code that HTTP.sys refused each time, and that
@@ -925,19 +952,23 @@ the operations it shows.
   `OR` of a comparison it is one space or `/**/`. The word `select` alone
   is no injection.
 - `CodeInjectionRequest` is a request whose target, written readable, holds the opening of an
-  injection, `/:`, a quotation mark and `,1)`, or a constructor after a line break,
-  `; Shared Sub New` and `End Sub`: the requests `trace` reads the code of. The page the request
-  has the server compile is the subject `file`. It is of Initial Access, `T1190`.
+  injection, a quotation mark, a comma, a whole number, a closing bracket and a line break, or
+  a constructor after a line break, `; Shared Sub New` and `End Sub`: the requests `trace`
+  reads the code of. The page the request has the server compile is the subject `file`. It is
+  of Initial Access, `T1190`.
 - `RefusedInjectionRequest` is a request of the error log of HTTP.sys whose target holds the
-  opening of an injection and that HTTP.sys refused. It is marked `refused`, so it is read on
+  opening of an injection as a client sends it, each character by its escape, `%E2%80%A8`,
+  `%u2028` or `%0A` for the line break, and that HTTP.sys refused. It is marked `refused`, so it is read on
   those requests and on no other, and it is the one activity they show. It is of Initial
   Access, `T1190`, as an attempt: its impact says that the code started nothing.
 - `MachineKeyRead` is a read of the machine keys of ASP.NET, which sign and decrypt a ViewState:
   `appcmd` handed `machineKey`; `findstr`, `find` or `Select-String` handed `machineKey`,
   `validationKey` or `decryptionKey`; `aspnet_regiis -pd` or `-pdf`; `reg query` of a key that
-  holds `AutoGenKey`; and `MachineKeySection`, `ValidationKeyInternal`, `DecryptionKeyInternal`
-  or `GetSection("system.web/machineKey")` in code. Huntress, Sophos and eSentire report each
-  as a command of this campaign (`docs/research/nemesiis/trace-back.md`, 2.4). A key of the
+  holds `AutoGenKey`; and `MachineKeySection`, `ValidationKeyInternal`, `DecryptionKeyInternal`,
+  `s_autogenKeys` or `GetSection("system.web/machineKey")` in code. Huntress, Sophos and eSentire
+  report each command of this campaign (`docs/research/nemesiis/trace-back.md`, 2.4), and
+  Arctic Wolf prints injected code that reads the field `s_autogenKeys`
+  (`docs/research/nemesiis/injected-code.md`). A key of the
   registry is the subject `key`, a configuration file `file`. It is of Credential Access:
   `T1552.001` for a file and `T1552.002` for the registry.
 - Nmap's service probe asks for `/nice%20ports%2C/Tri%6Eity.txt%2ebak`
@@ -1424,23 +1455,31 @@ the same tools from the same client. Its addresses are documentation addresses, 
 carries a payload.
 
 `nemesiis` is what an IIS server kept of requests that inject code, in one folder: a log in the
-W3C extended format, the error log of HTTP.sys and five files the requests had the server write. The log holds visitors and
-three clients. One sends the same code at three component folders in two seconds, with a user
-agent that names a proof of concept, and is answered 404 twice and 200 once. One sends, with no
-user agent, code that starts `whoami`, `hostname` and `ipconfig` with their output redirected to
-a file it then asks for, reads the machine keys with `reg query`, `appcmd` and `findstr`, fetches
-a file with `certutil`, makes a scheduled task, starts a command it takes from a header, three
-times, and starts an encoded command of PowerShell. One echoes a marker and lists processes,
-connections and accounts. Each path holds the line separator and the curly quotation marks as
-the server decodes them, and `+` for each space. The generated source, the preservation file and
-a file of the shape of an assembly hold the path of the request that starts `whoami`; the
-assembly is none: an `MZ` header, the signature `BSJB` and one user string with its length. Two
-files hold what the redirected commands put out. The error log names its fields and holds a
-connection that timed out, four requests HTTP.sys refused, three of them with code the access
-log holds too and one with code no other file holds, each as the client sent it, with its
-percent-escapes, and one request a worker process abandoned, whose code stops the worker. No
-request works as written: each path is far
-shorter than the flaw needs, has three of the seven or eight steps of its traversal and names a
+W3C extended format, the error log of HTTP.sys and five files the requests had the server
+write. Each code has the lines `docs/research/nemesiis/injected-code.md` sets out: the lines
+that close the method the path stands in, the statements, and the lines that open the method
+again. The log holds visitors and four clients. One sends a marker at three component folders
+in two seconds, with a user agent that names a proof of concept, and is answered 404 twice and
+200 once. One sends a marker joined of pieces, with a token after the comment mark. One sends,
+with no user agent: code that starts `whoami.exe` and `hostname.exe`; twice, a POST whose code
+runs what a field of the form holds and keeps what it puts out in a file, and a GET whose code
+writes that file into the response; code that reads the keys the runtime generated from its
+field; code that reads them with `reg query`; code that fetches a file with `certutil`; a
+download written without a slash; code that runs what the header `X-Cmd` holds, three times,
+each with a token of its own before the colon; and an encoded command of PowerShell. One
+echoes a marker and lists processes, connections and accounts. No code holds a slash or an
+angle bracket of its own: each is written as `Chr(47)` or `Chr(62)`, and a path of a file with
+`/` for each backslash. Each path holds the line separator and the curly quotation marks as
+the server decodes them, and `+` for each space. The generated source, the preservation file
+and a file of the shape of an assembly hold the path of the first POST, the source with a
+backslash for each slash; the assembly is none: an `MZ` header, the signature `BSJB`, a few
+names and six user strings, each with its length. Two files hold what the commands put out.
+The error log names its fields as Windows Server 2025 does and holds a connection that timed
+out, four requests HTTP.sys refused, three of them with code the access log holds too and one
+with code no other file holds, each as the client sent it, with `%u` before the number of each
+character, and one request a worker process abandoned, whose code stops the worker. No request
+works as written: each lacks the session token and the query the flaw needs, is far shorter
+than the flaw needs, has three of the seven or eight steps of its traversal and names a
 component folder that does not exist. Its addresses are documentation addresses, and its
 accounts and hosts are made up. `scripts/nemesiis.py` writes the folder and its times.
 

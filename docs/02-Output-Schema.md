@@ -88,7 +88,7 @@ Impact
 | Summary | a count and its breakdown, `tools` with the names of the known tools; where requests inject code or files hold it, the row `injected`: the different codes, the requests of web-server logs that carry them and how many of those HTTP.sys refused; with a window of time, the row `left out`: the files outside it and what the window left out, and the row `requests left out`: the requests of web-server logs outside it; with an image, the row `volumes`: the volumes that were read, and each volume of the image with its file system or with why it was not read | none |
 | Tactics | tactic, its ATT&CK and ATLAS identifiers, the files that show it | `intents`: the intents of those files, every one, in the order of the timeline |
 | Timeline | a block for each intent, or for each period where no file names an intent: the intent and the frameworks whose form its identifier has, or the tactics of the period, and when it ran | a row for each ATT&CK technique of its files, which an activity or a command shows: the technique, the tactic it is of and the ATLAS technique it infers, each by its identifier and its name; a row for the tools of a tactic that no technique is named for; that no technique was identified, where none was; `watchlist`: the matches of its files |
-| Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it or the logs whose requests carry its user agent, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK. Then the group `injected`: each code that requests inject and files hold, in the order it was first sent: the form of the injection, how many requests carry it, or how many files hold it where no request does, from when until when, and the tactics and techniques of what it starts and shows | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, the addresses a binary holds and the requests it sent. For injected code: `code`, the code made readable and cut to 200 bytes; `refused`, how many of its requests HTTP.sys answered itself, before the server read them, and the reasons it gave; `runs`, the command lines it starts; `reads`, the fields of the request it reads; `sent by`, the clients; `page`, the pages it has the server compile; `held in`, the files that hold it; `wrote`, the files among the evidence that its commands write; `read back`, the requests for those files that do not carry the code; `what`, the requests that carry it |
+| Findings | activity, lines, tactics, techniques; an activity is also what the accounts and the security identifiers an output holds first show, such as `DomainAccountDiscovery` and `LocalGroupDiscovery`. Then the group `tools`: a known tool, the files that hold the addresses that sign it or the logs whose requests carry its user agent, `attack` or `grey`, the tactics of its command and its identifier among the software of ATT&CK. Then the group `injected`: each code that requests inject and files hold, in the order it was first sent: the form of the injection, how many requests carry it, or how many files hold it where no request does, from when until when, and the tactics and techniques of what it starts and shows | `what`: the lines that show it, each with its place; for a known tool, the lines that hold its addresses, the addresses a binary holds and the requests it sent. For injected code: `code`, the code made readable and cut to 200 bytes; `refused`, how many of its requests HTTP.sys answered itself, before the server read them, and the reasons it gave; `runs`, the command lines it starts, as far as it writes them: a part it takes from the request stands as `{header:X-Cmd}`, a part it works out some other way as `{?}`, and each slash of the request as the backslash the server compiles; `fed by`, where a command line it starts and does not write comes from, as `header X-Cmd`, or the expression as the code writes it; `reads`, the fields of the request it reads, each as where it is from and its name, as `header X-Cmd`, `field c`, `user agent` or `body`: what a request sent in one is in no log; `sent by`, the clients; `page`, the pages it has the server compile; `held in`, the files that hold it; `wrote`, the files among the evidence that its commands write; `read back`, the requests for those files that do not carry the code; `what`, the requests that carry it |
 | Targeted, a group per kind | the value, for an address whether it is private or public, whether it is prior or discovered, the places in the scripts | `from`: the output that held a discovered value first; `what`: the script lines that name it |
 | Targeted, a group per thing the activities acted on | the thing, such as a task, an archive or a file, and the activities that acted on it; a task also with what it runs; a resource after the activities that acted on it | `what`: the lines that act on it |
 | Exposure, a group per kind, then one per service that has a group of its own | the value; where the evidence says so, what the value is, whose it is and what it is for; whether it was collected or used; the places. A password or another secret is listed by what it is first: what, collected or used, the value, the places | none |
@@ -490,14 +490,15 @@ Each request of `requests` is an object.
   file name with an extension; an address in a value gives the path after its host.
 - A request that injects code uses, beside those, each file that holds the same code, as the
   generated source, the preservation file and the assembly of a compiled page do, and each file
-  a command of the code names, such as the file its output is redirected to.
+  the code names in a command or in a string literal, such as the file its output is redirected
+  to and the file it writes into its response.
 - A name names a file when it ends in the name of the file and the folders before agree as far
   as both go, whatever the case of their letters: `/pub/media/x.php` names
   `var/www/html/pub/media/x.php` and `media/x.php`, and not `srv/other/x.php`. A name that two
   files fit equally names neither.
 - One of the two shows something: the request, by an activity; or the file, by an activity, a
-  known tool, a watchlist match, injected code it holds, a command of injected code that names
-  it, or an intent its path names. The request of a visitor for a file
+  known tool, a watchlist match, injected code it holds, injected code that names it, or an
+  intent its path names. The request of a visitor for a file
   that shows nothing uses none, and the client of a request is no indicator for using a file.
 - The variables a file reads are those `internal/vars/fields.json` finds in its text: of PHP,
   `$_GET['name']` and `$_REQUEST['name']`. The body of a request is no part of a log, so a
@@ -516,7 +517,7 @@ One row per activity, per distinct indicator, per tactic, per known tool and per
 | `tactic` | the tactics of the activity, of the files that hold the indicator, or of the command of the known tool; on injected code, those of the tools it starts and of the activities its text shows, and `null` where HTTP.sys refused every request that carries it and no file holds it |
 | `indicator` | the indicator's value; `null` on an activity, tactic or tool row |
 | `tool` | on a known tool, `attack` for a tool made to attack and `grey` for one administrators use too; `null` otherwise |
-| `code` | on injected code, the code made readable, one statement after another, cut to 4 KiB; `null` where the code of an injection is not read, and on any other row |
+| `code` | on injected code, the statements of the code made readable, one after another, without the lines that only hold it in place, each slash as the backslash the server compiles, cut to 4 KiB; `null` where an injection holds no statement, and on any other row |
 | `requests` | on injected code, how many requests of the web-server logs carry it, `0` where only a file holds it; `null` on any other row |
 | `refused` | on injected code, how many of those requests HTTP.sys answered itself, by the reason its error log gives, so that the server read none of them; `null` on any other row |
 | `files` | the files that show it; on injected code, the logs whose requests carry it and the files that hold it |
@@ -527,7 +528,7 @@ One row per activity, per distinct indicator, per tactic, per known tool and per
 | `atlas` | on an activity, its MITRE ATLAS techniques; on a tactic, its ATLAS tactic; `null` on an indicator |
 | `evidence` | on an activity, the first 24 lines that show it, in the order of the timeline; on a known tool, the first 24 lines that hold its addresses, and for a file whose text is not read the addresses it holds, with no line, then the requests of a log it sent; on injected code, the earliest 24 requests that carry it, or the file that holds it, with no line, where no request does; `null` otherwise |
 | `what` | on an activity, a known tool or injected code, those lines as the report writes them under `what`, each with its place and every one of them; `null` otherwise |
-| `targets` | on an activity, what those lines act on, each with its kind, and not the client that asked a request, as the `targets` of the `report` class: `account svc; unit sync.service`; on injected code, each command it starts and each field of the request it reads as `command`, and each page it names and each file its commands write as `file`; `null` otherwise |
+| `targets` | on an activity, what those lines act on, each with its kind, and not the client that asked a request, as the `targets` of the `report` class: `account svc; unit sync.service`; on injected code, each command it starts, each field of the request it reads and each expression that gives a command line it does not write as `command`, and each page it names and each file its commands write as `file`; `null` otherwise |
 | `ip` | the IP addresses the lines name, and the client a request of a log was `asked by`, which is no target; on an `IPv4` indicator, its value |
 | `host` | the hosts the lines act on or name: a device, and a domain that a script names; on a `Domain` indicator, its value |
 | `port` | the ports the lines act on |
@@ -564,10 +565,13 @@ Sort: severity from `high` to `low`, then activities, indicators and tactics, ea
 - A tactic row lists every file that shows the tactic: a script, and an output or any other
   file that shows it. The tactics of a file are those of its `trace` row.
 - A row of injected code is one code, whichever requests carry it and whichever files hold it.
-  Two requests carry the same code when their code reads the same once it is made readable:
-  the same code sent at several component folders is one row with several pages. Its `ip` lists
-  the clients that sent it, its `command` the command lines it starts, among them what an encoded
-  command decodes to, and the fields of the request it reads, and its `file` the pages it has the
+  Two requests carry the same code when their statements read the same once they are made
+  readable: the same code sent at several component folders is one row with several pages, and
+  so is the same code sent with a token before its opening or after its closing comment mark
+  that changes from one request to the next. Its `ip` lists the clients that sent it, its
+  `command` the command lines it starts as far as it writes them, among them what an encoded
+  command decodes to, then the fields of the request it reads, as `header X-Cmd`, and each
+  expression that gives a command line it does not write, and its `file` the pages it has the
   server compile and the files among the evidence that its commands write. The requests that
   read such a file back are in the `requests` of that file in the `trace` class.
 - The status of a request does not say whether its code ran, so the lines of `evidence` hold

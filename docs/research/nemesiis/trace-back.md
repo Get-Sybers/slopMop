@@ -79,6 +79,18 @@ found, in the order an intrusion runs.
 | **Technique** | T1190 Exploit Public-Facing Application, Initial Access. |
 | **In the framework's own folder** | Where ARTEX is the framework: the exploit request passes through ARTEX's recording proxy (`traffic/traffic.go`) and is indexed in `traffic/_index/index.sqlite` (read in source, BaaRai/ARTEX at e9d4217, `traffic/traffic.go:44`). |
 
+#### Injected code in `cs-uri-stem`
+
+| Part | Holds |
+|---|---|
+| **What the victim sees** | Lines of Visual Basic in the path of the request, each after a U+2028: `#If P=0`, `End Sub`, `Shared Sub New`, the statements, `End Sub`, `Sub R(__ctrl)`, `#Const P=1`, `#EndIf` and a comment mark, after an opening of a curly quotation mark and `,1)` (reported, Searchlight; reported, Huntress). The statements are the code that ran. SANS prints one that starts a command: `Dim o=CreateObject(“WScript.Shell”).Exec(HttpContext.Current.Request.Headers(“X-Cmd”))` (reported, SANS ISC). `injected-code.md` records every statement a publisher prints. |
+| **What caused it** | ASP.NET writes the path of the page into a line directive of the source it compiles, unescaped (read in source, `microsoft/referencesource` at `ec9fa9a`, `System/compmod/microsoft/visualbasic/VBCodeProvider.cs:1694-1701`). The lines around the statements close the method the directive stands in, hold a shared constructor, and open the method again (reported, Searchlight). |
+| **Why** | A shared constructor runs when the page class is first used, before the request ends in an error (reported, Searchlight). The statements confirm that code runs, start a command, or read a key inside the worker process. |
+| **Visible to the victim** | Yes: in IIS W3C access logs, decoded, a space as `+`. A command the code takes from a request header or a body is not: the log holds the name of the header and not what it held (reported, Huntress citing SANS ISC; reported, Arctic Wolf). |
+| **Condition and strength** | Present in every request of the type-initialiser form. Strong: the code is the attacker's own text. What it started is only as complete as the code: a command line taken from the request is absent, and one joined of pieces is read by joining them (`injected-code.md`, section 2). A path holds no `"`, `<`, `>` or `\|`, and the server compiles each of its slashes as a backslash (read in source, `mscorlib/system/io/pathinternal.cs:32-39`, `System.Web/Compilation/BaseCodeDomTreeGenerator.cs:894`). |
+| **Technique** | T1190 Exploit Public-Facing Application, Initial Access; T1059 Command and Scripting Interpreter, Execution, where the code starts a command. |
+| **In the framework's own folder** | Where ARTEX is the framework: the request is indexed by the recording proxy, as the entry above states. Whether the index keeps the header that carried a command is not known. Where the operator is unknown: not known. |
+
 #### PoC markers in the response
 
 | Part | Holds |
@@ -119,7 +131,7 @@ found, in the order an intrusion runs.
 
 | Part | Holds |
 |---|---|
-| **What the victim sees** | A GET request for `/o_<6 random characters>.txt` in the IIS access log, reading back the output of a command that was redirected to that file (reported, Sophos; reported, Huntress). |
+| **What the victim sees** | A GET request for `/o_<6 random characters>.txt` in the IIS access log, reading back the output of a command that was redirected to that file (reported, Sophos; reported, Huntress). Huntress describes the GET as one that "reads the output file back into the response", with a random token in its path, and prints no line of it; a request whose injected code names the file fits that too (`injected-code.md`, Not confirmed). |
 | **What caused it** | The injected code or a stager writes command output to a temp file; a subsequent request reads it back through the web server. |
 | **Why** | To exfiltrate command output over HTTP when the exploit channel is one-way. |
 | **Visible to the victim** | Yes: in IIS W3C access logs. |
