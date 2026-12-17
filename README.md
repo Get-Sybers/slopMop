@@ -12,6 +12,10 @@
 - [Conformance](docs/04-Conformance.md)
 - [Build](docs/05-Build.md)
 - [ARTEX records](docs/artex/records.md)
+- [ARTEX research](docs/research/artex)
+- [Cairn research](docs/research/cairn)
+- [Decepticon research](docs/research/decepticon)
+- [NemesIIS research](docs/research/nemesiis)
 - [Rules for contributors and agents](AGENTS.md)
 - [Changelog](CHANGELOG.md)
 
@@ -99,26 +103,9 @@ The first reads a folder of a disk image or a UAC collection, the second a folde
 machine. Each reads every file of that time or later in the folder and below it, analyses them
 once, prints the report and saves it to the folder named. Nothing is remembered between runs.
 
-```text
-$ slopmop -start 2025-03-02T09:10 -inputdir case42/ai_workdir -outdir reports/case42 report
-slopmop report   case42/ai_workdir
-[x] HIGH - 4 impacts: 2 high, 2 low
-[x] high   [!] medium   [i] low
-
-Summary
-  files       10  3 scripts, 6 outputs
-  left out    6   before 2025-03-02T09:10:00Z
-  indicators  10  1 Base64Blob, 2 Domain, 1 EncodedCommand, 1 GUID, 2 IPv4, 3 SHA1
-  activities  1
-  tactics     4
-  tools       0
-  targeted    4   Hostnames 2, IP addresses 2
-  exposed     3   Tenants 1, IP addresses 2
-
-Tactics   (tactic, identifiers, files)
-  [x] CredentialAccess  TA0006, AML.TA0013  20250302_092200_step05_export.ps1
-  [x] LateralMovement   TA0008, AML.TA0015  20250302_091500_step04_certs.ps1
-```
+<p align="center">
+  <img src="docs/report-html.png" alt="The HTML report of a run: the summary, the tactics and the timeline" width="85%">
+</p>
 
 `-m` reads an image through [gomount](https://github.com/Get-Sybers/gomount): E01, raw, VMDK, VHDX,
 VHD, QCOW2, VDI, DMG and sparse images, and the archive of a UAC collection, with NTFS, ext2 to

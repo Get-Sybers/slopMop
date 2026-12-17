@@ -14,10 +14,12 @@ All notable changes to this project are recorded in this file. The format follow
 
 - `README.md` opens with what slopMop is, and sets out in the sections `Offered outputs` and
   `Currently traced` the questions a report answers and the evidence it reads.
-- `README.md` lists its documents under the banner, says in `Why slopMop` where the research is,
-  and names what is covered under `AI Harnesses and campaigns covered`.
+- `README.md` lists its documents under the banner, among them the research folder of ARTEX, of
+  Cairn, of Decepticon and of NemesIIS. It says in `Why slopMop` where the research is, and
+  names what is covered under `AI Harnesses and campaigns covered`.
 - The section `Use` of `README.md` is `Quick start`. It shows two commands, one that reads a
-  folder of an image and one that reads a folder, each with `-start` and `-outdir`.
+  folder of an image and one that reads a folder, each with `-start` and `-outdir`, and a
+  picture of the HTML report, `docs/report-html.png`, where it showed the printed report.
 
 ### Removed
 
