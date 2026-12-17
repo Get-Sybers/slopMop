@@ -4,16 +4,16 @@
   <img src="docs/slopmop.png" alt="slopMop banner" width="85%">
 </p>
 
-<p align="center">
-  <a href="docs/01-Command-Grammar.md">Command grammar</a> ·
-  <a href="docs/02-Output-Schema.md">Output schema</a> ·
-  <a href="docs/03-Architecture.md">Architecture</a> ·
-  <a href="docs/04-Conformance.md">Conformance</a> ·
-  <a href="docs/05-Build.md">Build</a> ·
-  <a href="docs/artex/records.md">ARTEX records</a> ·
-  <a href="AGENTS.md">Rules for contributors and agents</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
-</p>
+## Documents
+
+- [Command grammar](docs/01-Command-Grammar.md)
+- [Output schema](docs/02-Output-Schema.md)
+- [Architecture](docs/03-Architecture.md)
+- [Conformance](docs/04-Conformance.md)
+- [Build](docs/05-Build.md)
+- [ARTEX records](docs/artex/records.md)
+- [Rules for contributors and agents](AGENTS.md)
+- [Changelog](CHANGELOG.md)
 
 slopMop is a static-analysis tool that traces the chains AI-enabled attack campaigns leave
 behind. Its purpose is to help the people who investigate these campaigns. It stitches the slop
@@ -53,11 +53,6 @@ derived research [here](https://github.com/Get-Sybers/slopMop/tree/main/docs/res
 | What did it take? | `exposure`: the passwords, tokens, keys and accounts the files hold, whose each is, what it is used against, and whether an output collected it or a script brought it |
 | What does it mean, and what should be done about it? | `impact`, `remediation` and `mitigation`: each with the files, the lines and the accounts it rests on |
 
-Every run prints the report and saves it as one HTML page, as Markdown and as plain text. What
-the report rests on is saved beside it as CSV and JSON: the files, the timeline, the intents, the
-findings, what was targeted and what was exposed. The [output schema](docs/02-Output-Schema.md)
-sets out each file and each column.
-
 ## Currently traced
 
 | Evidence | How it is read |
@@ -67,9 +62,9 @@ sets out each file and each column.
 | Encoded payloads | the argument of `-EncodedCommand` and Base64 handed to `FromBase64String`, `b64decode`, `base64 -d` or `atob`, decoded two layers deep. Nothing is run. |
 | Web-server logs | the W3C extended format of IIS, the error log of HTTP.sys and the common and combined formats of Apache httpd and nginx, by their requests. Each request is dated by its own entry and tied to the file among the evidence it asks for. |
 | Binaries | never run and never disassembled: read for the addresses that sign a known tool, such as mimikatz, Impacket or NetExec, and for the path a compiled page keeps. |
-| Disk images | E01, raw, VMDK, VHDX, VHD, QCOW2, VDI, DMG and sparse images, and the archive of a UAC collection, with NTFS, ext2 to ext4, XFS, vfat, APFS and HFS+ in their partitions, LVM2 volume groups and APFS containers. They are read through [gomount](https://github.com/Get-Sybers/gomount), read-only and without mounting anything. |
+| Disk images | E01, raw, VMDK, VHDX, VHD, QCOW2, VDI and DMG, and the archive of a UAC collection, read-only and without mounting anything. |
 
-## AI harnesses and campaigns covered
+## AI Harnesses and campaigns covered
 
 | Covered | What slopmop reads of it |
 | --- | --- |
@@ -95,30 +90,17 @@ started nothing.
 
 ## Quick start
 
-Take the Windows binary from a [release](https://github.com/Get-Sybers/slopMop/releases), or
-[build it](docs/05-Build.md).
-
-A folder inside a disk image or a UAC collection:
-
 ```sh
-slopmop -m <image> -inputdir <folder> report -start <time> -outdir <folder>
+slopmop -m <image> -start <time> -inputdir <folder> -outdir <folder> report
+slopmop -start <time> -inputdir <folder> -outdir <folder> report
 ```
 
-A folder on the machine you are at:
-
-```sh
-slopmop -inputdir <folder> report -start <time> -outdir <folder>
-```
-
-| Option | What you give it |
-| --- | --- |
-| `-m` | the disk image, or the archive of a UAC collection. It is opened read-only and nothing is mounted, so you need no privilege. |
-| `-inputdir` | the folder to read, with everything below it. With `-m` it is a folder in the image, such as `/Users/*/Downloads`. |
-| `-start` | a day, `2026-10-22`, or a day and a time, `2026-10-22T09:30`, in UTC unless it names a zone. Only the files and the log entries of that time or later are read. |
-| `-outdir` | the folder the report is saved to. It is never inside the folder that is read. |
+The first reads a folder of a disk image or a UAC collection, the second a folder of the
+machine. Each reads every file of that time or later in the folder and below it, analyses them
+once, prints the report and saves it to the folder named. Nothing is remembered between runs.
 
 ```text
-$ slopmop -inputdir case42/ai_workdir report -start 2025-03-02T09:10 -outdir reports/case42
+$ slopmop -start 2025-03-02T09:10 -inputdir case42/ai_workdir -outdir reports/case42 report
 slopmop report   case42/ai_workdir
 [x] HIGH - 4 impacts: 2 high, 2 low
 [x] high   [!] medium   [i] low
@@ -136,17 +118,34 @@ Summary
 Tactics   (tactic, identifiers, files)
   [x] CredentialAccess  TA0006, AML.TA0013  20250302_092200_step05_export.ps1
   [x] LateralMovement   TA0008, AML.TA0015  20250302_091500_step04_certs.ps1
-  ...
-
--> saved to reports/case42: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json
 ```
 
-A password, a hash, a token and a key are written as they stand in the evidence, so keep the
-output folder as you keep the evidence.
+`-m` reads an image through [gomount](https://github.com/Get-Sybers/gomount): E01, raw, VMDK, VHDX,
+VHD, QCOW2, VDI, DMG and sparse images, and the archive of a UAC collection, with NTFS, ext2 to
+ext4, XFS, vfat, APFS and HFS+ in their partitions, LVM2 volume groups and APFS containers. The
+image is opened read-only and nothing is mounted, so no privilege is needed. Each file keeps the
+times its volume records and where it lies: the image, the volume, the path and the inode or the
+record of the master file table. The [command grammar](docs/01-Command-Grammar.md) sets out the
+folders `-inputdir` names in an image.
 
-`--help` works at every point of a command line and says what can follow it. The
-[command grammar](docs/01-Command-Grammar.md) sets out every option, among them `-stop`,
-`-intelfile` and the sections to name after `report`.
+Without `-outdir` the output is saved to `slopmop-<folder name>` in the current directory, or to
+`slopmop-<image name>` with `-m`, never into the folder or the image that is read. A password, a
+hash, a token and a key are written as they stand in the evidence, so the output folder is to be
+kept as the evidence is.
+
+| File | Holds |
+| --- | --- |
+| `report.html` | the report, every section, as one page for a browser |
+| `report.md` | the report, every section, as Markdown |
+| `report.txt` | the report, every section, as plain text |
+| `files.csv` | every file with its whole path, role, size, line count, times, SHA-256 and the known tools it holds the addresses of; a file of an image with its image, its volume and its inode or record |
+| `trace.json` | the timeline |
+| `intents.csv` | the intents: the period, the frameworks whose form the identifier has, the techniques and the files of each |
+| `findings.csv` | the activities, indicators, tactics, known tools and injected codes, each with when it was seen, its lines of evidence and what it names in a column of its kind: addresses, hosts, URLs, shares, accounts, tenants, tasks, commands, files, archives and the rest |
+| `findings.json` | the same findings as JSON |
+| `targeted.json` | what the scripts name outright |
+| `exposure.csv` | what the files hold, each value as it stands and, where it is encoded, decoded |
+| `report.json` | every row of the report, with what each impact and action acts on and the lines that show it |
 
 ## Layout
 
@@ -155,7 +154,7 @@ output folder as you keep the evidence.
 | `cmd/slopmop/` | the command: wiring and exit codes |
 | `internal/` | the packages, each described in the [architecture](docs/03-Architecture.md) |
 | `scripts/` | the structural lint, the pinned-linter build, the upgrade, the MITRE catalogue builder and the builders of the image fixtures and of the fixture `nemesiis` |
-| `docs/` | command grammar, output schema, architecture, conformance, build |
+| `docs/` | command grammar, output schema, architecture, conformance |
 
 ## Licence
 
