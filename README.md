@@ -4,15 +4,26 @@
   <img src="docs/slopmop.png" alt="slopMop banner" width="85%">
 </p>
 
-**slopMop reconstructs what an attacker's AI agent did.** It is a static-analysis tool for digital
-forensics and incident response (DFIR). It reads the scripts an AI agent framework wrote during an
-intrusion, the outputs they produced and the web-server logs of the hosts it reached, and reports
-what was done, in what order and to what: a timeline, the MITRE ATT&CK and MITRE ATLAS tactics
-and techniques, the indicators of compromise, the credentials and hosts that are exposed, the
-impact and the remediation. Every statement names the file and the line that shows it.
+slopMop is a static-analysis tool that traces the chains AI-enabled attack campaigns leave
+behind. Its purpose is to help the people who investigate these campaigns. It stitches the slop
+together and flags the reportable evidence, along with where each piece came from: PII such as
+usernames and email addresses, exposed and targeted credentials, staged and targeted data, and
+changes made to the environment (persistence).
 
-It is one command, `slopmop -inputdir <folder> report`, over a folder, a disk image or a UAC
-collection. It never executes anything it reads.
+slopMop enriches these findings with the indicators of compromise (IOCs) that digital forensics
+and incident response (DFIR) analysts have come to know and love, but only to tag and enrich
+them. An IOC is never used as a lead. Instead, slopMop reverse-engineers the behaviour of the
+campaign and gives the power back to the investigator to make the call.
+
+In case there is any ambiguity: slopMop does not rely on AI to drive its analysis or its
+findings, and it does not need an internet connection to run.
+
+It reads the scripts an AI agent framework wrote during an intrusion, the outputs they produced
+and the web-server logs of the hosts it reached. It reports what was done, in what order and to
+what: a timeline, the MITRE ATT&CK and MITRE ATLAS tactics and techniques, the exposed
+credentials and hosts, the impact and the remediation. Every statement names the file and the
+line that shows it. It is one command, `slopmop -inputdir <folder> report`, run over a folder, a
+disk image or a UAC collection, and it never executes anything it reads.
 
 ## Why it exists
 
@@ -20,14 +31,14 @@ An AI agent framework, which publishers also call an agentic offensive framework
 tool, does not work as a person at a keyboard does. A language model (LLM) plans a step, writes a
 script for it, runs it, reads what came back and writes the next. What an investigator recovers is the
 residue of that loop: a working folder of machine-written scripts and their outputs, the files a
-worker left on a host, and a web-server log of machine-written requests. Of one intrusion
-Infrawatch reports an agent that carried out at least 928 tasks in 13 hours, more than one a
-minute, with 23 variants of one exploit and up to 363 requests at a single target
+worker left on a host, and a web-server log of machine-written requests. In one intrusion,
+Infrawatch reports that an agent carried out at least 928 tasks in 13 hours, more than one a
+minute, using 23 variants of one exploit and up to 363 requests against a single target
 ([campaign research](docs/research/nemesiis/campaign.md)).
 
-No person reads that volume line by line, and it is not the evidence that host forensics is built
-around. slopMop is built around it: it follows what a framework leaves behind, and turns it into
-one account that a person can check.
+Nobody reads that volume line by line, and it is not the kind of evidence that host forensics
+tools are built around. slopMop is built around it. It follows what a framework leaves behind
+and turns it into a single account that a person can check.
 
 ## What it tells you
 
@@ -38,19 +49,19 @@ one account that a person can check.
 | What did each step do, and with what? | `findings`: each activity with the lines that show it, each known tool, and each code a request had a server compile |
 | Who and what was it aimed at? | `targeted`: the IP addresses, hostnames and email addresses the scripts name outright, and whether the agent knew each beforehand or found it during the run |
 | What did it take? | `exposure`: the passwords, tokens, keys and accounts the files hold, whose each is, what it is used against, and whether an output collected it or a script brought it |
-| What does it mean, and what does it call for? | `impact`, `remediation` and `mitigation`: each with the files, the lines and the accounts it rests on |
+| What does it mean, and what should be done about it? | `impact`, `remediation` and `mitigation`: each with the files, the lines and the accounts it rests on |
 
 ## How it differs
 
 | | |
 | --- | --- |
-| **It traces; it raises no alert** | It is no detection tool and holds no rule that fires. It explains evidence after the fact: what was done, in what order and to what. |
-| **It says what a line does** | `curl`, `Invoke-RestMethod` and `az` say nothing of what a call does. slopMop names the operation a line shows: a role assignment in Entra ID, a mailbox read, a Key Vault secret read, a scheduled job, a reverse shell, a web shell that runs a field of the request. It knows more than 120 such activities across more than 110 ATT&CK techniques, and reads from the line what it acts on: an account, a file, a host. |
-| **It keeps the agent's own structure** | A framework numbers the intents of its plan, and the number stands in its folders and file names: `i7` as ARTEX writes it, `i014` as Cairn does. The timeline is told intent by intent, as the agent ran it. The form of an identifier tells two frameworks apart and attributes nothing. |
-| **It reads what was taken** | A secret is found by the name of its field, by where it stands or by its shape, and a placeholder is not reported as one. A token is decoded to say whose it is and what it is for. Impact and remediation name the accounts and credentials they concern. |
-| **It turns volume into findings** | Every request that carries the same injected code is one finding, with who sent it, when, what it ran and which files hold it. A loop counts once. The requests of a visitor are no indicator. |
+| **It traces; it raises no alert** | It is not a detection tool, and it has no rules that fire. It explains evidence after the fact: what was done, in what order and to what. |
+| **It says what a line does** | `curl`, `Invoke-RestMethod` and `az` say nothing about what a call does. slopMop names the operation a line shows: a role assignment in Entra ID, a mailbox read, a Key Vault secret read, a scheduled job, a reverse shell, a web shell that runs a field of the request. It knows more than 120 such activities across more than 110 ATT&CK techniques, and reads from the line what it acts on: an account, a file, a host. |
+| **It keeps the agent's own structure** | A framework numbers the intents of its plan, and the number stands in its folders and file names: `i7` as ARTEX writes it, `i014` as Cairn does. The timeline is told intent by intent, as the agent ran it. The form of an identifier tells the two frameworks apart, but it is not used for attribution. |
+| **It reads what was taken** | A secret is recognised by the name of its field, by where it appears or by its shape, and a placeholder is not reported as a secret. A token is decoded to show whose it is and what it is for. Impact and remediation name the accounts and credentials they concern. |
+| **It turns volume into findings** | Every request that carries the same injected code is one finding, with who sent it, when, what it ran and which files hold it. A loop counts once. An ordinary visitor's requests are not treated as indicators. |
 | **It never runs evidence** | Evidence is attacker-controlled text. It is never executed, never handed to an interpreter and never written to. The folder is opened read-only, the output is never saved inside it, and every value is escaped before it reaches a terminal or a page. |
-| **Nothing in it guesses** | It calls no model, opens no network connection and starts no process. What it knows stands in embedded data files, each checked when it is loaded. The output of a run does not depend on how many processors the machine has, and nothing is remembered between runs. |
+| **Nothing in it guesses** | It calls no model, opens no network connection and starts no process. Everything it knows lives in embedded data files that are validated when they are loaded. The output of a run does not depend on how many processors the machine has, and nothing is remembered between runs. |
 | **Its claims can be checked** | What a pattern reads is traced to the source of the tool or the framework that writes it, by file and line, under [rules of research](docs/research/research-rules.md) that give every claim its standing. One gate, `make conform`, holds the code, the documents and the expected output of every fixture. |
 
 ## What it reads
