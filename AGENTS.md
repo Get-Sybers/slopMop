@@ -54,6 +54,8 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | how evidence is read | `internal/inventory` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | how an image and its volumes are read | `internal/volume` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | how a web-server log is read | `internal/weblog` and [docs/03-Architecture.md](docs/03-Architecture.md) |
+| a reason by which HTTP.sys says it answered a request itself | `internal/weblog/reasons.json` |
+| an activity of the requests a server refused | the `refused` of the activity in `internal/activity/activities.json` |
 | how a request is tied to the files it uses, or dated | `internal/trace/asked.go` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | how injected code is tied to the files that hold it and the files its commands write | `internal/trace/injected.go` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | an image fixture | `scripts/image.sh`, then `make golden-update` |

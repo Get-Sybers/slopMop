@@ -22,7 +22,9 @@ carries in its path. Of such a campaign the folder holds the IIS log and what th
 left under `Temporary ASP.NET Files`. slopmop reads the code of each request and the commands it
 starts, lists each code once with the requests that carry it, and ties it to the generated
 source, the preservation file and the assembly that hold the same code, and to the file a
-command wrote and the request that read it back.
+command wrote and the request that read it back. It reads the error log of HTTP.sys, `HTTPERR`,
+too: a request HTTP.sys refused before the server read it is listed as an attempt whose code
+started nothing.
 
 ## Build
 

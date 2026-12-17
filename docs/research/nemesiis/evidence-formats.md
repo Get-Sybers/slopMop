@@ -80,13 +80,74 @@ names, `Diagnostics.Process`, `ProcessStartInfo`, `WScript.Shell` and `Interacti
 (read in source, `NemesIIS.yaml` line 522), written as Visual Basic writes them
 (inferred).
 
-OffSeq emphasises that HTTPERR logs are essential (12 of 19 attempts appeared only in
-HTTPERR in their tests; read in source, OffSeq README). slopMop holds no reader made for
-HTTPERR. `weblog` takes the target of a W3C request from `cs-uri-stem` and `cs-uri-query`
-alone and reads no `s-reason`, while the Velociraptor artifact names the URI field of an
-HTTPERR line `cs-uri`, which holds the query (read in source, `Velocidex/velociraptor-docs`
-at `ca9e95f`, `NemesIIS.yaml` line 323). An HTTPERR request that `weblog` reads therefore
-has no path and no reason code.
+### The error log of HTTP.sys, HTTPERR
+
+**What it is.** HTTP.sys handles some errors itself and does not pass them to an
+application: an error response to a client, such as a 400 for a parse error, a connection
+it timed out, and a request a worker process left behind when it ended (read in source,
+`MicrosoftDocs/win32` at `bc82a65`, `desktop-src/Http/error-logging-in-the-http-server-api.md`
+line 13 and `types-of-errors-logged-by-the-http-server-api.md` lines 21--23). It logs each
+under `%SystemRoot%\System32\LogFiles\HTTPERR\`. OffSeq reports that 12 of 19 exploit
+attempts in its tests stood only there (read in source, OffSeq README).
+
+**What it looks like.** Each line is one error, its fields in a fixed order and one space
+apart: date, time, client address, client port, server address, server port, protocol
+version, verb, URL with its query after `?`, protocol status, site and reason phrase. A
+field with no value is `-`, a space, a tab or a control character inside a field is `+`,
+and the reason is never empty. A URL HTTP.sys has not parsed is copied as the client sent
+it, and the field is cut at 4,096 bytes (read in source, `MicrosoftDocs/win32` at
+`bc82a65`, `desktop-src/Http/format-of-the-http-server-api-error-logs.md` lines 13 and
+20--33). That page says the log has no column headings and prints these lines:
+
+```
+2002-07-05 19:51:59 127.0.0.1 2780 127.0.0.1 80 HTTP/1.1 GET /ThisIsMyUrl.htm 400 - Hostname
+2002-07-05 20:06:01 172.31.77.6 64388 127.0.0.1 80 - - - - - Timer_MinBytesPerSecond
+```
+
+The Velociraptor artifact reads the fields of an HTTPERR log from its `#Fields` header
+where it has one, by the names `cs-uri`, `c-port` and `s-reason`, and else by place, with
+the queue after the reason and, on Server 2016 and later, the stream before the status
+(read in source, `Velocidex/velociraptor-docs` at `ca9e95f`, `NemesIIS.yaml` lines
+296--325). The two sources differ on the headings and on the fields after the reason, and
+both stand.
+
+The reason says what happened to the request (read in source,
+`types-of-errors-logged-by-the-http-server-api.md` lines 35--66):
+
+| Reason | What Microsoft says of it | slopMop reads the request as |
+|---|---|---|
+| `BadRequest`, `URL`, `Header`, `Hostname`, `Verb`, `Number`, `Invalid_CR/LF`, `Forbidden`, `Precondition`, `LengthRequired` | A parse error, or an element that is missing or forbidden | refused |
+| `URL_Length`, `FieldLength`, `RequestLength`, `EntityTooLarge` | A limit was exceeded | refused |
+| `AppOffline`, `AppPoolTimer`, `AppShutdown`, `ConnLimit`, `Disabled`, `QueueFull`, `N/A`, `N/I`, `Version_N/S` | The service is unavailable, the transfer encoding or the version is not supported | refused |
+| `Timer_AppPool`, `Timer_ConnectionIdle`, `Timer_EntityBody`, `Timer_HeaderWait` | The connection expired while the request waited in a queue, stood idle, or was still arriving | refused |
+| `Connection_Abandoned_By_AppPool` | A worker process crashed, or orphaned a pending request by closing its handle | read by the server |
+| `Connection_Dropped` | IIS did not return its logging data in time; the client may have received the response | read by the server |
+| `Timer_MinBytesPerSecond`, `Timer_Response`, `Internal` | A response was sent too slowly; reserved; an internal server error | not known, so no refusal |
+
+The artifact grades `Connection_Abandoned_By_AppPool`, `Connection_Abandoned_By_ReqQueue`,
+`AppOffline`, `AppPoolTimer`, `AppShutdown` and `Disabled` as reasons "where the request
+was handed to the application pool" (read in source, `NemesIIS.yaml` lines 326--329).
+Microsoft says of the last four that the service was unavailable, so slopMop reads a
+request with one of them as refused; both readings stand with their publishers.
+
+**slopMop coverage.** `internal/weblog` reads the error log (`docs/03-Architecture.md`,
+section 10): by the names of a `#Fields:` directive, `cs-uri` as the target and `s-reason`
+as the reason, and with no directive by the place of twelve, thirteen or fourteen fields
+(`internal/weblog/httperr.go`, `internal/weblog/w3c.go`). A request is written with its
+reason after its status, as `400:URL`. `internal/weblog/reasons.json` lists the reasons
+of the table above that are a refusal.
+
+- A request HTTP.sys refused that carries injected code shows `RefusedInjectionRequest`
+  (`activities.json:2070`, T1190) and no other activity. Its code is read and listed, and
+  counted as refused with its reason; its commands are no tools of the log, date no tactic
+  and are tied to no file (`internal/trace/injected.go`, `carry` and `readLog`).
+- Code that HTTP.sys refused each time, and that no file holds, is a finding with no
+  tactic, of low severity: the commands it lists are what was asked for.
+- A request with any other reason, as one a worker process abandoned, is read as a request
+  of the access log is: its code is written readable and its commands are those of the log.
+- Any other request of the error log is a line of the log as any request is. No activity
+  that names a bare status reads it, so a traversal HTTP.sys refused is no
+  `PathTraversalRequest`.
 
 
 ## 2. URL-encoded and double-encoded query strings
@@ -364,7 +425,7 @@ the entity `&#x2028;` (read in source, `NemesIIS.yaml` lines 434--437).
 | `web.config` XML (`.config`) | `<machineKey validationKey="..." />` | Partially: suffixes `machinekey`, `validationkey`, `decryptionkey` match on plain-text lines; `.config` is not parsed as XML | `formats.json` (no `.config`); `exposures.json` (suffixes present) |
 | PowerShell `-EncodedCommand` | `powershell.exe -EncodedCommand <base64>` | Yes; in a web-server log, where injected code hands it to PowerShell | `internal/parse/decode.go`, `internal/trace/injected.go` |
 | Sysmon XML (`.xml`) | Process creation events with command lines | Its text values, yes; a command only under an element or an attribute whose name is a command field, which the `Data Name="CommandLine"` form is not | `formats.json`, `internal/structured/xml.go` |
-| HTTPERR logs | Plain text, space-separated | No reader made for them: `cs-uri` and `s-reason` are not read | `internal/weblog/w3c.go` |
+| HTTPERR logs | `2026-12-09 14:20:58 203.0.113.77 52011 192.0.2.20 443 HTTP/1.1 GET /:... 400 - URL` | Yes, by their requests: with a `#Fields:` directive or with none; the reason is read, and a request HTTP.sys refused is an attempt whose code started nothing | `internal/weblog/httperr.go`, `internal/weblog/w3c.go`, `internal/weblog/reasons.json` |
 | `appcmd` output | Plain text | Yes (read as plain text) | — |
 | gzip-compressed payloads | PowerShell `GZipStream` | Yes (the transform is named) | `internal/parse/ps.go` |
 
@@ -405,9 +466,17 @@ web-shell activities of PHP above; T1505.004 (IIS Components) is not (checked).
 No claim in this file rests on a source that was not read. All slopMop coverage
 statements are checked against the named files.
 
-- Whether `weblog` recognises an HTTPERR file as a W3C log: it does where the file opens
-  with a `#Fields:` directive naming `cs-method` or `cs-uri-stem`, and no source read
-  prints the directive an HTTPERR log opens with.
+- The directives an HTTPERR log opens with: Microsoft's page says the log has no column
+  headings, and the artifact reads a `#Fields` header by the names `cs-uri`, `c-port` and
+  `s-reason` and prints no whole header. The fixture `nemesiis` opens its error log with
+  the directives and the field names a Windows server writes; the names slopMop does not
+  read, `cs-version`, `streamid`, `s-siteid` and `s-queuename`, are in no source read.
+- `Connection_Abandoned_By_ReqQueue`: the artifact names it beside
+  `Connection_Abandoned_By_AppPool`, and Microsoft's page does not list it. slopMop reads
+  it as no refusal, as any reason its table does not list.
+- How HTTP.sys writes the URL of an exploit request it refuses: no source read prints such
+  a line. The fixture writes it as the client sent it, with its percent-escapes, which is
+  what Microsoft's page says of a URL that is not parsed.
 - How the code of a request writes the call that starts a command: no source read prints
   the code of such a request. `injections.json` reads the calls the artifact's
   `CommandExec` rule names, as Visual Basic writes them (inferred).
@@ -431,4 +500,7 @@ exploit request and the rules that match a compiled page are from `NemesIIS.yaml
 `Velocidex/velociraptor-docs` at `ca9e95f`, recorded in `velociraptor.md`. The forms of
 the generated source, the preservation file and the assembly are from
 `microsoft/referencesource` at `ec9fa9a`, the files and lines named in section 8, read as
-data.
+data. The format of the HTTP.sys error log and its reason phrases are from
+`MicrosoftDocs/win32` at `bc82a65`, `desktop-src/Http/error-logging-in-the-http-server-api.md`,
+`format-of-the-http-server-api-error-logs.md` and
+`types-of-errors-logged-by-the-http-server-api.md`, each read in full.

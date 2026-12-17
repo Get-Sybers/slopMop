@@ -18,7 +18,7 @@ table is a data file validated at load.**
 | `internal/nametime` | reads the timestamp written into a file name; no I/O |
 | `internal/parse` | extracts commands, variables and file references from bash, PowerShell, Python and batch scripts, decodes the payloads a file carries encoded, and reads the commands an audit log of Linux or a trace of system calls records |
 | `internal/structured` | decodes JSON, XML and HTML reports into their text values and recorded commands using `formats.json` |
-| `internal/weblog` | reads the requests a web-server log records: the W3C extended format of IIS and the common and combined formats of Apache httpd and nginx; no I/O |
+| `internal/weblog` | reads the requests a web-server log records: the W3C extended format of IIS, the error log of HTTP.sys and the common and combined formats of Apache httpd and nginx, and says by `reasons.json` which requests HTTP.sys answered itself; no I/O |
 | `internal/injection` | reads the code a request path injects into a page the server compiles, as the exploit of CVE-2026-142748 (NemesIIS) writes it, and the commands that code starts, using `injections.json`; no I/O |
 | `internal/tactic` | says what a command is by its name, the ATT&CK technique and the tactic that holds it, and ranks each tactic's severity using `tactics.json` |
 | `internal/activity` | recognises what a line of evidence does (a role assignment, a mailbox read, a Key Vault secret read) and the tactics of it, using `activities.json` |
@@ -73,13 +73,14 @@ standard library alone.
 | `internal/inventory/roles.json` | each role's summary, extensions and shebang patterns | the roles are `script`, `output`, `other` in that order; extensions are lower-case, dotted and in one role; patterns compile; `other` takes neither |
 | `internal/command/commands.json` | the usage line, the options, the verbs with their sections, hints and saved files, the columns of each class, and the entities of the `finding` class: the columns that list what a finding names, each with the labels of the targets, the kinds of exposure and the indicator types it holds, and the patterns that find a value by how a command writes it, with what writes the value from their groups | names, hints and summaries present and unique; a verb names only declared options; columns pass the table check; a saved file is a file name of its own; a saved report names a format that has a writer, once; a saved table names a format that has a writer; every declared verb and section has an implementation and every implementation a declaration; a row fills exactly the declared columns; an entity is a column of the `finding` class, named once, and reads a label, a kind of exposure or an indicator type that its table declares and no other entity reads; a pattern of an entity compiles, and its value names groups of the pattern and nothing else |
 | `internal/tactic/tactics.json` | the tactics, from Reconnaissance to Impact, the severity of each and its ATT&CK and ATLAS identifiers; under `techniques`, its commands by the ATT&CK techniques each one is; under `commands`, its commands whose technique is not named | every tactic has a name, a severity of `low`, `medium` or `high`, both identifiers and at least one command; a technique has a name and a command; a command stands once under a technique, and under no technique in one tactic at most and in none that files it under one; `command` rejects an identifier the catalogue lacks and a technique that ATT&CK does not file under the tactic |
-| `internal/activity/activities.json` | each activity's name, tactics, ATT&CK techniques and patterns, the contexts some patterns need, the name of the file others count in, the subjects a matching line acts on, the patterns of a record of connections that count only together, within a window of time where they name one, and how the subjects of a label are listed: what heads their column, which labels stand beside them, whether they stand after the activities that acted on them, or that the label is an actor, whose subject did the act and is no target | names are present and unique; every activity has a tactic, an ATT&CK technique and a pattern or a spread; `command` rejects a technique the catalogue lacks, a technique ATT&CK files under none of the tactics of its activity, and a tactic ATT&CK files none of the techniques of its activity under; paths go with a known context or with a file, not both, and the expression of a file compiles; every pattern compiles and the literal it is found by holds no line break; a subject has a label and a pattern with one group; a spread has a pattern and a least of two or more, and each of its patterns the groups `to` and `at`, the group `in` or none, and no other; a label that is listed has a column and stands beside labels that subjects carry, and an actor has neither and does not stand after; `command` rejects a tactic that `tactics.json` lacks |
+| `internal/activity/activities.json` | each activity's name, tactics, ATT&CK techniques and patterns, the contexts some patterns need, the name of the file others count in, the subjects a matching line acts on, the patterns of a record of connections that count only together, within a window of time where they name one, whether the activity is one of the requests a server refused, and how the subjects of a label are listed: what heads their column, which labels stand beside them, whether they stand after the activities that acted on them, or that the label is an actor, whose subject did the act and is no target | names are present and unique; every activity has a tactic, an ATT&CK technique and a pattern or a spread; `command` rejects a technique the catalogue lacks, a technique ATT&CK files under none of the tactics of its activity, and a tactic ATT&CK files none of the techniques of its activity under; paths go with a known context or with a file, not both, and the expression of a file compiles; every pattern compiles and the literal it is found by holds no line break; a subject has a label and a pattern with one group; a spread has a pattern and a least of two or more, and each of its patterns the groups `to` and `at`, the group `in` or none, and no other; a label that is listed has a column and stands beside labels that subjects carry, and an actor has neither and does not stand after; `command` rejects a tactic that `tactics.json` lacks |
 | `internal/assess/impacts.json` | each impact's name, severity and statement, what triggers it, the indicator types to list as affected and the kinds of exposure it concerns | names are present and unique; a statement and a severity of `low`, `medium` or `high`; something triggers each; `command` rejects an activity, a tactic, an indicator type or a kind of exposure the other tables lack |
 | `internal/assess/actions.json` | each remediation's name, priority and text, and what triggers it | as for an impact |
 | `internal/exposure/exposures.json` | the services a value can be of, with their hosts; the hosts of vendors that are no target; the claims of a JSON web token that are read; under `placeholder`, what stands where a secret would and is none; and each kind of exposure: its title, its severity, whether it is a secret, an account or a credential, the field names and endings that hold it and the names that end so and do not, the indicator types that are of it, what a value must and must not look like, its patterns, and the order of the columns of its group in the report; under `accounts`, what collecting an account shows by its shape: an activity and its ATT&CK technique for how an account stands on a line, for the account itself, or for an account of a service; and, under `identifiers`, what an identifier that an output holds shows: an activity and its technique for a security identifier of an authority and a relative identifier, or for a name beside its relative identifier, and whether the identifier is of a group | names, titles and severities present and unique; a kind is an account or a credential, not both; a field name is lower-case letters and digits and in one kind; an ending has three characters or more; an indicator type is in one kind and `command` rejects one that `indicators.json` lacks; every expression compiles; a pattern has a group named `value` and a lower-case text a line must hold; a host is lower case and a vendor is listed once; a token names the claims of its owner, its audience and what is shown, or none at all; `command` rejects an order of columns that does not name each column of a group once; `command` rejects a severity that is not `low`, `medium` or `high`; a shape has an activity and a technique, an activity has one technique, a line names where its account stands, and the shape of an identifier names the identifier it finds and a lower-case text its line must hold; `command` rejects an activity that `activities.json` names, and a technique that the catalogue lacks or files under no tactic of `tactics.json` |
 | `internal/tooling/tools.json` | the known tools, each with its name, whether it is grey tooling, its identifier among the software of ATT&CK, the command `tactics.json` files it under, the addresses that sign its files, and under `agents` the texts that a user agent it sends by default holds; and, under `protocols`, the names a protocol writes as addresses | a tool has a name of its own, whatever its case, and addresses or agents or both: one of the two names it; an identifier of ATT&CK is `S` and four digits and is given once; a command is in lower case and is given once; an address is in lower case, of the shape the `Email` indicator finds, and once in its tool; an agent is in lower case, holds no control character and no white space at either end, is 1 to 64 bytes and is given once in the table; a protocol has a name of its own and names, each an address in lower case, given once and signing no tool; `command` rejects a command that `tactics.json` does not file |
 | `internal/intent/paths.json` | the rules that find an intent in a path, in the order they are tried, and the names that are none; under `forms`, each framework by its name and the expression its identifiers match | a rule has a name of its own and a pattern that compiles with a group named `id` and no group but `id` and `task`; a rejected name is present once; there is a form, and a form has a name of its own and an expression that compiles, is anchored at the start and at the end of the identifier and has no capturing group |
 | `internal/vars/fields.json` | how a script reads a field of the query of a request by its name: a pattern for each language, by the name of the language | a language has a name of its own and a pattern that compiles, with the group `name` and no other |
+| `internal/weblog/reasons.json` | under `refused`, the reasons by which HTTP.sys says in its error log that it answered a request itself, so that no application read it | there is a reason; a reason is not empty, holds no space and is given once, whatever its case |
 | `internal/injection/injections.json` | how injected code is written and read: under `breaks`, each way a line break is written and what it is read as; under `readable`, each way a quotation mark and a space are written; under `forms`, each form of injection by its name, the expression that opens it, the expression whose group `code` is the code, the expression whose group `page` is the page the server compiles, and the marks a binary that holds the code holds as UTF-16; under `starts`, how code starts a program, by the groups `program` and `arguments`; and `takes`, how code reads a field of the request | what is written and what it is read as are present, and a way is given once; there is a form, and a form has a name of its own, an opening with no group, code with the group `code` alone, a page with the group `page` alone and marks of two characters or more, each once; there is a start, and each has the group `program`, the group `arguments` or both, and no other; `takes` has the groups `from` and `name` and no other; every expression compiles |
 | `internal/mitre/catalogue.json` | for ATT&CK and for ATLAS: the version, the tactics, the mitigations with a one-sentence summary, and each technique's name, tactics and mitigations | a version, tactics, techniques and mitigations are present; a technique names only tactics and mitigations that are listed |
 | `internal/mitre/analogues.json` | the ATLAS technique that stands for an ATT&CK technique which no technique of ATLAS refers to | both techniques are in the catalogue; a pair says nothing the catalogue says already, of the technique or of the technique it is a part of, and stands once |
@@ -365,8 +366,9 @@ title of a `PROCTITLE` record whose event has no `EXECVE` record. `parse.Traced`
 ## 10. Web-server logs
 
 `weblog.Read` reads the requests of a text that is the access log of a web server, and nothing
-is run. It reads the W3C extended format IIS writes, and the common and the combined formats
-Apache httpd and nginx write. A text it does not recognise is no log, and `Read` returns false.
+is run. It reads the W3C extended format IIS writes, the error log HTTP.sys writes, and the
+common and the combined formats Apache httpd and nginx write. A text it does not recognise is no
+log, and `Read` returns false.
 
 - **W3C extended.** A line that begins with `#` is a directive. A `#Fields:` directive names the
   fields of the lines after it, and a later one replaces it. A line is a request when it has as
@@ -376,6 +378,34 @@ Apache httpd and nginx write. A text it does not recognise is no log, and `Read`
   absent leaves its value empty. The time is UTC.
 - The server writes a space as `+`. In the user, the user agent and the referer `+` reads as a
   space.
+- **The error log of HTTP.sys.** HTTP.sys answers some requests itself and logs them in
+  `HTTPERR`, where IIS never sees them: an error response to a client, a connection it timed
+  out, and a request a worker process left behind
+  (`desktop-src/Http/types-of-errors-logged-by-the-http-server-api.md:21-23` of
+  `MicrosoftDocs/win32` at `bc82a65`). Its fields stand in a fixed order: date, time, client and
+  its port, server and its port, version, method, target, status, site and reason, the last
+  never empty; a field HTTP.sys has no value for is `-`, and a space inside a field is `+`
+  (`format-of-the-http-server-api-error-logs.md:13,20-33`). The target is the path and, after
+  `?`, the query (`:30`).
+- A text with no directive is such a log when each line has those twelve fields: a date and a
+  time, two addresses with their ports, a version that begins `HTTP/` or is `-`, and a status of
+  three digits or `-`. A later server writes the queue after the
+  reason, and the stream before the status, so a line has twelve, thirteen or fourteen fields
+  (`HttpErrFieldRegex`, `content/exchange/artifacts/NemesIIS.yaml:322-325` of
+  `Velocidex/velociraptor-docs` at `ca9e95f`). The first five lines that are not empty decide,
+  as for a common log, and every line is then confirmed.
+- A text that names its fields is read by them, as any W3C log is: `cs-uri` is the target
+  whole, read where no `cs-uri-stem` is named, and `s-reason` the reason (`W3CFieldGroups`,
+  `NemesIIS.yaml:296-320`). A `#Fields:` directive that names `s-reason` makes the log an error
+  log, whose format is `httperr`.
+- `Request.Reason` holds the reason. `Reasons.Refused` says, by `reasons.json`, that HTTP.sys
+  answered a request itself, so that no application read it: a parse error, as `URL`,
+  `BadRequest` or `Header`; a limit, as `URL_Length`; a service that is unavailable, as
+  `AppOffline` or `QueueFull`; and a timer that ran out before a worker took the request, as
+  `Timer_HeaderWait` or `Timer_AppPool` (`types-of-errors-logged-by-the-http-server-api.md:35-66`).
+  A reason the table does not list is no refusal: `Connection_Abandoned_By_AppPool` is a
+  request a worker process had when it quit (`:39`), `Connection_Dropped` one the client may
+  have been answered (`:40`), and a reason no page names is not known.
 - **Common and combined.** A request is `host - user [time] "request" status bytes`, and the
   combined format adds `"referer" "user agent"`; what follows them is left alone. The second field
   is `-`: nginx writes it so in its `combined` format
@@ -433,7 +463,8 @@ A request is decoded and kept on one line.
   next, so a request never joins the next and is never cited on another line or for another
   client.
 - `Request.String` writes the time in RFC 3339 UTC, the client, the method, the status and the
-  target, separated by one space, with `-` for an absent value. The target is the path, then `?`
+  target, separated by one space, with `-` for an absent value. A request of the error log has
+  its reason after the status, as `400:URL` and `-:Timer_ConnectionIdle`. The target is the path, then `?`
   and the query where there is one. It stands last with its white space as it is, so a command a
   parameter carries reads as it would in a script; white space in every other field is written
   as percent-escapes. The user agent and the referer are no part of the line.
@@ -480,6 +511,10 @@ lets a change add a reader for.
 - A client is shown when one of its requests carries the user agent of a known tool or shows an
   activity: `activity.ReadLines` gives every line that shows one, past the 12 a hit keeps. A
   request with no client shows only itself.
+- A request of the error log that HTTP.sys refused shows only the activities of
+  `activities.json` that are marked `refused`. No application read such a request: what its
+  target holds was asked for and not done, so no command in it is read, and it uses no file.
+  A pattern that names a bare status reads no line of the error log, whose status has a reason.
 - A log is written by the server that answered. Behind a proxy that does not pass the client on,
   every request has the address of the proxy, so the requests of every client are those of one
   client: when one of them shows something, every request is read for indicators, and the misses
@@ -615,6 +650,12 @@ ties a request to the files that hold the same code.
   24, the files that hold it and the files its commands write. A log keeps 4,096 different codes;
   `Step.Dropped` counts the requests that carry another, and `report` names the log as an error
   after its output is written.
+- A request of the error log that HTTP.sys refused carries code the server never read. Its
+  code is listed with the others and counted, in `Injection.Refused` with the reasons in
+  `Injection.Reasons`, and it stands as the log holds it: its commands are no tools of the log,
+  date no tactic and tie no file. The commands of a code are those of the log from its first
+  request that was not refused. A request with any other reason of the error log, as one a
+  worker process abandoned, is read as a request the server read.
 - The status of a request does not say whether its code ran. Huntress reports 500 and 200 for
   requests that compiled on one server, and that a request the server rejects, as with 404,
   compiles nothing; the artifact reads 888 as the status a scanner's own code sets (`:51`). The
@@ -652,7 +693,8 @@ A file that is no log and no script is read for the code it holds.
   itself: a request for it is tied to it, as the request that reads an output back is.
 - `command` lists each code once as a finding of the kind `injected`, whichever logs and files
   hold it. Its tactics and techniques are those of the tools it starts and of the activities
-  its text shows, and it is `medium` at least.
+  its text shows, and it is `medium` at least. Code that HTTP.sys refused each time, and that
+  no file holds, started nothing: it has no tactic and no technique, and is `low`.
 
 ## 11. Activities
 
@@ -886,6 +928,10 @@ the operations it shows.
   injection, `/:`, a quotation mark and `,1)`, or a constructor after a line break,
   `; Shared Sub New` and `End Sub`: the requests `trace` reads the code of. The page the request
   has the server compile is the subject `file`. It is of Initial Access, `T1190`.
+- `RefusedInjectionRequest` is a request of the error log of HTTP.sys whose target holds the
+  opening of an injection and that HTTP.sys refused. It is marked `refused`, so it is read on
+  those requests and on no other, and it is the one activity they show. It is of Initial
+  Access, `T1190`, as an attempt: its impact says that the code started nothing.
 - `MachineKeyRead` is a read of the machine keys of ASP.NET, which sign and decrypt a ViewState:
   `appcmd` handed `machineKey`; `findstr`, `find` or `Select-String` handed `machineKey`,
   `validationKey` or `decryptionKey`; `aspnet_regiis -pd` or `-pdf`; `reg query` of a key that
@@ -1032,6 +1078,7 @@ the operations it shows.
 | `PathTraversalRequest` | InitialAccess | T1190 |
 | `SqlInjectionRequest` | InitialAccess | T1190 |
 | `CodeInjectionRequest` | InitialAccess | T1190 |
+| `RefusedInjectionRequest` | InitialAccess | T1190 |
 
 ## 12. Watchlist
 
@@ -1377,7 +1424,7 @@ the same tools from the same client. Its addresses are documentation addresses, 
 carries a payload.
 
 `nemesiis` is what an IIS server kept of requests that inject code, in one folder: a log in the
-W3C extended format and five files the requests had the server write. The log holds visitors and
+W3C extended format, the error log of HTTP.sys and five files the requests had the server write. The log holds visitors and
 three clients. One sends the same code at three component folders in two seconds, with a user
 agent that names a proof of concept, and is answered 404 twice and 200 once. One sends, with no
 user agent, code that starts `whoami`, `hostname` and `ipconfig` with their output redirected to
@@ -1388,7 +1435,11 @@ connections and accounts. Each path holds the line separator and the curly quota
 the server decodes them, and `+` for each space. The generated source, the preservation file and
 a file of the shape of an assembly hold the path of the request that starts `whoami`; the
 assembly is none: an `MZ` header, the signature `BSJB` and one user string with its length. Two
-files hold what the redirected commands put out. No request works as written: each path is far
+files hold what the redirected commands put out. The error log names its fields and holds a
+connection that timed out, four requests HTTP.sys refused, three of them with code the access
+log holds too and one with code no other file holds, each as the client sent it, with its
+percent-escapes, and one request a worker process abandoned, whose code stops the worker. No
+request works as written: each path is far
 shorter than the flaw needs, has three of the seven or eight steps of its traversal and names a
 component folder that does not exist. Its addresses are documentation addresses, and its
 accounts and hosts are made up. `scripts/nemesiis.py` writes the folder and its times.
