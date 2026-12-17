@@ -28,6 +28,8 @@ var (
 	// rxB64Piped is Base64 text handed to "base64 -d", and the shell it is piped on to, if any.
 	rxB64Piped = regexp.MustCompile(`(?:echo|printf)\s+(?:-[neE]+\s+)?['"]?([A-Za-z0-9+/]{16,}={0,2})['"]?\s*\|\s*base64\s+(?:-d|-D|--decode)\b(\s*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b)?`)
 	rxB64Here  = regexp.MustCompile(`base64\s+(?:-d|-D|--decode)\s*<<<\s*['"]?([A-Za-z0-9+/]{16,}={0,2})`)
+	// rxB64Atob is a Base64 literal handed to the atob of JavaScript, in any of its quotes.
+	rxB64Atob = regexp.MustCompile("\\batob\\(\\s*['\"`]([A-Za-z0-9+/]{24,}={0,2})['\"`]\\s*\\)")
 )
 
 // The shells a payload can be a script of.
@@ -46,7 +48,7 @@ type Payload struct {
 
 // Decoded returns the readable payloads a text carries: the argument of
 // -EncodedCommand, Base64 piped through "base64 -d", and a Base64 literal
-// handed to a decoding call. Nothing is run, and what is not text is dropped.
+// handed to a decoding call or atob. Nothing is run; what is no text is dropped.
 func Decoded(text string) []Payload {
 	var payloads []Payload
 	add := func(b64, shell string) {
@@ -57,9 +59,9 @@ func Decoded(text string) []Payload {
 			payloads = append(payloads, Payload{Text: decoded, Shell: shell})
 		}
 	}
-	// The four forms are searched for apart, on every processor when the
+	// The forms are searched for apart, on every processor when the
 	// text is large, and their payloads are taken in the order of the forms.
-	forms := []*regexp.Regexp{rxEncodedArg, rxB64Piped, rxB64Here, rxB64Literal}
+	forms := []*regexp.Regexp{rxEncodedArg, rxB64Piped, rxB64Here, rxB64Literal, rxB64Atob}
 	found := make([][][]string, len(forms))
 	// A form is searched for only in a text that holds what each of its matches holds.
 	var lower []byte
@@ -102,8 +104,10 @@ func Decoded(text string) []Payload {
 	for _, m := range found[2] {
 		add(m[1], "")
 	}
-	for _, m := range found[3] {
-		add(m[1], "")
+	for _, form := range found[3:] {
+		for _, m := range form {
+			add(m[1], "")
+		}
 	}
 	return payloads
 }

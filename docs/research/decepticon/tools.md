@@ -21,7 +21,7 @@ These are present in the Kali sandbox container at build time.
 | katana | v1.8.0 | `/usr/local/bin/katana` | No | Yes (`recon`) |
 | nuclei | v3.11.1 | `/usr/local/bin/nuclei` | No | Yes (`exploitation`) |
 | naabu | v2.6.1 | `/usr/local/bin/naabu` | No | No |
-| gobuster | v3.8.2 | `/usr/local/bin/gobuster` | No | Yes (`exploitation`) |
+| gobuster | v3.8.2 | `/usr/local/bin/gobuster` | Yes (as `gobuster`, by its user agent) | Yes (`exploitation`) |
 
 (**read in source**: `containers/sandbox.Dockerfile:13-18, 230-235`)
 
@@ -29,15 +29,15 @@ These are present in the Kali sandbox container at build time.
 
 | Tool | Package | In `tools.json` | In `killchain.yaml` |
 | --- | --- | --- | --- |
-| Nmap | `nmap` | Yes (as `Nmap`, grey) | Yes (`recon`) |
+| Nmap | `nmap` | Yes (as `Nmap`, grey, by its addresses and its user agent) | Yes (`recon`) |
 | dig (dnsutils) | `dnsutils` | No | No |
 | whois | `whois` | No | No |
 | netcat | `netcat-openbsd` | No | No |
 | ping | `iputils-ping` | No | No |
-| WhatWeb | `whatweb` | No | Yes (`recon`) |
+| WhatWeb | `whatweb` | Yes (as `WhatWeb`, grey, by its user agent) | Yes (`recon`) |
 | Masscan | `masscan` | No | Yes (`recon`) |
-| Hydra | `hydra` | Yes (as `Hydra`) | Yes (`credential-access`) |
-| sqlmap | `sqlmap` | No | Yes (`exploitation`) |
+| Hydra | `hydra` | Yes (as `Hydra`, by its addresses and its user agent) | Yes (`credential-access`) |
+| sqlmap | `sqlmap` | Yes (as `sqlmap`, by its addresses and its user agent) | Yes (`exploitation`) |
 | Nikto | `nikto` | No | Yes (`exploitation`) |
 | smbclient | `smbclient` | No | No |
 | dirb | `dirb` | No | No |
@@ -106,7 +106,7 @@ be installed at runtime via `apt-get install` or `pip install`.
 | NetExec | `exploit`, `ad_operator` | Yes (as `NetExec`) | Yes (`credential-access`) |
 | Evil-WinRM | `postexploit` | Yes (as `Evil-WinRM`) | Yes (`lateral-movement`) |
 | Ligolo-ng | `postexploit` | No | Yes (`lateral-movement`) |
-| Chisel | `postexploit` | No | Yes (`lateral-movement`) |
+| Chisel | `postexploit` | Yes (as `chisel`, grey) | Yes (`lateral-movement`) |
 | Hashcat | `postexploit`, `ad_operator` | No | Yes (`credential-access`) |
 | Certipy | `ad_operator` | No | Yes (`credential-access`) |
 | BloodHound.py | `ad_operator` | Yes (as `BloodHound.py`) | No |
@@ -125,7 +125,7 @@ be installed at runtime via `apt-get install` or `pip install`.
 | semgrep | `analyst` (implied) | No | No |
 | bandit | `analyst` (implied) | No | No |
 | gitleaks | `analyst` (implied) | No | No |
-| frida | `mobile_operator` (implied) | No | No |
+| frida | `mobile_operator` (implied) | Yes (as `Frida`, grey) | No |
 | objection | `mobile_operator` (implied) | No | No |
 | jadx | `mobile_operator` (implied) | No | No |
 | Volatility3 | `forensicator` (implied) | No | No |
@@ -147,7 +147,7 @@ are not specifically named in agent prompts (though agents may choose them).
 | theHarvester | `recon` | Yes (as `theHarvester`) |
 | Shodan | `recon` | No |
 | fierce | `recon` | No |
-| ffuf | `exploitation` | No |
+| ffuf | `exploitation` | Yes (as `ffuf`, by its user agent) |
 | dirsearch | `exploitation` | No |
 | testssl | `exploitation` | No |
 | John the Ripper | `credential-access` | No |
@@ -198,20 +198,27 @@ are not specifically named in agent prompts (though agents may choose them).
 
 ## Summary: slopMop coverage
 
-`internal/tooling/tools.json` names 15 tools that overlap with Decepticon's
+`internal/tooling/tools.json` names 21 tools that overlap with Decepticon's
 toolset: Nmap (grey), Hydra, mimikatz, CrackMapExec, NetExec, Impacket,
 Responder, Evil-WinRM, BloodHound.py, ldapdomaindump, theHarvester, Wget (grey),
-Medusa, OpenLDAP/ldapsearch (grey), enum4linux.
+Medusa, OpenLDAP/ldapsearch (grey), enum4linux, sqlmap, gobuster, WhatWeb (grey),
+ffuf, chisel (grey) and Frida (grey). A tool is named by the addresses that sign
+its files, by the user agent it sends by default (`agents`), or by both: gobuster,
+ffuf and WhatWeb by their user agents alone, and Nmap, Hydra and sqlmap by both
+(**read in source**: `internal/tooling/tools.json`).
 
 `internal/tooling/tools.json` does not name: subfinder, httpx, katana, nuclei,
-naabu, gobuster, sqlmap, nikto, masscan, WhatWeb, Sliver, Havoc, Mythic, Rubeus,
-Certipy, Hashcat, John the Ripper, Chisel, Ligolo-ng, kerbrute, ffuf, dirsearch,
-wafw00f, amass, dnsx, RustScan, Shodan, ScoutSuite, Prowler, pacu, rclone,
-GoPhish, evilginx2, linpeas, winpeas, pspy, LaZagne, nanodump, donut, Freeze,
-ThreadlessInject, obfuscator-llvm, SharPersist, ad-miner, testssl, msfvenom,
-diskshadow, Obscura.
+naabu, nikto, masscan, Sliver, Havoc, Mythic, Rubeus, Certipy, Hashcat, John the
+Ripper, Ligolo-ng, kerbrute, dirsearch, wafw00f, amass, dnsx, RustScan, Shodan,
+ScoutSuite, Prowler, pacu, rclone, GoPhish, evilginx2, linpeas, winpeas, pspy,
+LaZagne, nanodump, donut, Freeze, ThreadlessInject, obfuscator-llvm, SharPersist,
+ad-miner, testssl, msfvenom, diskshadow, Obscura.
 
-`internal/tactic/tactics.json` exists and maps MITRE ATT&CK tactic names
+`internal/tactic/tactics.json` files the commands of each tactic of ATT&CK under
+the technique each one is, where its name alone says which. Of Decepticon's
+tools it files `nuclei` and `nikto` under `T1595.002` and `gobuster`, `dirb`,
+`ffuf` and `dirsearch` under `T1595.003`, Reconnaissance, and names `whatweb`,
+`httpx`, `subfinder`, `amass` and `katana` under Discovery
 (**read in source**: `internal/tactic/tactics.json`).
 `internal/activity/activities.json` holds patterns that match some tool output
 (credential file access, cloud API calls, cloud metadata access, vault operations)
@@ -243,5 +250,6 @@ but does not name Decepticon-specific tools or structures
 | Agent prompts (`runtime/quantum-agent/assets/prompts/standard/*.md`) | Key prompts read in full |
 | `docker-compose.yml` | Yes |
 | `docker-compose.havoc.yml` | Yes |
-| `internal/tooling/tools.json` | Grep-based search |
+| `internal/tooling/tools.json` | Yes |
+| `internal/tactic/tactics.json` | Yes |
 | `internal/activity/activities.json` | Grep-based search |

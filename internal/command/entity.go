@@ -13,6 +13,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/trace"
 	"github.com/get-sybers/slopmop/internal/vars"
+	"github.com/get-sybers/slopmop/internal/weblog"
 )
 
 const (
@@ -220,7 +221,8 @@ func (p pipeline) mentions(text string, items []exposure.Item, script bool) []me
 func (p pipeline) indicated(text string, matches []indicator.Match, logins map[cite]bool, visit func(it exposure.Item, exposed bool)) {
 	for _, m := range matches {
 		// "$USER@corp.example" reads as an address and is a variable and a domain.
-		if m.Line > 0 && m.Start > 0 && m.Start <= len(text) && text[m.Start-1] == '$' {
+		// A value that does not stand at its place, as a user agent after its request, follows nothing.
+		if m.Line > 0 && m.Start > 0 && m.Start <= len(text) && text[m.Start-1] == '$' && strings.HasPrefix(text[m.Start:], m.Value) {
 			continue
 		}
 		if _, host, found := strings.Cut(m.Value, "@"); found && logins[cite{strings.ToLower(host), m.Line}] {
@@ -301,10 +303,13 @@ func (r *reader) read(steps []trace.Step) map[evidenceAt][]mention {
 func (r *reader) mentions(s trace.Step, e activity.Evidence) []mention {
 	path, script := s.File.Path, s.File.Role == evidence.Script
 	if _, read := r.set[path]; !read {
-		r.set[path] = vars.Read(r.texts[path])
+		r.set[path] = vars.Set{}
+		if s.Log == "" {
+			r.set[path] = vars.Read(r.texts[path])
+		}
 	}
 	var out []mention
-	for _, sub := range e.Subjects {
+	for _, sub := range append(slices.Clone(e.Subjects), e.By...) {
 		value := r.set[path].Expand(sub.Plain())
 		out = append(out, mention{label: sub.Label, value: value})
 		out = append(out, r.p.mentions(value, nil, script)...)
@@ -315,7 +320,7 @@ func (r *reader) mentions(s trace.Step, e activity.Evidence) []mention {
 		return append(out, r.p.mentions(text, r.p.exposures.Extract(text), script)...)
 	}
 	if _, split := r.lines[path]; !split {
-		r.lines[path] = strings.Split(r.texts[path], "\n")
+		r.lines[path] = r.split(s)
 	}
 	last := max(e.Line, e.Last)
 	if last > len(r.lines[path]) {
@@ -329,6 +334,18 @@ func (r *reader) mentions(s trace.Step, e activity.Evidence) []mention {
 	}
 	text := whole(r.set[path].Expand(strings.Join(r.lines[path][e.Line-1:last], "\n")))
 	return append(out, r.p.mentions(text, items, script)...)
+}
+
+// split returns the lines of a file. A log is its requests, each as the line
+// a finding quotes, without what the client says of itself.
+func (r *reader) split(s trace.Step) []string {
+	text := r.texts[s.File.Path]
+	if s.Log != "" {
+		if log, ok := weblog.Read(text); ok {
+			text = log.Text()
+		}
+	}
+	return strings.Split(text, "\n")
 }
 
 // whole returns as much of a command as is read for what it names, without

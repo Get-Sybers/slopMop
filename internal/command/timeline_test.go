@@ -34,9 +34,9 @@ func runOf(t *testing.T, steps []trace.Step, intentOf map[string]string) reportR
 // brief writes a period as its first and last file and its tactics, so a
 // test states what it expects on one line.
 func (p period) brief() string {
-	files := p.first.File.Path
-	if p.last.File.Path != files {
-		files += ".." + p.last.File.Path
+	files := p.first
+	if p.last != files {
+		files += ".." + p.last
 	}
 	return files + ": " + strings.Join(p.tactics, ",")
 }
@@ -67,8 +67,8 @@ func TestPeriods(t *testing.T) {
 		t.Fatalf("periods = %q with %d files in none, want %q with 5", got, quiet, want)
 	}
 	second := all[1]
-	if second.first.File.Path != "creds.sh" || second.last.File.Path != "c2.txt" {
-		t.Errorf("the second period runs from %s to %s", second.first.File.Path, second.last.File.Path)
+	if second.first != "creds.sh" || second.last != "c2.txt" {
+		t.Errorf("the second period runs from %s to %s", second.first, second.last)
 	}
 	for name, pair := range map[string][2][]string{
 		"techniques": {second.attack, {"T1003.008", "T1552.004", "T1007"}},
@@ -80,7 +80,9 @@ func TestPeriods(t *testing.T) {
 		}
 	}
 	// A watchlist match with no tactic before it is a period of its own.
-	alone, _ := runOf(t, []trace.Step{listed, recon}, nil).periods()
+	early, late := stepAt(0, "c2.txt"), stepAt(1, "recon.sh", "Discovery")
+	early.IntelHits = listed.IntelHits
+	alone, _ := runOf(t, []trace.Step{early, late}, nil).periods()
 	if len(alone) != 2 || alone[0].brief() != "c2.txt: " || alone[1].brief() != "recon.sh: Discovery" {
 		t.Errorf("a watchlist match first gives %d periods", len(alone))
 	}

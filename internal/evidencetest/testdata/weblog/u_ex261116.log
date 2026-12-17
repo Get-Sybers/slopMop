@@ -1,0 +1,20 @@
+#Software: Microsoft Internet Information Services 10.0
+#Version: 1.0
+#Date: 2026-11-16 11:02:18
+#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) cs(Referer) sc-status sc-substatus sc-win32-status time-taken
+2026-11-16 11:02:18 192.0.2.20 GET /health - 443 - 192.0.2.80 Example-Uptime-Monitor/1.0+(+https://status.example.com) - 200 0 0 3
+2026-11-16 11:02:40 192.0.2.20 GET / - 443 - 198.51.100.77 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/142.0.0.0+Safari/537.36+Edg/142.0.0.0 - 200 0 0 46
+2026-11-16 11:02:40 192.0.2.20 GET /css/site.css - 443 - 198.51.100.77 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/142.0.0.0+Safari/537.36+Edg/142.0.0.0 https://portal.example.com/ 200 0 0 5
+2026-11-16 11:02:52 192.0.2.20 POST /account/login.aspx ReturnUrl=%2Fdefault.aspx 443 - 198.51.100.77 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/142.0.0.0+Safari/537.36+Edg/142.0.0.0 https://portal.example.com/ 302 0 0 118
+2026-11-16 11:02:53 192.0.2.20 GET /default.aspx - 443 jsmith 198.51.100.77 Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+Chrome/142.0.0.0+Safari/537.36+Edg/142.0.0.0 https://portal.example.com/account/login.aspx 200 0 0 74
+2026-11-16 11:03:05 192.0.2.20 GET / - 443 - 203.0.113.45 - - 200 0 0 12
+2026-11-16 11:03:11 192.0.2.20 GET / - 443 - 203.0.113.45 Mozilla/5.0+(compatible;+Nmap+Scripting+Engine;+https://nmap.org/book/nse.html) - 200 0 0 15
+2026-11-16 11:03:40 192.0.2.20 GET /admin - 443 - 203.0.113.45 Fuzz+Faster+U+Fool+v2.1.0-dev - 404 0 2 1
+2026-11-16 11:03:40 192.0.2.20 GET /backup - 443 - 203.0.113.45 Fuzz+Faster+U+Fool+v2.1.0-dev - 404 0 2 1
+2026-11-16 11:03:40 192.0.2.20 GET /config - 443 - 203.0.113.45 Fuzz+Faster+U+Fool+v2.1.0-dev - 404 0 2 1
+2026-11-16 11:03:41 192.0.2.20 GET /test - 443 - 203.0.113.45 Fuzz+Faster+U+Fool+v2.1.0-dev - 404 0 2 1
+2026-11-16 11:03:41 192.0.2.20 GET /account/login.aspx - 443 - 203.0.113.45 Fuzz+Faster+U+Fool+v2.1.0-dev - 200 0 0 21
+2026-11-16 11:04:02 192.0.2.20 GET / - 443 - 203.0.113.45 Mozilla/5.0+(X11;+Linux+x86_64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+HeadlessChrome/153.0.0.0+Safari/537.36 - 200 0 0 38
+2026-11-16 11:04:02 192.0.2.20 GET /css/site.css - 443 - 203.0.113.45 Mozilla/5.0+(X11;+Linux+x86_64)+AppleWebKit/537.36+(KHTML,+like+Gecko)+HeadlessChrome/153.0.0.0+Safari/537.36 https://portal.example.com/ 200 0 0 2
+2026-11-16 11:04:50 192.0.2.20 GET /default.aspx - 443 - 203.0.113.45 Claude-User+(claude-code/2.1.98;++https://support.anthropic.com/) - 302 0 0 9
+2026-11-16 11:05:18 192.0.2.20 GET /health - 443 - 192.0.2.80 Example-Uptime-Monitor/1.0+(+https://status.example.com) - 200 0 0 2

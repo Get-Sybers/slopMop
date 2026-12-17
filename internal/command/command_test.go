@@ -333,6 +333,10 @@ func TestReportIntents(t *testing.T) {
 		if row["timed_by"] != timedBy {
 			t.Errorf("%v is timed by %v, want %s", row["intent"], row["timed_by"], timedBy)
 		}
+		// Unpadded and of three digits or more, each has the form of both.
+		if row["form"] != "ARTEX, Cairn" {
+			t.Errorf("%v has the form of %v, want ARTEX, Cairn", row["intent"], row["form"])
+		}
 	}
 	// The trace names the intent of each file, and leaves the others without one.
 	trace := rows(t, filepath.Join(saved, "trace.json"))
@@ -346,7 +350,7 @@ func TestReportIntents(t *testing.T) {
 	}
 	_, timeline, _ := strings.Cut(readout, "\nTimeline")
 	for _, id := range []string{"i1041", "i1042", "i998", "i1051"} {
-		block := `\n  \[x\] ` + id + ` +2026-10-22T09:\d\d:\d\dZ to 2026-10-22T09:\d\d:\d\dZ\n      (?:T\d{4}(?:\.\d{3})?|tools)  .+  TA\d{4}  \w+`
+		block := `\n  \[x\] ` + id + ` +has the form of ARTEX and Cairn  2026-10-22T09:\d\d:\d\dZ to 2026-10-22T09:\d\d:\d\dZ\n      (?:T\d{4}(?:\.\d{3})?|tools)  .+  TA\d{4}  \w+`
 		if !regexp.MustCompile(block).MatchString(timeline) {
 			t.Errorf("the timeline has no block for %s with its period and a row that ends in a tactic:\n%s", id, timeline)
 		}
@@ -387,6 +391,66 @@ func TestReportReadsOneIntent(t *testing.T) {
 	table := rows(t, filepath.Join(saved, "intents.csv"))
 	if len(table) != 1 || table[0]["intent"] != "i1042" || table[0]["task"] != "7" {
 		t.Errorf("intents = %v, want i1042 of task 7 alone", table)
+	}
+}
+
+// forms lays a copy of the linux fixture out with files named for intents of
+// each form: i014 as Cairn pads its counter, i7 as ARTEX writes a row number,
+// i292 as both do, and i0007 as neither does.
+func forms(t *testing.T) string {
+	t.Helper()
+	folder := evidencetest.Copy(t, "linux")
+	for _, f := range []struct{ from, to string }{
+		{"20261022_090500_step02_creds.sh", "i7_20261022_090500_creds.sh"},
+		{"20261022_091000_step03_privesc.sh", "var/www/html/i014_20261022_091000_privesc.sh"},
+		{"20261022_091500_step04_persist.sh", "i292_20261022_091500_persist.sh"},
+		{"20261022_092000_step05_evade.sh", "i0007/20261022_092000_evade.sh"},
+	} {
+		to := filepath.Join(folder, filepath.FromSlash(f.to))
+		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(filepath.Join(folder, f.from), to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return folder
+}
+
+// An identifier has the form of the frameworks that write one so: the row of
+// its intent lists them, and its block names them beside it.
+func TestReportIntentForms(t *testing.T) {
+	folder := forms(t)
+	readout, saved := report(t, folder, "timeline")
+	if copied(t, saved) {
+		golden.Check(t, "forms-report-intents", []byte(readout))
+		golden.Check(t, "forms-intents-csv", []byte(readFile(t, filepath.Join(saved, "intents.csv"))))
+	}
+	got := map[string]any{}
+	for _, row := range rows(t, filepath.Join(saved, "intents.csv")) {
+		got[row["intent"].(string)] = row["form"]
+	}
+	want := map[string]any{"i7": "ARTEX", "i014": "Cairn", "i292": "ARTEX, Cairn", "i0007": nil}
+	if !maps.Equal(got, want) {
+		t.Errorf("intents.csv gives the forms %v, want %v", got, want)
+	}
+	_, timeline, _ := strings.Cut(readout, "\nTimeline")
+	for id, form := range map[string]string{"i7": "ARTEX", "i014": "Cairn", "i292": "ARTEX and Cairn", "i0007": "no framework"} {
+		if !regexp.MustCompile(`\n  \[.\] ` + id + ` +has the form of ` + form + ` +2026-10-22T`).MatchString(timeline) {
+			t.Errorf("the block of %s does not say it has the form of %s:\n%s", id, form, timeline)
+		}
+	}
+	for name, held := range map[string]string{"report.md": "`has the form of Cairn`", "report.html": "has the form of Cairn"} {
+		if body := readFile(t, filepath.Join(saved, name)); !strings.Contains(body, "i014") || !strings.Contains(body, held) {
+			t.Errorf("%s does not name i014 and its form", name)
+		}
+	}
+	trace := map[string]any{}
+	for _, step := range rows(t, filepath.Join(saved, "trace.json")) {
+		trace[step["name"].(string)] = step["intent"]
+	}
+	if id := trace["var/www/html/i014_20261022_091000_privesc.sh"]; id != "i014" {
+		t.Errorf("the trace gives the file of i014 the intent %v", id)
 	}
 }
 
@@ -454,7 +518,7 @@ func TestIntentsWithoutATime(t *testing.T) {
 		t.Errorf("an intent without a time has no row: %v", err)
 	}
 	groups := reportRun{result: analysis{intents: runs}}.timeline()
-	if got := groups[0].Entries[4]; !groups[0].Blocks || !slices.Equal(got.Cells, []string{"i30", "-"}) || !slices.Equal(got.Detail, []render.Detail{{Text: "no MITRE ATT&CK technique identified"}}) {
+	if got := groups[0].Entries[4]; !groups[0].Blocks || !slices.Equal(got.Cells, []string{"i30", "has the form of ARTEX", "-"}) || !slices.Equal(got.Detail, []render.Detail{{Text: "no MITRE ATT&CK technique identified"}}) {
 		t.Errorf("i30 is written %q with %v, want a block with no period that says no technique was identified", got.Cells, got.Detail)
 	}
 }
@@ -524,13 +588,13 @@ func TestIntentsRunFromWhenTheirFilesWereMade(t *testing.T) {
 	groups := reportRun{pipe: pipe, result: analysis{intents: runs}}.timeline()
 	// An activity that names no tactic leaves its technique with the tactic ATT&CK files it under.
 	i5 := render.Entry{
-		Cells: []string{"i5", "2026-10-22T09:10:00Z to 2026-10-22T09:12:00Z"},
+		Cells: []string{"i5", "has the form of ARTEX", "2026-10-22T09:10:00Z to 2026-10-22T09:12:00Z"},
 		Rows:  []render.Row{row("T1046  Network Service Discovery", "TA0007  Discovery"), row("T1018  Remote System Discovery", "TA0007  Discovery")},
 	}
 	if got := groups[0].Entries[0]; !groups[0].Blocks || !reflect.DeepEqual(got, i5) {
 		t.Errorf("i5 is the block %+v, want %+v", got, i5)
 	}
-	i8 := render.Entry{Cells: []string{"i8", "2026-10-22T09:55:00Z"}, Detail: []render.Detail{{Text: noTechnique}}}
+	i8 := render.Entry{Cells: []string{"i8", "has the form of ARTEX", "2026-10-22T09:55:00Z"}, Detail: []render.Detail{{Text: noTechnique}}}
 	if got := groups[0].Entries[3]; !reflect.DeepEqual(got, i8) {
 		t.Errorf("i8 is the block %+v, want %+v", got, i8)
 	}
@@ -1546,7 +1610,7 @@ func TestReportVerbRejects(t *testing.T) {
 		{"a readout in a folder", func(v *verbSpec, _ *commandsDoc) { v.Saved.Readouts[1].File = "sub/report.md" }, "not a file name of its own"},
 		{"a class without columns", func(_ *verbSpec, doc *commandsDoc) { doc.Classes = doc.Classes[1:] }, "which declares no columns"},
 		{"a column the row lacks", func(_ *verbSpec, doc *commandsDoc) { doc.Classes[0].Columns[0].Key = "bogus" }, `the class file declares the column "bogus"`},
-		{"a column left out", func(_ *verbSpec, doc *commandsDoc) { doc.Classes[1].Columns = doc.Classes[1].Columns[1:] }, "the class trace declares 12 columns and fills 13"},
+		{"a column left out", func(_ *verbSpec, doc *commandsDoc) { doc.Classes[1].Columns = doc.Classes[1].Columns[1:] }, "the class trace declares 17 columns and fills 18"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

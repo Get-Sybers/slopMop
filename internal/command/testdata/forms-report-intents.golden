@@ -1,0 +1,48 @@
+slopmop report   <folder>
+[x] HIGH - 12 impacts: 8 high, 2 medium, 2 low
+[x] high   [!] medium   [i] low
+
+Timeline   (a block for each intent, from the first of its files to be created until the last, or for each period of files, and of requests of a web-server log, that show the same tactics; a row is an ATT&CK technique, then its tactic and its ATLAS technique, or the tools of a tactic that no technique is named for; asked for: the requests of the logs that use its files)
+  [x] i7     has the form of ARTEX            2026-10-22T09:05:00Z
+      T1654      Log Enumeration                                                 TA0007  Discovery
+      T1518.002  Software Discovery: Backup Software Discovery                   TA0007  Discovery
+      tools      kubectl                                                         TA0007  Discovery
+      T1003.008  OS Credential Dumping: /etc/passwd and /etc/shadow              TA0006  CredentialAccess       AML.T0090  OS Credential Dumping
+      T1552.004  Unsecured Credentials: Private Keys                             TA0006  CredentialAccess       AML.T0055  Unsecured Credentials
+      T1552.001  Unsecured Credentials: Credentials In Files                     TA0006  CredentialAccess       AML.T0055  Unsecured Credentials
+      T1552.003  Unsecured Credentials: Shell History                            TA0006  CredentialAccess       AML.T0055  Unsecured Credentials
+      T1552.007  Unsecured Credentials: Container API                            TA0006  CredentialAccess       AML.T0055  Unsecured Credentials
+
+  [x] i014   has the form of Cairn            2026-10-22T09:10:00Z
+      tools      docker                                                          TA0007  Discovery
+      T1548.003  Abuse Elevation Control Mechanism: Sudo and Sudo Caching        TA0004  PrivilegeEscalation
+      T1548.001  Abuse Elevation Control Mechanism: Setuid and Setgid            TA0004  PrivilegeEscalation
+      T1611      Escape to Host                                                  TA0004  PrivilegeEscalation    AML.T0105  Escape to Host
+
+  [x] i292   has the form of ARTEX and Cairn  2026-10-22T09:15:00Z
+      T1518.002  Software Discovery: Backup Software Discovery                   TA0007  Discovery
+      T1053.003  Scheduled Task/Job: Cron                                        TA0002  Execution
+                                                                                 TA0003  Persistence
+      T1053.002  Scheduled Task/Job: At                                          TA0002  Execution
+                                                                                 TA0003  Persistence
+      T1053.006  Scheduled Task/Job: Systemd Timers                              TA0002  Execution
+                                                                                 TA0003  Persistence
+      T1543.002  Create or Modify System Process: Systemd Service                TA0004  PrivilegeEscalation
+                                                                                 TA0003  Persistence
+      T1136.001  Create Account: Local Account                                   TA0003  Persistence            AML.T0125  Create Account
+      T1098.004  Account Manipulation: SSH Authorized Keys                       TA0003  Persistence
+      T1546.004  Event Triggered Execution: Unix Shell Configuration Modification    TA0003  Persistence            AML.T0142  Event Triggered Execution
+
+  [x] i0007  has the form of no framework     2026-10-22T09:20:00Z
+      T1518.002  Software Discovery: Backup Software Discovery                   TA0007  Discovery
+      T1070.003  Indicator Removal: Clear Command History                        TA0005  Stealth                AML.T0138  Indicator Removal
+      T1070.006  Indicator Removal: Timestomp                                    TA0005  Stealth                AML.T0138  Indicator Removal
+      T1685.006  Disable or Modify Tools: Clear Linux or Mac System Logs         TA0112  DefenseImpairment
+      T1690      Prevent Command History Logging                                 TA0112  DefenseImpairment
+      T1685      Disable or Modify Tools                                         TA0112  DefenseImpairment
+      T1685.004  Disable or Modify Tools: Disable or Modify Linux Audit System Log    TA0112  DefenseImpairment
+      T1686      Disable or Modify System Firewall                               TA0112  DefenseImpairment
+  4 of 4 files are timed by name or last change: their creation time is not recorded, or is that of a copy, which is after the last change
+
+-> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json
+-> one section: slopmop -inputdir <folder> report impact

@@ -1,0 +1,8 @@
+{
+  "fields": [
+    {
+      "name": "PHP",
+      "pattern": "\\$\\{?_(?:GET|REQUEST)\\s*\\[\\s*[\"']?(?P<name>[A-Za-z0-9_.-]+)[\"']?\\s*\\]"
+    }
+  ]
+}

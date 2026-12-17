@@ -35,7 +35,8 @@ named files. The worker writes output into `tasks/<task>/i<N>/`.
 **On-host traces**: TCP SYN and SYN+ACK packets on probed ports. Visible in firewall logs,
 IDS (Suricata `ET SCAN` signatures), netflow, Sysmon Event 3 (network connections).
 
-**slopMop**: `tools.json` names Nmap (grey). `tactics.json` names `nmap` under Discovery.
+**slopMop**: `tools.json` names Nmap (grey), by its addresses and by the user agent of its
+scripting engine. `tactics.json` names `nmap` under Discovery.
 
 ### ffuf
 
@@ -66,8 +67,8 @@ status codes. `-fc 404` filters out 404 responses.
 keyword replaced. High request volume in a short time. Visible in web server access logs,
 WAF logs.
 
-**slopMop**: `tactics.json` names `ffuf` under Discovery. `tools.json` holds no entry for
-ffuf.
+**slopMop**: `tactics.json` files `ffuf` under `T1595.003`, Reconnaissance. `tools.json`
+names ffuf by the user agent it sends by default (`fuzz faster u fool`).
 
 ### frida / frida-tools
 
@@ -137,7 +138,8 @@ v3.7.1. Both versions use the same `projectdiscovery/useragent` package.
 **On-host traces**: HTTP requests matching template patterns. Each template may send 1-N
 requests. The user agent identifies Nuclei. WAF/IDS may have Nuclei-specific signatures.
 
-**slopMop**: `tactics.json` names `nuclei` under Discovery. `tools.json` holds no entry.
+**slopMop**: `tactics.json` files `nuclei` under `T1595.002`, Reconnaissance. `tools.json`
+holds no entry.
 
 ### httpx
 
@@ -202,7 +204,8 @@ payload aggressiveness.
 requests with varied parameter values. The user agent identifies sqlmap. Database query logs
 show injected SQL. WAF/IDS have sqlmap-specific signatures.
 
-**slopMop**: `tactics.json` names `sqlmap` under Execution. `tools.json` names sqlmap.
+**slopMop**: `tactics.json` names `sqlmap` under Execution. `tools.json` names sqlmap, by its
+addresses and by the user agent it sends by default (`sqlmap/`).
 
 ### playwright
 
@@ -325,8 +328,8 @@ dependencies, not direct ARTEX tools.
 | Tool | In `tools.json` | In `tactics.json` |
 |---|---|---|
 | Nmap | yes (grey) | yes (`nmap` under Discovery) |
-| ffuf | no | yes (`ffuf` under Discovery) |
-| nuclei | no | yes (`nuclei` under Discovery) |
+| ffuf | yes (by its user agent) | yes (`ffuf` under Reconnaissance) |
+| nuclei | no | yes (`nuclei` under Reconnaissance) |
 | httpx | no | yes (`httpx` under Discovery) |
 | subfinder | no | yes (`subfinder` under Discovery) |
 | sqlmap | yes | yes (`sqlmap` under Execution) |
@@ -339,11 +342,14 @@ dependencies, not direct ARTEX tools.
 | artex-nmap (custom) | no | no |
 | artex-exec-wrap | no | no |
 
-`tools.json` names tools by the email addresses that sign their binaries. bbot, sqlmap and
-Frida now have entries. nuclei, httpx, ffuf, subfinder, ghidra and playwright have no entries
-because their binaries carry no address slopMop matches on. `tactics.json` names several of
-them as commands filed under their respective tactics, so slopMop attributes them to
-techniques when their command names appear in scripts.
+`tools.json` names tools by the email addresses that sign their files and by the user
+agents they send by default (`agents`). Nmap, bbot, sqlmap and Frida have addresses; Nmap,
+sqlmap and ffuf have agents. nuclei, httpx, subfinder, ghidra and playwright have no entries:
+their binaries carry no address slopMop matches on, and the default user agent of nuclei is
+the string of a browser, which names no tool (`docs/03-Architecture.md` section 17).
+`tactics.json` names several of them as commands under their tactics, filed under a
+technique where the name alone says which, so slopMop gives a tactic to their command names
+in scripts.
 
 ## Sources
 
@@ -360,6 +366,7 @@ techniques when their command names appear in scripts.
 | icebergn2026/artex-ld `enrich/enrich.go:241` | read in source | f89a374 |
 | slopMop `internal/tooling/tools.json` | read in source | current |
 | slopMop `internal/tactic/tactics.json` | read in source | current |
+| slopMop `docs/03-Architecture.md`, section 17 | read in source | current |
 | ffuf `pkg/runner/simple.go:204` | read in source | v2.3.0 tag, github.com/ffuf/ffuf |
 | sqlmap `lib/core/settings.py:25,28` | read in source | master, github.com/sqlmapproject/sqlmap |
 | `nmap/nmap`, `nselib/http.lua:160` (Nmap NSE default user agent) | read in source | master, github.com/nmap/nmap |

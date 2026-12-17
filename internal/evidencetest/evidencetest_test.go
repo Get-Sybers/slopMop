@@ -10,7 +10,7 @@ import (
 )
 
 func TestList(t *testing.T) {
-	want := []string{"bash", "entra", "linux", "lolbin", "powershell", "tooling"}
+	want := []string{"bash", "entra", "linux", "lolbin", "powershell", "tooling", "weblog"}
 	if got := List(); !slices.Equal(got, want) {
 		t.Errorf("List() = %v, want %v", got, want)
 	}
@@ -31,6 +31,7 @@ func TestCopy(t *testing.T) {
 		{"powershell", 16, "hosts_20250302_090030.csv", "2025-03-02T09:00:33Z"},
 		{"powershell", 16, "ca01_20250302_092210.cer", "2025-03-02T09:22:13Z"},
 		{"tooling", 8, "svch.exe", "2026-11-05T09:00:05Z"},
+		{"weblog", 2, "u_ex261116.log", "2026-11-16T11:05:18Z"},
 	}
 	for _, c := range cases {
 		t.Run(c.fixture+"/"+c.file, func(t *testing.T) {

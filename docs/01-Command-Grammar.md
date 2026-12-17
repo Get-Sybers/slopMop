@@ -48,7 +48,7 @@ The bare words after `report` name sections of the report. No word means every s
 | --- | --- |
 | `summary` | the counts |
 | `tactics` | each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers and the intents that show it |
-| `timeline` | what was done, in order of time: a block for each ARTEX intent i\<number\>, or for each period where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it |
+| `timeline` | what was done, in order of time: a block for each intent i\<number\>, with the frameworks whose form its identifier has, or for each period where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it |
 | `findings` | each activity, most severe first, with the lines that show it |
 | `targeted` | the addresses, hostnames and emails the scripts name outright, and what the activities acted on |
 | `exposure` | the passwords, usernames, emails, tenants, SSH keys, API keys, applications, cloud resources, devices and addresses the files hold, and what is of Microsoft 365 and of Google Cloud |
@@ -83,9 +83,13 @@ The sections print in the order of the table, whatever order they are named in.
 - `-start` and `-stop` set a window of time. Given together they bound it on both sides. `-start`
   alone looks forward: every file of that time or later is read. `-stop` alone looks back: every
   file of that time or earlier is read.
-- A file whose time is outside the window is not opened: it is not hashed, not analysed and in
-  no saved file. The time of a file is the one the timeline places it at: the time in its name,
-  or else when it was last modified. A time written inside a file plays no part.
+- A file whose time is outside the window is not hashed, not analysed and in no saved file. The
+  time of a file is the one the timeline places it at: the time in its name, or else when it was
+  last modified. A time written inside a file plays no part, with one exception.
+- A web-server log is in the window by the times of its requests, not by the time of its file.
+  Of a file whose time is outside the window the first 64 KiB are read, to see whether it is
+  such a log; a log is read whatever the time of its file. Of every log that is read, the
+  requests whose own time is in the window are read, and one outside it, or with no time, is not.
 - A time is a day, `2026-10-22`, or a day and a time, `2026-10-22T09:30` or
   `2026-10-22T09:30:00Z`. It is UTC unless it names a zone, `2026-10-22T11:30:00+02:00`. A day
   alone is the whole day: `-start` begins at its first instant and `-stop` ends at its last, so
@@ -93,7 +97,8 @@ The sections print in the order of the table, whatever order they are named in.
 - A file whose name gives a day and no time is in the window when any part of that day is. A
   file with no time at all is outside every window.
 - The summary of a run with a window has the row `left out`: how many files were outside it, and
-  what the window left out. A report made with a window always says so.
+  what the window left out. A report made with a window always says so. Where a log holds
+  requests outside the window, the row `requests left out` counts them.
 - A run says what it is doing on standard error, never on standard output: the stage it is in
   of five, how many of the files or of the saved files are done, how long the stage has lasted
   and, once one has taken two seconds, the file it has been at for longest:
@@ -113,6 +118,9 @@ The sections print in the order of the table, whatever order they are named in.
   code 1.
 - A sub-folder that is deeper than 16 levels or cannot be read is left out: the report prints and
   is saved, then the command fails with exit code 1 and an error that names each such folder.
+- A web-server log that holds more than 1,000,000 requests is read to its millionth request: the
+  report prints and is saved, then the command fails with exit code 1 and an error that names
+  each such log and how many of its requests were read.
 
 ## 5. Images
 
@@ -283,7 +291,7 @@ sections chosen:
 sections you can add:
   summary                 the counts
   tactics                 each tactic the files show, most severe first, with its ATT&CK and ATLAS identifiers and the intents that show it
-  timeline                what was done, in order of time: a block for each ARTEX intent i<number>, or for each period where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it
+  timeline                what was done, in order of time: a block for each intent i<number>, with the frameworks whose form its identifier has, or for each period where no file names an intent, with each ATT&CK technique its files show and the tactic and ATLAS technique that follow from it
   findings                each activity, most severe first, with the lines that show it
   targeted                what the scripts name and what activities acted on
   exposure                the passwords, usernames, emails, tenants, SSH keys, API keys, applications, cloud resources, devices and addresses the files hold, and what is of Microsoft 365 and of Google Cloud

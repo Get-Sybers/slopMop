@@ -6,6 +6,98 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- `AGENTS.md` states four rules. slopMop follows what a framework leaves behind, the scripts, the
+  outputs and quirks such as an intent identifier, and no change adds a reader of an event log,
+  an audit trail or the record of a sensor; a web-server log is the one exception. A framework is
+  read from where an investigator stands: Cairn runs on the attacker's own infrastructure, so
+  only what a worker left on the victim and what the web-server log records is an input. slopMop
+  traces and raises no alert. A web-server log takes the time of each entry, never that of its
+  file, and everything else that is a file takes the time of the file.
+- A web-server log is read by its requests. `internal/weblog` reads the W3C extended format of
+  IIS and the common and combined formats of httpd and nginx, decodes each request once and
+  writes it on one line: its time in UTC, the client, the method, the status and the target. A
+  text is a log only when every line of it is a request, a directive of the W3C format or empty,
+  with a last line cut short allowed; any other text is read as the text it is.
+- A finding of a log quotes the request and names its client in the column `ip`. A log exposes
+  nothing and names no target. Only the requests of a client that shows something are read for
+  indicators, so the address of a visitor, what it asked for and what it says of itself are
+  none. The user agent of a request that is read is a `UserAgent` indicator, cut to 200 bytes.
+- A known tool is named by the user agent it sends by default. `tools.json` gives under `agents`
+  the texts of the scripting engine of Nmap, ffuf, sqlmap, Hydra, gobuster, wfuzz, WhatWeb,
+  WPScan and the page fetch of Claude Code, each read in the source of the tool at a stated tag.
+  An agent is in lower case, holds no control character and is given once.
+- Activities of a request of a log: `WordlistScan` (`T1595.003`), thirty paths one client misses
+  within ten minutes of the clock; `ServiceProbe` (`T1595`), the service probe of Nmap;
+  `PathTraversalRequest` and `SqlInjectionRequest` (`T1190`), a traversal of two steps or more
+  and the shapes of an injected query that sqlmap writes. A command that a parameter of a request
+  carries shows the activity it shows in a script.
+- Activities of the files a worker leaves on a victim: `WebShellUpload`, `WebShellCommand` and
+  `WebShellPolyglot` (`T1505.003`), `PythonStartupHook` (`T1546.018`) in `sitecustomize.py` and
+  `usercustomize.py`, `EncodedScriptLoader` (`T1059.007`, `T1027.013`) and `CronTableEntry`
+  (`T1053.003`) in the crontab of an account. `ReverseShell` reads the forms of Python, on one
+  line and split over the lines of a text that starts an interactive shell.
+- An activity can declare `file`, an expression the path of a file must match for its `paths`
+  to count, and `activity.ReadFile` takes the path. A spread can name a window of time with a
+  third group, `in`.
+- A Base64 literal handed to `atob` is decoded, and the code it carries is read as the other
+  encoded payloads are.
+- The form of an intent identifier names the frameworks that write it so. `paths.json` gives
+  under `forms` the form of ARTEX, a counter with no padding, and of Cairn, a counter padded to
+  three digits: `i7` has the form of ARTEX, `i014` of Cairn and `i292` of both. `intents.csv`
+  has the column `form`, and the timeline heads the block of an intent with it.
+- The tactic Reconnaissance, `TA0043`, with the impact "Targets scanned" and the action "Review
+  what the scan found". The impact "Public-facing application attacked" and the action "Fix the
+  attacked application" follow a traversal or an injected query in a log.
+- A log yields up to 1,000,000 requests. `report` prints and saves its output for a log that
+  holds more, then fails and names each such log.
+- A request of a web-server log is tied in the trace to the file among the evidence it uses.
+  Its path, or a value of its query that is a path, names the file, and one of the two shows
+  something: the request by an activity, or the file by an activity, a known tool, a watchlist
+  match or an intent in its path. A tie holds the time the log gives the request, its client and
+  the variables it sets that the file reads. `internal/vars/fields.json` says how a script reads a
+  field of a query by its name, `$_GET['name']` and `$_REQUEST['name']` of PHP.
+- `trace.json` has the columns `asks`, the files the requests of a log use, and `asked`,
+  `asked_from`, `asked_to` and `requests`, the requests that use a file. `intents.csv` has
+  `asked`, `asked_from` and `asked_to`, and the block of an intent or of a period in the timeline
+  has the line `asked for`.
+- A web-server log takes the time of each of its requests and none from its file; every other
+  file takes the time of the file. The `first` and `last` of a finding and the `time` of each
+  line of its evidence are those of the requests, the timeline places each activity and each
+  known tool of a log at the times of its requests, and the log stands in `trace.json` at the
+  time of its first request. What no request dates has no time.
+- With `-start` or `-stop`, a web-server log is in the window by the times of its requests. A log
+  is read whatever the time of its file, after the first 64 KiB of a file outside the window say
+  that it is one, and its requests outside the window, or with no time, are not read. The summary
+  counts them in the row `requests left out`.
+- The fixture `weblog`: an nginx log and an IIS log of a server that one client scanned.
+- The Cairn research is rebuilt from what a victim holds: each statement of
+  `docs/research/cairn/` is read again at its publisher or in the source of Cairn and of each
+  tool at a stated commit, carries its standing, and says what slopMop reads of it.
+
+### Changed
+
+- No function is named `Detect`, and no sentence says that slopMop detects: it traces and names.
+  `activity.Table.Read`, `ReadFile` and `ReadLines` return the activities a text shows,
+  `weblog.IsLog` says whether a text is a web-server log, `nametime.Read` reads the time in a file
+  name and `structured.Table.Classify` names the format of a file. `AGENTS.md` takes `Detect` off
+  the names a function may have.
+- A scanner of the web is of Reconnaissance by its name. `tactics.json` files `nikto`, `nuclei`,
+  `wpscan` and `dalfox` under `T1595.002`, and `gobuster`, `dirb`, `ffuf`, `feroxbuster`, `wfuzz`,
+  `dirsearch` and `kiterunner` under `T1595.003`; they were of Discovery.
+- The timeline names an intent `i<number>` of any framework, where it named an ARTEX intent.
+- The research documents of ARTEX, Decepticon and NemesIIS state what slopMop reads as its
+  tables stand.
+- `docs/03-Architecture.md` has the section 10, "Web-server logs"; the sections after it are
+  numbered one higher.
+
+### Fixed
+
+- A web-server log is no longer read as free text. The `#Fields:` line of an IIS log showed
+  `AccountDiscovery` and exposed a user name, and the address of every visitor of a log was an
+  indicator and was listed as exposed.
+
 ## [0.6.6] - 2026-12-17
 
 ### Added
@@ -42,7 +134,7 @@ All notable changes to this project are recorded in this file. The format follow
   the `userAgent` field of CloudTrail records. A `value_group` field on an indicator entry
   selects a capture group as the value, so the pattern includes context for sift and the
   value holds the product token alone. Source: ARTEX and ThreatDefence user-agent feeds.
-- `activities.json` detects `BbotPassiveRecon` (T1018), `BbotActiveScan` (T1046),
+- `activities.json` names `BbotPassiveRecon` (T1018), `BbotActiveScan` (T1046),
   `NucleiVulnerabilityScan` (T1046) and `ApiEndpointHarvest` (T1046). Each extracts the
   target, scan name and preset or severity from the command line. Source: ARTEX skill
   definitions for bbot-recon, nuclei-scan and api-recon.
@@ -1003,7 +1095,7 @@ All notable changes to this project are recorded in this file. The format follow
 
 ### Added
 
-- Activity detection: `internal/activity` and its data file `activities.json` name what a line of
+- Activities: `internal/activity` and its data file `activities.json` name what a line of
   evidence does, whichever command carried it: `GlobalAdministratorAssignment`, `RoleAssignment`,
   `AppRoleAssignment`, `AppCredentialAddition`, `TokenRequest`, `GraphDirectoryEnumeration`,
   `MailboxAccess`, `TeamsMessageAccess`, `SharePointEnumeration`, `KeyVaultSecretRead`,
@@ -1094,7 +1186,7 @@ All notable changes to this project are recorded in this file. The format follow
   (11 indicator patterns), embedded and validated at load.
 - Packages `internal/parse` (bash and PowerShell script parsing), `internal/tactic` (command
   classification), `internal/indicator` (IoC extraction) and `internal/trace` (timeline builder).
-- Transform detection in `trace list`: Base64, GZip, Deflate, AES and other .NET cryptography,
+- Transforms in `trace list`: Base64, GZip, Deflate, AES and other .NET cryptography,
   XOR, hex encoding, string manipulation, `-EncodedCommand` and `SecureString` in PowerShell;
   base64, xxd, gzip, openssl and related tools in bash. TRANSFORMS column in trace output.
 - Staging file extensions `.b64`, `.gz`, `.bin`, `.cmd`, `.ses`, `.enc`, `.dat` and `.raw` recognised
@@ -1112,7 +1204,7 @@ All notable changes to this project are recorded in this file. The format follow
 - PowerShell cmdlet matching is now case-insensitive.
 - Transform labels are consistent across parsers (`GZip`, `Deflate` instead of `gzipstream`,
   `deflatestream`).
-- `-e` and `-ec` abbreviations for `-EncodedCommand` are now detected.
+- `-e` and `-ec` abbreviations for `-EncodedCommand` are now read.
 - IPv4 indicator pattern has word boundaries and rejects trailing octets (`1.2.3.4.5`).
 - Domain indicator pattern rejects .NET namespaces (`System.IO`, `$obj.Count`).
 - `trace list` output linking compares by base name, so directory-prefixed writes match.

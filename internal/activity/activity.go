@@ -51,6 +51,9 @@ type Listing struct {
 	Beside []string `json:"beside,omitempty"`
 	// After lists a subject after the activities that acted on it, not before.
 	After bool `json:"after,omitempty"`
+	// Actor marks a label whose subject did the act and was not acted on:
+	// the client that asked a request. Such a subject is no target.
+	Actor bool `json:"actor,omitempty"`
 }
 
 type entry struct {
@@ -62,7 +65,9 @@ type entry struct {
 	Patterns []string `json:"patterns,omitempty"`
 	// Paths count only in a text that matches the entry's context: a script
 	// often holds a host in one variable and builds each address from it.
+	// They count instead only in a file whose path matches File: a crontab.
 	Context string   `json:"context,omitempty"`
+	File    string   `json:"file,omitempty"`
 	Paths   []string `json:"paths,omitempty"`
 	// Unless is an optional pattern; a line that matches it does not count.
 	// RE2 has no lookahead, so the exclusion is checked here.
@@ -73,9 +78,9 @@ type entry struct {
 	Spread *spreadEntry `json:"spread,omitempty"`
 }
 
-// spreadEntry is patterns with a group named to, what a line reaches, and one
-// named at, where. The lines count once a text reaches one to at Least places,
-// as a scan of its ports does and a visit to it does not.
+// spreadEntry is patterns with groups named to, what a line reaches, at,
+// where, and optionally in, when. The lines count once one to is reached at
+// Least places within one in, as a scan does and a visit does not.
 type spreadEntry struct {
 	Least    int      `json:"least"`
 	Patterns []string `json:"patterns"`
@@ -96,6 +101,8 @@ type Hit struct {
 	Lines int
 	// Evidence holds the first of those lines, in the order of the text.
 	Evidence []Evidence
+	// LastLine is the number of the last of those lines in the text, from 1.
+	LastLine int
 }
 
 // Evidence is one line that shows an activity.
@@ -107,6 +114,8 @@ type Evidence struct {
 	// Text is the line without the space around it, cut to a fixed length.
 	Text     string
 	Subjects []Subject
+	// By holds the subjects of an actor's label: what did the act.
+	By []Subject
 }
 
 // Subject is what a line acts on, and what kind of thing it is.
@@ -130,6 +139,7 @@ type compiled struct {
 	attack   []string
 	patterns []pattern
 	context  string
+	file     *regexp.Regexp
 	paths    []pattern
 	unless   *regexp.Regexp
 	subjects []subject
@@ -140,6 +150,7 @@ type compiled struct {
 type subject struct {
 	label string
 	rx    *regexp.Regexp
+	actor bool
 }
 
 // pattern is a compiled expression and the literals one of which every
@@ -193,10 +204,12 @@ func decode(data []byte) (Table, error) {
 			return Table{}, fmt.Errorf("activities.json[%d] %s: no tactics", i, e.Name)
 		case len(e.Attack) == 0:
 			return Table{}, fmt.Errorf("activities.json[%d] %s: no ATT&CK technique", i, e.Name)
-		case len(e.Patterns)+len(e.Paths) == 0:
+		case len(e.Patterns)+len(e.Paths) == 0 && e.Spread == nil:
 			return Table{}, fmt.Errorf("activities.json[%d] %s: no patterns", i, e.Name)
-		case (e.Context == "") != (len(e.Paths) == 0):
-			return Table{}, fmt.Errorf("activities.json[%d] %s: paths and a context go together", i, e.Name)
+		case e.Context != "" && e.File != "":
+			return Table{}, fmt.Errorf("activities.json[%d] %s: a context and a file do not go together", i, e.Name)
+		case (e.Context == "" && e.File == "") != (len(e.Paths) == 0):
+			return Table{}, fmt.Errorf("activities.json[%d] %s: paths go together with a context or a file", i, e.Name)
 		case e.Context != "" && !known:
 			return Table{}, fmt.Errorf("activities.json[%d] %s: unknown context %q", i, e.Name, e.Context)
 		}
@@ -208,6 +221,11 @@ func decode(data []byte) (Table, error) {
 		}
 		if c.paths, err = compileAll(e.Paths); err != nil {
 			return Table{}, fmt.Errorf("activities.json[%d] %s: %w", i, e.Name, err)
+		}
+		if e.File != "" {
+			if c.file, err = regexp.Compile(e.File); err != nil {
+				return Table{}, fmt.Errorf("activities.json[%d] %s file: %w", i, e.Name, err)
+			}
 		}
 		if e.Unless != "" {
 			if c.unless, err = regexp.Compile(e.Unless); err != nil {
@@ -222,8 +240,8 @@ func decode(data []byte) (Table, error) {
 				return Table{}, fmt.Errorf("activities.json[%d] %s: a spread needs a pattern and a least of two or more", i, e.Name)
 			}
 			for _, p := range c.spread {
-				if p.rx.NumSubexp() != 2 || p.rx.SubexpIndex("to") < 0 || p.rx.SubexpIndex("at") < 0 {
-					return Table{}, fmt.Errorf("activities.json[%d] %s: a spread pattern needs the groups to and at, and no other", i, e.Name)
+				if !spreads(p.rx) {
+					return Table{}, fmt.Errorf("activities.json[%d] %s: a spread pattern needs the groups to and at, may have in, and has no other", i, e.Name)
 				}
 			}
 		}
@@ -248,6 +266,14 @@ func decode(data []byte) (Table, error) {
 	return t, nil
 }
 
+// spreads reports whether an expression has the groups to and at, the group
+// in or none, and no other group, each once.
+func spreads(rx *regexp.Regexp) bool {
+	names := slices.Clone(rx.SubexpNames()[1:])
+	slices.Sort(names)
+	return slices.Equal(names, []string{"at", "to"}) || slices.Equal(names, []string{"at", "in", "to"})
+}
+
 // label keeps how the subjects of each label are listed. Every label it
 // names is one some subject carries.
 func (t *Table) label(entries map[string]Listing) error {
@@ -261,7 +287,9 @@ func (t *Table) label(entries map[string]Listing) error {
 		switch {
 		case !used[name]:
 			return fmt.Errorf("%q is the label of no subject", name)
-		case e.Column == "":
+		case e.Actor && (e.Column != "" || len(e.Beside) > 0 || e.After):
+			return fmt.Errorf("%q is an actor, which is listed among no targets and takes no column", name)
+		case e.Column == "" && !e.Actor:
 			return fmt.Errorf("%q has no column", name)
 		}
 		for _, beside := range e.Beside {
@@ -271,6 +299,11 @@ func (t *Table) label(entries map[string]Listing) error {
 		}
 	}
 	t.labels = entries
+	for _, a := range t.activities {
+		for i := range a.subjects {
+			a.subjects[i].actor = entries[a.subjects[i].label].Actor
+		}
+	}
 	return nil
 }
 
@@ -394,9 +427,28 @@ func (t Table) Tactics() []string {
 // small is the size below which a text is searched on the caller's goroutine.
 const small = 16 << 10
 
-// Detect returns the activities a text shows, in the order of the data
-// file. A command continued over several lines counts as one line.
-func (t Table) Detect(text string) []Hit {
+// Read returns the activities a text shows, in the order of the data
+// file. A command continued over several lines counts as one line. An
+// entry that names a file counts here by its patterns alone.
+func (t Table) Read(text string) []Hit {
+	return t.ReadFile("", text)
+}
+
+// ReadFile returns the activities the text of a file shows, as Read
+// does. The paths of an entry that names a file count where the path of the
+// file, slash separated, matches it; an empty path matches none.
+func (t Table) ReadFile(path, text string) []Hit {
+	hits, _ := t.read(path, text, false)
+	return hits
+}
+
+// ReadLines returns what ReadFile returns, and the number of every line
+// of the text, from 1 and in order, that shows an activity.
+func (t Table) ReadLines(path, text string) ([]Hit, []int) {
+	return t.read(path, text, true)
+}
+
+func (t Table) read(path, text string, every bool) ([]Hit, []int) {
 	joined := text
 	if strings.Contains(text, "\\\n") || strings.Contains(text, "\\\r") || strings.Contains(text, "`\n") || strings.Contains(text, "`\r") {
 		joined = continued.Replace(text)
@@ -427,7 +479,7 @@ func (t Table) Detect(text string) []Hit {
 	search := func(i int) {
 		a := t.activities[i]
 		patterns := a.patterns
-		if inContext[a.context] {
+		if inContext[a.context] || (path != "" && a.file != nil && a.file.MatchString(path)) {
 			patterns = append(patterns[:len(patterns):len(patterns)], a.paths...)
 		}
 		lines := map[int]bool{}
@@ -452,6 +504,10 @@ func (t Table) Detect(text string) []Hit {
 	}
 	var hits []Hit
 	var variables vars.Set
+	var shown []int
+	if every {
+		shown = numbered(text, found)
+	}
 	for i, a := range t.activities {
 		lines := found[i]
 		if len(lines) == 0 {
@@ -462,9 +518,41 @@ func (t Table) Detect(text string) []Hit {
 		}
 		hit := Hit{Name: a.name, Tactics: a.tactics, Attack: a.attack, Lines: len(lines)}
 		hit.Evidence = a.evidence(text, joined, lines, variables)
+		hit.LastLine = lastLine(text, lines)
 		hits = append(hits, hit)
 	}
-	return hits
+	return hits, shown
+}
+
+// lastLine returns the number of the last line that starts at one of the
+// offsets an activity found.
+func lastLine(text string, lines map[int]bool) int {
+	last := 0
+	for start := range lines {
+		last = max(last, start)
+	}
+	return strings.Count(text[:last], "\n") + 1
+}
+
+// numbered returns the number of each line that starts at an offset some
+// activity found, from 1 and in order.
+func numbered(text string, found []map[int]bool) []int {
+	var starts []int
+	for _, lines := range found {
+		for start := range lines {
+			starts = append(starts, start)
+		}
+	}
+	slices.Sort(starts)
+	starts = slices.Compact(starts)
+	numbers := make([]int, len(starts))
+	number, counted := 1, 0
+	for i, start := range starts {
+		number += strings.Count(text[counted:start], "\n")
+		counted = start
+		numbers[i] = number
+	}
+	return numbers
 }
 
 // evidence returns the first lines of an activity. The line number is
@@ -494,7 +582,12 @@ func (a compiled) evidence(text, joined string, lines map[int]bool, variables va
 			if m == nil {
 				continue
 			}
-			if value := resolve(strings.Trim(m[1], "\"'`;,()"), variables); value != "" {
+			value := resolve(strings.Trim(m[1], "\"'`;,()"), variables)
+			switch {
+			case value == "":
+			case sub.actor:
+				e.By = append(e.By, Subject{Label: sub.label, Value: cut(value)})
+			default:
 				e.Subjects = append(e.Subjects, Subject{Label: sub.label, Value: cut(value)})
 			}
 		}
@@ -573,9 +666,10 @@ func (p pattern) lines(text string, lower []byte, held [][]int, unless *regexp.R
 const maxReached = 200000
 
 // reached returns the start of each line that reaches what the text reaches
-// at least places or more: the lines a scan leaves, and not those of a visit.
+// at least places or more within one window: the lines a scan leaves, and not
+// those of a visit. A pattern with no group in has one window.
 func (p pattern) reached(text string, lower []byte, held [][]int, unless *regexp.Regexp, least int) []int {
-	to, at := p.rx.SubexpIndex("to"), p.rx.SubexpIndex("at")
+	to, at, in := p.rx.SubexpIndex("to"), p.rx.SubexpIndex("at"), p.rx.SubexpIndex("in")
 	type reach struct {
 		start int
 		to    string
@@ -597,11 +691,15 @@ func (p pattern) reached(text string, lower []byte, held [][]int, unless *regexp
 		if m == nil || (unless != nil && unless.MatchString(line)) {
 			return end
 		}
-		if places[m[to]] == nil {
-			places[m[to]] = map[string]bool{}
+		key := m[to]
+		if in > 0 {
+			key += "\x00" + m[in]
 		}
-		places[m[to]][m[at]] = true
-		lines = append(lines, reach{start: start, to: m[to]})
+		if places[key] == nil {
+			places[key] = map[string]bool{}
+		}
+		places[key][m[at]] = true
+		lines = append(lines, reach{start: start, to: key})
 		return end
 	}
 	if len(p.found) == 0 || lower == nil {

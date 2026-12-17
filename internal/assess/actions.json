@@ -1,5 +1,11 @@
 [
   {
+    "name": "Fix the attacked application",
+    "priority": "high",
+    "action": "Find the requests the server answered with success, fix the flaw they reached, and check what the application can read or write for changes.",
+    "activities": ["PathTraversalRequest", "SqlInjectionRequest"]
+  },
+  {
     "name": "Revoke sessions and reset identities",
     "priority": "high",
     "action": "Revoke the sessions and tokens of every identity in the evidence and reset its credentials.",
@@ -31,7 +37,7 @@
     "name": "Remove persistence",
     "priority": "high",
     "action": "Delete the scheduled jobs, services, accounts, keys and start-up entries that were created, and the files they start.",
-    "activities": ["RunKeyPersistence", "ScheduledTaskCreation", "ServiceCreation", "ScheduledJobCreation", "SystemdUnitCreation", "AccountCreation", "SshKeyPersistence", "ShellProfilePersistence", "KernelModuleLoad", "DynamicLinkerHijack"],
+    "activities": ["RunKeyPersistence", "ScheduledTaskCreation", "ServiceCreation", "ScheduledJobCreation", "SystemdUnitCreation", "AccountCreation", "SshKeyPersistence", "ShellProfilePersistence", "KernelModuleLoad", "DynamicLinkerHijack", "WebShellUpload", "WebShellCommand", "WebShellPolyglot", "PythonStartupHook", "CronTableEntry"],
     "tactics": ["Persistence"]
   },
   {
@@ -71,7 +77,7 @@
     "name": "Find the delivered files",
     "priority": "medium",
     "action": "Collect the files that were downloaded, dropped or loaded, hash them, and search every host for the same hashes.",
-    "activities": ["FileDownload", "DownloadAndExecute", "ShellDownloadAndExecute", "ReflectiveCodeLoading", "SignedBinaryProxyExecution", "RuntimeCompilation", "NativeApiCall", "ProcessStart", "LateralToolTransfer"]
+    "activities": ["FileDownload", "DownloadAndExecute", "ShellDownloadAndExecute", "ReflectiveCodeLoading", "SignedBinaryProxyExecution", "RuntimeCompilation", "NativeApiCall", "ProcessStart", "LateralToolTransfer", "EncodedScriptLoader"]
   },
   {
     "name": "Recover the missing logs",
@@ -87,5 +93,12 @@
     "activities": ["GraphDirectoryEnumeration", "AzureResourceEnumeration", "KeyVaultKeyEnumeration", "DirectorySearch", "RegistryQuery", "SetuidFileSearch", "ServiceDiscovery", "NetworkShareDiscovery", "ApplicationWindowDiscovery", "NetworkConfigurationDiscovery", "InternetConnectionDiscovery", "WifiDiscovery", "RemoteSystemDiscovery", "LoggedOnUserDiscovery", "NetworkSniffing", "NetworkServiceDiscovery", "NetworkConnectionDiscovery", "ProcessDiscovery", "GroupEnumeration", "LocalGroupEnumeration", "DomainGroupEnumeration", "CloudGroupEnumeration", "SystemInformationDiscovery", "FileAndDirectoryDiscovery", "AccountEnumeration", "LocalAccountEnumeration", "DomainAccountEnumeration", "EmailAccountEnumeration", "CloudAccountEnumeration", "PeripheralDeviceDiscovery", "SystemTimeDiscovery", "PasswordPolicyDiscovery", "BrowserInformationDiscovery", "DomainTrustDiscovery", "VirtualMachineCheck", "UserActivityCheck", "TimeBasedCheck", "SoftwareDiscovery", "SecuritySoftwareDiscovery", "BackupSoftwareDiscovery", "CloudServiceDiscovery", "HostedServiceDiscovery", "CloudServiceDashboard", "CloudInfrastructureDiscovery", "ContainerResourceDiscovery", "SystemLocationDiscovery", "SystemLanguageDiscovery", "CloudStorageObjectDiscovery", "DebuggerCheck", "DeviceDriverDiscovery", "LogEnumeration", "VirtualMachineDiscovery", "LocalStorageDiscovery", "BbotPassiveRecon", "BbotActiveScan", "NucleiVulnerabilityScan", "ApiEndpointHarvest"],
     "tactics": ["Discovery"],
     "exposed": ["username", "email", "tenant", "application", "resource", "device", "ip"]
+  },
+  {
+    "name": "Review what the scan found",
+    "priority": "low",
+    "action": "List the paths and services the scan was answered for, remove what should not be served, and follow the scanning client in the other logs.",
+    "activities": ["ServiceProbe", "WordlistScan"],
+    "tactics": ["Reconnaissance"]
   }
 ]

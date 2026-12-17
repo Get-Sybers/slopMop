@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/get-sybers/slopmop/internal/evidence"
@@ -43,6 +44,10 @@ type Scope struct {
 	// From and Until bound the time of the files that are read, as
 	// evidence.File.Within counts it; a zero time leaves that side open.
 	From, Until time.Time
+	// Dated reports whether a file holds entries that each carry a time of
+	// their own, as a web-server log does. Such a file is read whatever its
+	// own time: the bounds are counted on its entries. It may be nil.
+	Dated func(f evidence.File, text string) bool
 	// Watch, when set, is told of each file as it is read.
 	Watch Watch
 	// Addresses are looked for in the bytes of a file whose text is not
@@ -106,8 +111,26 @@ func (r *reader) read(scope Scope, keepText bool) Result {
 		if scope.Watch != nil {
 			defer scope.Watch(r.found[i].path)()
 		}
-		reads[i].file, reads[i].text = r.fileWithText(r.found[i])
+		at := r.found[i]
+		// A file whose time is outside the scope is read only where its entries are dated.
+		if at.late && !r.headed(at, scope.Dated) {
+			reads[i].outside = true
+			return
+		}
+		reads[i].file, reads[i].text = r.fileWithText(at)
+		if at.late && !scope.Dated(reads[i].file, reads[i].text) {
+			reads[i] = read{outside: true}
+		}
 	})
+	within := reads[:0]
+	for _, one := range reads {
+		if one.outside {
+			outside++
+			continue
+		}
+		within = append(within, one)
+	}
+	reads = within
 	res := Result{Files: make([]evidence.File, len(reads)), Skipped: r.skipped, Outside: outside}
 	if keepText {
 		res.Texts = make(map[string]string, len(reads))
@@ -216,6 +239,9 @@ type found struct {
 	// at is the path in the tree, and path the one the file is known by.
 	at, path, name string
 	node           node
+	// late says that the time of the file is outside the scope, and that
+	// the file is read only where its entries are dated one by one.
+	late bool
 }
 
 // placed gives a file the times and the origin that say when it is placed.
@@ -237,12 +263,16 @@ func (r *reader) keep(scope Scope) (outside int) {
 	kept := r.found[:0]
 	for _, f := range r.found {
 		file := evidence.File{}
-		if file.Stamp, file.Stamped = nametime.Detect(f.name); !file.Stamped {
+		if file.Stamp, file.Stamped = nametime.Read(f.name); !file.Stamped {
 			f.placed(&file, f.node.info())
 		}
-		if file.Within(scope.From, scope.Until) {
+		switch {
+		case file.Within(scope.From, scope.Until):
 			kept = append(kept, f)
-		} else {
+		case scope.Dated != nil:
+			f.late = true
+			kept = append(kept, f)
+		default:
 			outside++
 		}
 	}
@@ -250,10 +280,49 @@ func (r *reader) keep(scope Scope) (outside int) {
 	return outside
 }
 
-// read is one file's record and its text.
+// headBytes is how much of a file outside the scope is read to see whether
+// its entries are dated.
+const headBytes = 64 << 10
+
+// headed reads the first bytes of a file and reports whether they are those
+// of a file with dated entries. It hashes nothing and keeps nothing.
+func (r *reader) headed(at found, dated func(evidence.File, string) bool) bool {
+	h, _, err := at.src.tree.open(at.at, at.node)
+	if err != nil {
+		return false
+	}
+	// The handle was only read, so its close has no error to act on.
+	defer func() { _ = h.Close() }()
+	head, err := io.ReadAll(io.LimitReader(h, headBytes+1))
+	if err != nil {
+		return false
+	}
+	cut := len(head) > headBytes
+	text, ok := decode(head[:min(len(head), headBytes)])
+	if !ok {
+		return false
+	}
+	// A head that is not the whole file ends inside a line: whole lines alone are judged.
+	if cut {
+		end := strings.LastIndexByte(text, '\n')
+		if end < 0 {
+			return false
+		}
+		text = text[:end+1]
+	}
+	f := evidence.File{Path: at.path, Name: at.name, Role: r.roles.byName(at.name)}
+	if f.Role == evidence.Other {
+		f.Role = r.roles.byText(text)
+	}
+	return dated(f, text)
+}
+
+// read is one file's record and its text; outside says that the file is not
+// in the scope and is not read.
 type read struct {
-	file evidence.File
-	text string
+	file    evidence.File
+	text    string
+	outside bool
 }
 
 // walk lists one folder, level folders below the one named, collecting the
@@ -298,7 +367,7 @@ func (s *source) again(id string) bool {
 
 func (r *reader) fileWithText(at found) (evidence.File, string) {
 	f := evidence.File{Path: at.path, Name: at.name, Role: r.roles.byName(at.name), Note: evidence.Unreadable}
-	f.Stamp, f.Stamped = nametime.Detect(at.name)
+	f.Stamp, f.Stamped = nametime.Read(at.name)
 	// What an image lists of a file stands whether or not the file can be read.
 	if at.src.origin != nil {
 		at.placed(&f, at.node.info())

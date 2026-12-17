@@ -216,13 +216,13 @@ Checked against the data tables at the current commit.
 
 | Observed artefact | Gap | File checked |
 |---|---|---|
-| ARTEX user agents `artex-agent` and `artex-judge-r121` as indicators | `indicators.json` holds no ARTEX-specific user-agent patterns | `indicators.json` |
-| CloudTrail records as records | `formats.json` reads a `.json`, `.jsonl` or `.ndjson` file as JSON, each string value a text value, so the values of a CloudTrail record are searched for activities and indicators; it names no field of CloudTrail, and none of `eventName`, `userAgent` or `sourceIPAddress` is a command field | `formats.json` |
+| ARTEX user agents `artex-agent` and `artex-judge-r121` as indicators | `indicators.json` holds no ARTEX-specific user-agent patterns. Its type `UserAgent` takes a product followed by `/` and a version, which neither value has; only in a web-server log is the user agent of a request whose client is shown an indicator as it stands, cut to 200 bytes | `indicators.json`, `internal/trace/trace.go` |
+| CloudTrail records as records | slopMop has no reader of a cloud audit trail, by its design (`AGENTS.md`, rule 5); a web-server log is the one exception. `formats.json` reads a `.json`, `.jsonl` or `.ndjson` file as JSON, each string value a text value, so the values of a CloudTrail record are searched for activities and indicators; it names no field of CloudTrail, and none of `eventName`, `userAgent` or `sourceIPAddress` is a command field | `formats.json` |
 | AWS Secrets Manager enumeration (`secretsmanager:ListSecrets`, `secretsmanager:GetSecretValue`) | `activities.json` holds no pattern for Secrets Manager API calls or CLI commands | `activities.json` |
 | AWS SSM Parameter Store enumeration (`ssm:GetParameter`, `ssm:GetParameters`, `ssm:DescribeParameters`) beyond inventory commands | `activities.json` matches `ssm list-inventory`, `ssm get-inventory`, `ssm describe-instance-information` but not `ssm get-parameter` or `ssm get-parameters` | `activities.json` |
 | AWS Bedrock model enablement and API-key creation (`bedrock:InvokeModel`, `bedrock:CreateProvisionedModelThroughput`) | `activities.json` holds no Bedrock-specific pattern | `activities.json` |
 | AWS IAM user and access-key creation (`iam:CreateUser`, `iam:CreateAccessKey`) as persistence | `activities.json` holds no pattern for IAM user or access-key creation | `activities.json` |
-| The `userAgent` value of a CloudTrail record | `indicators.json` holds no indicator type for a user agent, so the value is read as text and is no finding | `formats.json`, `indicators.json` |
+| The `userAgent` value of a CloudTrail record | `indicators.json` declares the type `UserAgent`, and one of its patterns takes a product and a version after `"userAgent":` on one line (`indicators.json:25`). A `.json` file that is well formed is read by its text values, each on a line of its own, so the name of the field and its value stand apart and that pattern does not match there (`internal/structured/json.go:48-57`); the value is read as text and is no `UserAgent` indicator | `formats.json`, `indicators.json` |
 
 ---
 
@@ -246,4 +246,4 @@ Checked against the data tables at the current commit.
 | 2 | Cloud Security Alliance, AI Safety Initiative | 23 Nov 2026 | `https://labs.cloudsecurityalliance.org/research/csa-research-note-inference-provider-prompt-theft-zdr-canary/` | Yes |
 | 3 | Dragos Inc. | undated (Nov 2026) | `https://www.dragos.com/blog/ai-assisted-ics-attack-water-utility` | Yes |
 | 4 | Dragos Inc. | undated (Nov 2026) | `https://www.dragos.com/blog/ai-ot-threat-landscape` | Yes |
-| 5 | slopMop | -- | `internal/activity/activities.json`, `internal/indicator/indicators.json`, `internal/structured/formats.json`, `internal/tooling/tools.json`, `internal/intent/paths.json` | Read in source |
+| 5 | slopMop | -- | `internal/activity/activities.json`, `internal/indicator/indicators.json`, `internal/structured/formats.json`, `internal/structured/json.go`, `internal/tooling/tools.json`, `internal/intent/paths.json` | Read in source |

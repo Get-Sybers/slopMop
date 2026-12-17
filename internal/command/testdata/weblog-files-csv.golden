@@ -1,0 +1,3 @@
+name,path,role,size,lines,modified,created,changed,accessed,sha256,name_time,note,known,image,volume,record
+access.log,<folder>/access.log,output,8952,68,2026-11-16T10:48:00Z,<created>,,,63bc0d62eff3b92615e32f52dc24dc0f9827ed4ad1de3538740781d443244172,,,"Claude Code, ffuf, Nmap",,,
+u_ex261116.log,<folder>/u_ex261116.log,output,2810,20,2026-11-16T11:05:18Z,<created>,,,899c3300f94398285415eeb7f4bd94105dc1cdad74475d70159b0e38d2533f9c,,,"Claude Code, ffuf, Nmap",,,

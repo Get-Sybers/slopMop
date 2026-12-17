@@ -314,9 +314,10 @@ Checked against the data tables at the commits in this repository:
   `OpenClaw` tools described in The DFIR Report's post. `tools.json` also holds no
   entry for the `exploit_agent` framework described by GTIG (read in source,
   `internal/tooling/tools.json`).
-- `internal/structured/formats.json` reads JSON and HTML. The PowerShell Event Log
-  (Event ID 600) is an EVTX format; `formats.json` does not read EVTX directly
-  (read in source, `internal/structured/formats.json`).
+- `internal/structured/formats.json` reads JSON, XML and HTML. The PowerShell Event Log
+  (Event ID 600) is an EVTX format, and slopMop reads no event log by its design
+  (`AGENTS.md`, rule 5), a web-server log the one exception (read in source,
+  `internal/structured/formats.json`, `docs/03-Architecture.md` section 10).
 
 
 ## Not confirmed

@@ -830,10 +830,13 @@ Checked against the data tables at the current commit.
 
 | Artefact | slopMop coverage | File checked |
 |---|---|---|
-| nmap, ffuf, nuclei, httpx, subfinder, sqlmap commands in scripts | `internal/tactic/tactics.json` names each under Discovery or Execution | `internal/tactic/tactics.json` |
+| nmap, ffuf, nuclei, httpx, subfinder, sqlmap commands in scripts | `internal/tactic/tactics.json` files `ffuf` under `T1595.003` and `nuclei` under `T1595.002`, Reconnaissance, names `nmap`, `httpx` and `subfinder` under Discovery, and `sqlmap` under Execution | `internal/tactic/tactics.json` |
+| dalfox as a command | `internal/tactic/tactics.json` files `dalfox` under `T1595.002`, Reconnaissance | `internal/tactic/tactics.json` |
+| katana as a command | `internal/tactic/tactics.json` names `katana` under Discovery | `internal/tactic/tactics.json` |
+| jwt_tool as a command | `internal/tactic/tactics.json` names `jwt_tool` under Credential Access | `internal/tactic/tactics.json` |
+| kiterunner as a command | `internal/tactic/tactics.json` files `kiterunner` under `T1595.003`, Reconnaissance | `internal/tactic/tactics.json` |
 | `tasks/<task>/i<N>/` run folder in paths | `internal/intent/paths.json` rules match the run-folder convention | `internal/intent/paths.json` |
 | `exp<E>-worker-i<N>` session name in paths | `internal/intent/paths.json` rules match the session-name convention | `internal/intent/paths.json` |
-| `artex` process parenting bash | `internal/tactic/tactics.json` and process-tree analysis | `internal/tactic/tactics.json` |
 | Base64-encoded commands | `parse.Decoded` reads base64 | `internal/parse/decode.go` |
 | Secret-file reads (`.aws/credentials`, `.kube/config`, `.git-credentials`, `.pgpass`) | `CredentialFileRead` activity (T1552.001) | `internal/activity/activities.json` |
 | SSH key exposure | `internal/exposure/exposures.json` `sshkey` exposure | `internal/exposure/exposures.json` |
@@ -843,6 +846,7 @@ Checked against the data tables at the current commit.
 
 | Artefact | Gap | File checked |
 |---|---|---|
+| `artex` process parenting bash | `internal/tactic/tactics.json` names `bash` under `T1059.004`, Execution, and holds no entry for `artex`; slopMop reads no record of a sensor by its design (`AGENTS.md`, rule 5), so it holds no parent of a process | `internal/tactic/tactics.json` |
 | `artex-update-check` as a user-agent indicator | `internal/indicator/indicators.json` holds no ARTEX-specific user-agent patterns | `internal/indicator/indicators.json` |
 | Go TLS fingerprint mismatch detection | Not an evidence-file artefact; slopMop reads files, not live TLS | — |
 | Noise-profile pacing (metronomic request rates at 2, 5 or 20 rps) | `internal/activity/activities.json` holds no request-cadence pattern | `internal/activity/activities.json` |
@@ -855,13 +859,9 @@ Checked against the data tables at the current commit.
 | `<<<UNTRUSTED_OUTPUT` framing in model traffic | Not an evidence-file artefact | — |
 | Tool function names (`record_fact`, `insert_assets`, etc.) in model traffic | Not an evidence-file artefact | — |
 | `artex-data-marker-removed` replacement string | `internal/indicator/indicators.json` has no such pattern | `internal/indicator/indicators.json` |
-| dalfox as a command | `internal/tactic/tactics.json` holds no entry for dalfox | `internal/tactic/tactics.json` |
-| katana as a command | `internal/tactic/tactics.json` holds no entry for katana | `internal/tactic/tactics.json` |
-| jwt_tool as a command | `internal/tactic/tactics.json` holds no entry for jwt_tool | `internal/tactic/tactics.json` |
-| kiterunner as a command | `internal/tactic/tactics.json` holds no entry for kiterunner | `internal/tactic/tactics.json` |
 | `AssumeRoleWithWebIdentity` as a CloudTrail event | `internal/activity/activities.json` holds no pattern for STS token exchange events | `internal/activity/activities.json` |
 | `GetSessionToken` as a CloudTrail event | `internal/activity/activities.json` holds no pattern for STS session-token creation | `internal/activity/activities.json` |
-| Role session name pattern `^i\d{3}[a-z0-9-]*$` in CloudTrail | `internal/intent/paths.json` rules match `i<N>` in file paths but not in CloudTrail record fields | `internal/intent/paths.json` |
+| Role session name pattern `^i\d{3}[a-z0-9-]*$` in CloudTrail | `internal/intent/paths.json` rules read `i<N>` in the path of a file only, never in its text, so not in a field of a CloudTrail record | `internal/intent/paths.json` |
 | Docker image `artex:local` or `postgres:16-alpine` as indicators | `internal/tooling/tools.json` holds no entry for the Docker images | `internal/tooling/tools.json` |
 | `[planner]`, `[work ...]` log-line prefixes | `internal/indicator/indicators.json` holds no log-prefix pattern | `internal/indicator/indicators.json` |
 | `Untrusted data rule (code-owned):` as a fixed string | Not an evidence-file artefact | — |

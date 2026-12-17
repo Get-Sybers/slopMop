@@ -772,15 +772,15 @@ var discoveryCases = []struct {
 
 // A command that a flag, a subcommand or a path makes a discovery shows its
 // technique; the same command put to another use shows none.
-func TestDetectDiscovery(t *testing.T) {
+func TestReadDiscovery(t *testing.T) {
 	table, err := LoadActivities()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tt := range discoveryCases {
 		t.Run(tt.line, func(t *testing.T) {
-			if got := names(table.Detect(tt.line)); !slices.Equal(got, tt.want) {
-				t.Errorf("Detect(%q) = %q, want %q", tt.line, got, tt.want)
+			if got := names(table.Read(tt.line)); !slices.Equal(got, tt.want) {
+				t.Errorf("Read(%q) = %q, want %q", tt.line, got, tt.want)
 			}
 		})
 	}

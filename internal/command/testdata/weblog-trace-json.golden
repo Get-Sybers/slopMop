@@ -1,0 +1,42 @@
+[
+  {
+    "step": 0,
+    "name": "access.log",
+    "role": "output",
+    "time": "2026-11-16T10:40:00Z",
+    "intent": null,
+    "tools": "ffuf, nmap",
+    "tactics": "Reconnaissance, Discovery",
+    "transforms": null,
+    "activities": "ServiceProbe, WordlistScan",
+    "outputs": null,
+    "asks": null,
+    "asked": null,
+    "asked_from": null,
+    "asked_to": null,
+    "requests": null,
+    "indicators": 6,
+    "intel": null,
+    "note": null
+  },
+  {
+    "step": 0,
+    "name": "u_ex261116.log",
+    "role": "output",
+    "time": "2026-11-16T11:02:18Z",
+    "intent": null,
+    "tools": "ffuf, nmap",
+    "tactics": "Reconnaissance, Discovery",
+    "transforms": null,
+    "activities": null,
+    "outputs": null,
+    "asks": null,
+    "asked": null,
+    "asked_from": null,
+    "asked_to": null,
+    "requests": null,
+    "indicators": 5,
+    "intel": null,
+    "note": null
+  }
+]

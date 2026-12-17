@@ -18,7 +18,7 @@ func at(text string) time.Time {
 
 func named(name string, modified time.Time) evidence.File {
 	f := evidence.File{Name: name, Modified: modified}
-	f.Stamp, f.Stamped = nametime.Detect(name)
+	f.Stamp, f.Stamped = nametime.Read(name)
 	return f
 }
 

@@ -858,8 +858,8 @@ Checked against the data tables at the current commit.
 | Signal from ThreatDefence | slopMop coverage | File checked |
 |---|---|---|
 | Tool names (`record_fact`, `add_intent`, etc.) in transcript lines | `formats.json` reads JSON and JSONL; the tool names appear literally in `tool_use` blocks, which slopMop reads as JSON fields. `activities.json` holds no specific pattern for these ARTEX tool names as activities. | `formats.json`, `activities.json` |
-| `norma/0.4` user agent in web logs | No specific pattern in `indicators.json` for `norma/0.4`. `tactics.json` does not name `norma` as a command. | `indicators.json`, `tactics.json` |
-| `artex-enrich/1.0` user agent | No specific ARTEX user-agent pattern in `indicators.json`. | `indicators.json` |
+| `norma/0.4` user agent in web logs | `indicators.json` holds no pattern for `norma`. Its type `UserAgent` takes `norma/0.4` where a script or an output writes it after `--user-agent`, after `-A` of `curl`, as the value of `"userAgent"` or after `User-Agent:`. In a web-server log the user agent of a request is a `UserAgent` indicator, cut to 200 bytes, only for a client that the user agent of a known tool or an activity shows (`docs/03-Architecture.md` section 10). Neither `tools.json` nor `tactics.json` names `norma`. | `indicators.json`, `tools.json`, `tactics.json` |
+| `artex-enrich/1.0` user agent | No specific ARTEX user-agent pattern in `indicators.json`; the type `UserAgent` takes `artex-enrich/1.0` in the same places as `norma/0.4`. | `indicators.json` |
 | `artex-selfupdate` user agent | No specific pattern. | `indicators.json` |
 | Intent number in paths (`i<N>`) | `paths.json` reads the run folder `tasks/<task>/i<N>/`, the session `exp<E>-worker-i<N>`, the folder `i<N>/` and the file name pattern. | `paths.json` |
 | `certutil` download | `activities.json` has `FileDownload` with `certutil` and `-urlcache`/`-verifyctl` pattern. | `activities.json` |
@@ -868,6 +868,7 @@ Checked against the data tables at the current commit.
 | Secret-file reads (`.aws/credentials`, `.kube/config`, etc.) | `activities.json` has `CredentialFileRead` matching these paths. | `activities.json` |
 | `/etc/shadow` reads | `activities.json` has `ShadowFileRead`. | `activities.json` |
 | Base64-encoded commands | `internal/parse/decode.go` reads base64. | `internal/parse/decode.go` |
+| IIS W3C log format | `internal/weblog` reads the W3C extended format IIS writes, and `internal/trace` reads such a log by its requests (`docs/03-Architecture.md` section 10); `formats.json` holds no entry for it. | `internal/weblog/w3c.go`, `internal/trace/trace.go` |
 
 ### What slopMop does not read
 
@@ -883,8 +884,7 @@ Checked against the data tables at the current commit.
 | `artex-exec-` process name or folder | No pattern. `paths.json` reads ARTEX run-folder and session patterns, not the shell-shim folder. | `paths.json` |
 | `artex-pace:artex-pace` proxy credential in environment variables | No pattern. `egress/pace.go:20` confirms the string as `PaceUser = "artex-pace"`. | `activities.json`, `indicators.json` |
 | `artex-update-check` user agent in outbound proxy logs | No pattern. | `indicators.json` |
-| IIS W3C log format | `formats.json` holds no IIS W3C format. | `formats.json` |
-| Noise-profile pacing as a behavioural signal | Timing analysis is outside slopMop's static-analysis scope. | -- |
+| Noise-profile pacing as a behavioural signal | slopMop reads no rate or gap between requests; `WordlistScan` counts the misses of one client within ten minutes of the clock, whatever their pace. | `activities.json` |
 
 ---
 

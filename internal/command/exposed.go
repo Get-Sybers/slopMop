@@ -165,6 +165,10 @@ func (p pipeline) collectExposed(steps []trace.Step, texts map[string]string, he
 		}
 	}
 	for _, s := range steps {
+		// A log names what a server was asked, which no agent held or aimed at.
+		if s.Log != "" {
+			continue
+		}
 		// A line that signs in to a host names an account at it, which reads as an address and is none.
 		logins := map[cite]bool{}
 		for _, it := range held[s.File.Path] {

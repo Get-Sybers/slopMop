@@ -143,7 +143,7 @@ func (p pipeline) identifiers(steps []trace.Step, texts map[string]string, lines
 	known := map[string]bool{}
 	for _, s := range steps {
 		file := s.File.Path
-		if !p.exposures.MayIdentify(strings.ToLower(texts[file])) {
+		if s.Log != "" || !p.exposures.MayIdentify(strings.ToLower(texts[file])) {
 			continue
 		}
 		here := map[string]bool{}

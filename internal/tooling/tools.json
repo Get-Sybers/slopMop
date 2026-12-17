@@ -5,12 +5,15 @@
     {"name": "bbot", "command": "bbot", "addresses": ["info@blacklanternsecurity.com"]},
     {"name": "BloodHound.py", "command": "bloodhound-python", "addresses": ["dirkjan@dirkjanm.io", "edwin.vanvliet@fox-it.com", "matthijs.gielen@fox-it.com", "srt@fox-it.com"]},
     {"name": "chisel", "grey": true, "command": "chisel", "addresses": ["dev@jpillora.com"]},
+    {"name": "Claude Code", "grey": true, "agents": ["claude-user (claude-code/"]},
     {"name": "Coercer", "addresses": ["podalirius@protonmail.com"]},
     {"name": "CrackMapExec", "software": "S0488", "command": "crackmapexec", "addresses": ["byt3bl33d3r@pm.com", "mpgn@protonmail.com"]},
     {"name": "enum4linux", "command": "enum4linux", "addresses": ["mrl@portcullis-security.com"]},
     {"name": "Evil-WinRM", "command": "evil-winrm", "addresses": ["oscar.alfonso.diaz@gmail.com"]},
+    {"name": "ffuf", "command": "ffuf", "agents": ["fuzz faster u fool"]},
     {"name": "Frida", "grey": true, "addresses": ["oleavr@frida.re"]},
-    {"name": "Hydra", "command": "hydra", "addresses": ["david.maciejak@gmail.com", "vh@thc.org"]},
+    {"name": "gobuster", "command": "gobuster", "agents": ["gobuster/"]},
+    {"name": "Hydra", "command": "hydra", "addresses": ["david.maciejak@gmail.com", "vh@thc.org"], "agents": ["(hydra"]},
     {"name": "Impacket", "software": "S0357", "addresses": ["beto@coresecurity.com", "cat@vv.carleton.ca", "jmk@foofus.net", "michaelteo@bigfoot.com", "mohemiv@gmail.com", "talha.tariq@gmail.com"]},
     {"name": "iodine", "grey": true, "addresses": ["flex@kryo.se", "yarrick@kryo.se"]},
     {"name": "kekeo", "command": "kekeo", "addresses": ["benjamin@gentilkiwi.com"]},
@@ -36,7 +39,8 @@
         "patrik@cqure.net", "paulino@calderonpale.com", "pierre@droids-corp.org", "ra.fuentess.sam+nmap@gmail.com",
         "ron@skullsecurity.net", "schierlm@gmx.de", "sven@c3d2.de", "tbuchanan@thecompassgrp.net",
         "tiago.dionizio@gmail.com", "velorien@gmail.com"
-      ]
+      ],
+      "agents": ["nmap scripting engine"]
     },
     {"name": "OpenLDAP", "grey": true, "command": "ldapsearch", "addresses": ["pkg-openldap-devel@lists.alioth.debian.org"]},
     {"name": "PingCastle", "grey": true, "addresses": ["contact@pingcastle.com"]},
@@ -45,9 +49,12 @@
     {"name": "Responder", "software": "S0174", "command": "responder", "addresses": ["laurent.gaffie@gmail.com", "lgaffie@secorizon.com"]},
     {"name": "ROADtools", "software": "S0684", "command": "roadrecon", "addresses": ["dirkjan@dirkjanm.io"]},
     {"name": "SMBMap", "command": "smbmap", "addresses": ["shawndevans@gmail.com"]},
-    {"name": "sqlmap", "command": "sqlmap", "addresses": ["bernardo@sqlmap.org", "miroslav@sqlmap.org"]},
+    {"name": "sqlmap", "command": "sqlmap", "addresses": ["bernardo@sqlmap.org", "miroslav@sqlmap.org"], "agents": ["sqlmap/"]},
     {"name": "theHarvester", "addresses": ["cmartorella@edge-security.com"]},
-    {"name": "Wget", "grey": true, "command": "wget", "addresses": ["bug-wget@gnu.org", "hniksic@xemacs.org"]}
+    {"name": "wfuzz", "command": "wfuzz", "agents": ["wfuzz/"]},
+    {"name": "Wget", "grey": true, "command": "wget", "addresses": ["bug-wget@gnu.org", "hniksic@xemacs.org"]},
+    {"name": "WhatWeb", "grey": true, "command": "whatweb", "agents": ["whatweb/"]},
+    {"name": "WPScan", "grey": true, "command": "wpscan", "agents": ["wpscan v"]}
   ],
   "protocols": [
     {
