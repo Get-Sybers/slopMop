@@ -78,6 +78,10 @@ All notable changes to this project are recorded in this file. The format follow
 
 ### Changed
 
+- The release workflow publishes a pre-release from the branch named after it. A version of
+  `CHANGELOG.md` may carry a pre-release, `## [0.7.0-alpha]` or `## [0.7.0-alpha.2]`; the branch
+  `v0.7.0-alpha` publishes those two and no other version, marked as a pre-release and never as
+  the latest release. `main` publishes a release, `X.Y.Z`, as before, and no pre-release.
 - No function is named `Detect`, and no sentence says that slopMop detects: it traces and names.
   `activity.Table.Read`, `ReadFile` and `ReadLines` return the activities a text shows,
   `weblog.IsLog` says whether a text is a web-server log, `nametime.Read` reads the time in a file
