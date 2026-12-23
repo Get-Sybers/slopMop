@@ -1,9 +1,11 @@
 package store
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -72,7 +74,7 @@ func TestWriterKeepsWhatAFileHolds(t *testing.T) {
 			{Kind: "username", Value: "bob", Line: 4},
 		},
 	}
-	for _, name := range []string{"run.db", "a b?#%&'.db"} {
+	for _, name := range names("run.db", "a b#%&'.db") {
 		t.Run(name, func(t *testing.T) {
 			d := opened(t, name)
 			write(t, d, one, Held{File: 1}, Held{File: 3, Indicators: []Indicator{{Type: "IPv4", Value: "203.0.113.9"}}})
@@ -107,6 +109,16 @@ func TestWriterKeepsWhatAFileHolds(t *testing.T) {
 			}
 		})
 	}
+}
+
+// names adds to some file names one that holds a question mark, which ends
+// the path of an address, where the system lets a file name hold one:
+// Windows does not.
+func names(every ...string) []string {
+	if runtime.GOOS == "windows" {
+		return every
+	}
+	return append(every, "a ?b#.db")
 }
 
 // dbPath is where SQLite says the database of a run is.
@@ -304,16 +316,20 @@ func TestPackGivesTheSameFileForTheSameRows(t *testing.T) {
 		if err := d.SetFiles([]File{{ID: 1, Path: "a"}, {ID: 2, Path: "b"}}); err != nil {
 			t.Fatal(err)
 		}
-		into := filepath.Join(t.TempDir(), "packed ?#.db")
-		if err := os.WriteFile(into, nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := d.Pack(into); err != nil {
-			t.Fatal(err)
-		}
-		body, err := os.ReadFile(into)
-		if err != nil || len(body) == 0 {
-			t.Fatalf("the packed database holds %d bytes (%v)", len(body), err)
+		var body []byte
+		for _, name := range names("packed #%.db") {
+			into := filepath.Join(t.TempDir(), name)
+			if err := os.WriteFile(into, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Pack(into); err != nil {
+				t.Fatal(err)
+			}
+			again, err := os.ReadFile(into)
+			if err != nil || len(again) == 0 || body != nil && !bytes.Equal(again, body) {
+				t.Fatalf("%s: the packed database holds %d bytes (%v), and not what it held packed before", name, len(again), err)
+			}
+			body = again
 		}
 		return string(body)
 	}
