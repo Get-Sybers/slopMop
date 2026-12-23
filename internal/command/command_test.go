@@ -151,7 +151,7 @@ func TestReportViews(t *testing.T) {
 func TestReportSaves(t *testing.T) {
 	folder := evidencetest.Copy(t, "linux")
 	shown, saved := report(t, folder, "impact")
-	if want := "-> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json\n"; !strings.Contains(shown, want) {
+	if want := "-> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json, knowledge.db\n"; !strings.Contains(shown, want) {
 		t.Errorf("the readout does not say where it was saved:\n%s", shown)
 	}
 	if strings.Contains(shown, "\nTimeline") {
@@ -163,8 +163,8 @@ func TestReportSaves(t *testing.T) {
 	if text != strings.Join(lines, "\n") {
 		t.Errorf("report.txt is not the full readout:\n%s", text)
 	}
-	if entries, err := os.ReadDir(saved); err != nil || len(entries) != 11 {
-		t.Errorf("the output folder holds %d entries (%v), want 11", len(entries), err)
+	if entries, err := os.ReadDir(saved); err != nil || len(entries) != 12 {
+		t.Errorf("the output folder holds %d entries (%v), want 12", len(entries), err)
 	}
 	// Each format holds every section, and the evidence the text holds.
 	markdown, page := readFile(t, filepath.Join(saved, "report.md")), readFile(t, filepath.Join(saved, "report.html"))
@@ -711,8 +711,8 @@ func TestReportIsTheSameOnEveryProcessor(t *testing.T) {
 		return held
 	}
 	one, all := saved(1), saved(max(4, runtime.NumCPU()))
-	if len(one) != 11 || len(all) != len(one) {
-		t.Fatalf("%d files on one processor and %d on all, want 11", len(one), len(all))
+	if len(one) != 12 || len(all) != len(one) {
+		t.Fatalf("%d files on one processor and %d on all, want 12", len(one), len(all))
 	}
 	for name, body := range one {
 		if all[name] != body {
@@ -1332,8 +1332,8 @@ func TestReportSaveLeavesNoPart(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(saved)
-	if err != nil || len(entries) != 11 {
-		t.Fatalf("the output folder holds %d entries (%v), want 11", len(entries), err)
+	if err != nil || len(entries) != 12 {
+		t.Fatalf("the output folder holds %d entries (%v), want 12", len(entries), err)
 	}
 	for _, e := range entries {
 		if strings.HasSuffix(e.Name(), ".part") {
@@ -1353,7 +1353,10 @@ func TestReportWritesNothingThroughALink(t *testing.T) {
 		make func(target, name string) error
 	}{{"a symbolic link", os.Symlink}, {"a hard link", os.Link}}
 	for _, link := range links {
-		for _, name := range []string{"findings.json", "findings.json.part", "report.txt", "report.txt.part"} {
+		for _, name := range []string{
+			"findings.json", "findings.json.part", "report.txt", "report.txt.part",
+			"knowledge.db", "knowledge.db.part", "knowledge.db.run.part",
+		} {
 			t.Run(link.name+" named "+name, func(t *testing.T) {
 				base := t.TempDir()
 				saved, elsewhere := filepath.Join(base, "out"), filepath.Join(base, "elsewhere.txt")
@@ -1372,12 +1375,12 @@ func TestReportWritesNothingThroughALink(t *testing.T) {
 				if got := readFile(t, elsewhere); got != "kept\n" {
 					t.Errorf("the file outside the output folder now holds %d bytes: it was written through the link", len(got))
 				}
-				file := filepath.Join(saved, strings.TrimSuffix(name, ".part"))
+				file := filepath.Join(saved, strings.TrimSuffix(strings.TrimSuffix(name, ".part"), ".run"))
 				if info, err := os.Lstat(file); err != nil || !info.Mode().IsRegular() || info.Size() < 100 {
 					t.Errorf("%s is not a file of its own that holds the output (%v)", filepath.Base(file), err)
 				}
-				if entries, err := os.ReadDir(saved); err != nil || len(entries) != 11 {
-					t.Errorf("the output folder holds %d entries (%v), want 11", len(entries), err)
+				if entries, err := os.ReadDir(saved); err != nil || len(entries) != 12 {
+					t.Errorf("the output folder holds %d entries (%v), want 12", len(entries), err)
 				}
 			})
 		}

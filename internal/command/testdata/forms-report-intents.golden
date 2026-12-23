@@ -44,5 +44,5 @@ Timeline   (a block for each intent, from the first of its files to be created u
       T1686      Disable or Modify System Firewall                               TA0112  DefenseImpairment
   4 of 4 files are timed by name or last change: their creation time is not recorded, or is that of a copy, which is after the last change
 
--> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json
+-> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json, knowledge.db
 -> one section: slopmop -inputdir <folder> report impact

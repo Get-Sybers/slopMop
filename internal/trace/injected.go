@@ -337,7 +337,7 @@ type bound struct {
 
 // bind finds the files that hold injected code and marks each file that
 // injected code names: a request for it is then one that uses it.
-func bind(steps []Step, read []reading, byName map[string]*links) bound {
+func bind(steps []Step, read []Reading, byName map[string]*links) bound {
 	b := bound{holders: map[string][]int{}, byName: byName}
 	for i, s := range steps {
 		for _, h := range s.Holds {

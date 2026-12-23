@@ -11,6 +11,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/get-sybers/slopmop/internal/evidence"
@@ -28,7 +29,9 @@ const MaxDepth = 16
 // Result holds what a read found.
 type Result struct {
 	Files []evidence.File
-	Texts map[string]string // path → decoded text; absent for binary/oversize/unreadable
+	// Texts is the decoded text of each file by its path, where the read held
+	// every text: ReadAll and ReadImage. A binary, oversize or unreadable file has none.
+	Texts map[string]string
 	// Skipped holds the sub-folders a recursive read did not walk: below the depth or unreadable.
 	Skipped []string
 	// Outside is how many files were not read: their time is not in the scope.
@@ -57,13 +60,21 @@ type Scope struct {
 	// of maxMarked bytes or fewer; evidence.File.Strings holds the strings
 	// of the file that hold one.
 	Marks []string
+	// Keep is how many bytes of text a source holds for a later Source.Text,
+	// the texts last read first; with none, every later read opens the file.
+	Keep int64
 }
 
 // Read lists the regular files in folder, sorted by path, walking depth levels
 // of sub-folder. It opens everything read-only through a root, so nothing
 // outside the folder is reachable.
 func Read(folder string, depth int) (Result, error) {
-	return readAll(folder, maxTextBytes, Scope{Depth: depth}, false)
+	src, err := Scope{Depth: depth}.Open(folder)
+	if err != nil {
+		return Result{}, err
+	}
+	defer src.Close()
+	return src.Each(nil), nil
 }
 
 // ReadAll is Read plus the decoded text of every readable file.
@@ -76,25 +87,92 @@ func ReadAll(folder string, depth int) (Result, error) {
 type Watch func(path string) (done func())
 
 // ReadAll reads the files of folder that are in the scope, with the decoded
-// text of every readable one. A file outside the scope is not opened.
+// text of every readable one, all held at once. A file outside the scope is
+// not opened.
 func (s Scope) ReadAll(folder string) (Result, error) {
-	return readAll(folder, maxTextBytes, s, true)
-}
-
-func readAll(folder string, limit int64, scope Scope, keepText bool) (Result, error) {
-	root, err := os.OpenRoot(folder)
-	if err != nil {
-		return Result{}, fmt.Errorf("%w: %w", ErrNotFolder, err)
-	}
-	defer root.Close()
-	r, err := newReader(limit, scope)
+	src, err := s.Open(folder)
 	if err != nil {
 		return Result{}, err
 	}
-	if err := r.walk(&source{tree: folderTree{root: root}, shown: func(at string) string { return at }}, ".", 0); err != nil {
-		return Result{}, fmt.Errorf("%w: %w", ErrNotFolder, err)
+	defer src.Close()
+	return src.all(), nil
+}
+
+// Source is evidence that is open to be read: the files a walk listed in a
+// folder of this system or in the folders of an image. A file is opened when
+// it is asked for, and no more of its text is kept than the scope allows.
+type Source struct {
+	r       *reader
+	scope   Scope
+	closer  func()
+	outside int
+	volumes []Volume
+	// at is where each file stands among those the walk listed, by its path.
+	at   map[string]int
+	held texts
+}
+
+// Open walks folder and lists its files that are in the scope. It opens
+// everything read-only through a root, and reads no file.
+func (s Scope) Open(folder string) (*Source, error) {
+	return s.open(folder, maxTextBytes)
+}
+
+// open is Open with the most bytes of a file that are read as its text.
+func (s Scope) open(folder string, limit int64) (*Source, error) {
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNotFolder, err)
 	}
-	return r.read(scope, keepText), nil
+	r, err := newReader(limit, s)
+	if err != nil {
+		root.Close()
+		return nil, err
+	}
+	if err := r.walk(&source{tree: folderTree{root: root}, shown: func(at string) string { return at }}, ".", 0); err != nil {
+		root.Close()
+		return nil, fmt.Errorf("%w: %w", ErrNotFolder, err)
+	}
+	// The root was only read, so its close has no error to act on.
+	return s.source(r, func() { _ = root.Close() }, nil), nil
+}
+
+// source is what a walk listed, ready to be read.
+func (s Scope) source(r *reader, closer func(), volumes []Volume) *Source {
+	src := &Source{r: r, scope: s, closer: closer, volumes: volumes, outside: r.keep(s), held: texts{budget: s.Keep}}
+	// A file has its place by its path, whatever order its folder lists it in.
+	sort.Slice(r.found, func(i, j int) bool { return r.found[i].path < r.found[j].path })
+	src.at = make(map[string]int, len(r.found))
+	for i, f := range r.found {
+		src.at[f.path] = i
+	}
+	return src
+}
+
+// Close ends the reading; no file is read after it.
+func (s *Source) Close() {
+	s.closer()
+}
+
+// Len is how many files Each reads at most: those the walk listed whose time
+// is in the scope, or may be.
+func (s *Source) Len() int {
+	return len(s.r.found)
+}
+
+// all reads every file and holds every text.
+func (s *Source) all() Result {
+	var held sync.Mutex
+	texts := map[string]string{}
+	res := s.Each(func(_ int, f evidence.File, text string) {
+		if text != "" {
+			held.Lock()
+			texts[f.Path] = text
+			held.Unlock()
+		}
+	})
+	res.Texts = texts
+	return res
 }
 
 func newReader(limit int64, scope Scope) (*reader, error) {
@@ -108,11 +186,11 @@ func newReader(limit int64, scope Scope) (*reader, error) {
 	}, nil
 }
 
-// read reads the files the walk listed that are in the scope.
-func (r *reader) read(scope Scope, keepText bool) Result {
-	outside := r.keep(scope)
-	// Each file is read on its own goroutine, into its own slot; the order of
-	// the result is that of the path, not of when a read finished.
+// Each reads the files once, beside one another, and calls visit with the
+// place of a file among those listed, from 0 by its path, its record and its
+// text, which is empty where the file has none and is not kept past the visit.
+func (s *Source) Each(visit func(i int, f evidence.File, text string)) Result {
+	r, scope := s.r, s.scope
 	reads := make([]read, len(r.found))
 	parallel.Each(len(r.found), func(i int) {
 		if scope.Watch != nil {
@@ -124,33 +202,47 @@ func (r *reader) read(scope Scope, keepText bool) Result {
 			reads[i].outside = true
 			return
 		}
-		reads[i].file, reads[i].text = r.fileWithText(at)
-		if at.late && !scope.Dated(reads[i].file, reads[i].text) {
-			reads[i] = read{outside: true}
+		file, text := r.fileWithText(at)
+		if at.late && !scope.Dated(file, text) {
+			reads[i].outside = true
+			return
 		}
+		reads[i].file = file
+		if visit != nil {
+			visit(i, file, text)
+		}
+		s.held.offer(file.Path, text)
 	})
-	within := reads[:0]
+	res := Result{Skipped: r.skipped, Outside: s.outside, Volumes: s.volumes}
 	for _, one := range reads {
 		if one.outside {
-			outside++
+			res.Outside++
 			continue
 		}
-		within = append(within, one)
+		res.Files = append(res.Files, one.file)
 	}
-	reads = within
-	res := Result{Files: make([]evidence.File, len(reads)), Skipped: r.skipped, Outside: outside}
-	if keepText {
-		res.Texts = make(map[string]string, len(reads))
-	}
-	for i := range reads {
-		res.Files[i] = reads[i].file
-		if res.Texts != nil && reads[i].text != "" {
-			res.Texts[reads[i].file.Path] = reads[i].text
-		}
+	if res.Files == nil {
+		res.Files = []evidence.File{}
 	}
 	sort.Slice(res.Files, func(i, j int) bool { return res.Files[i].Path < res.Files[j].Path })
 	sort.Strings(res.Skipped)
 	return res
+}
+
+// Text opens a file again and returns its decoded text, as Each gave it; a
+// text the source still holds is not read again. A path Each did not read
+// has none.
+func (s *Source) Text(path string) string {
+	i, listed := s.at[path]
+	if !listed {
+		return ""
+	}
+	if text, held := s.held.of(path); held {
+		return text
+	}
+	text := s.r.textOf(s.r.found[i])
+	s.held.offer(path, text)
+	return text
 }
 
 type reader struct {
@@ -326,11 +418,10 @@ func (r *reader) headed(at found, dated func(evidence.File, string) bool) bool {
 	return dated(f, text)
 }
 
-// read is one file's record and its text; outside says that the file is not
-// in the scope and is not read.
+// read is one file's record; outside says that the file is not in the scope
+// and is not read.
 type read struct {
 	file    evidence.File
-	text    string
 	outside bool
 }
 
@@ -413,6 +504,23 @@ func (r *reader) fileWithText(at found) (evidence.File, string) {
 		f.Role = r.roles.byText(text)
 	}
 	return f, text
+}
+
+// textOf reads a file again for its decoded text alone, as fileWithText
+// gives it: nothing is hashed, and a file with no text gives none.
+func (r *reader) textOf(at found) string {
+	h, _, err := at.src.tree.open(at.at, at.node)
+	if err != nil {
+		return ""
+	}
+	// The handle was only read, so its close has no error to act on.
+	defer func() { _ = h.Close() }()
+	kept := &capped{limit: r.limit}
+	if _, err := io.Copy(kept, h); err != nil || kept.over {
+		return ""
+	}
+	text, _ := decode(kept.data)
+	return text
 }
 
 // capped keeps what is written until the limit is passed, then keeps nothing.

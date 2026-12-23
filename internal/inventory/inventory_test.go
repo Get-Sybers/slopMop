@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -125,10 +126,12 @@ func TestReadOversize(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	res, err := readAll(folder, 8, Scope{}, false)
+	src, err := Scope{}.open(folder, 8)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer src.Close()
+	res := src.Each(nil)
 	files := res.Files
 	at, over := files[0], files[1]
 	if at.Note != "" || at.Lines != 1 {
@@ -188,10 +191,12 @@ func TestReadFindsAddressesInBytes(t *testing.T) {
 	if err = os.WriteFile(over, []byte("line\nvincent.letoux@gmail.com\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	res, err = readAll(filepath.Dir(over), 8, Scope{Addresses: looked}, true)
+	src, err := Scope{Addresses: looked}.open(filepath.Dir(over), 8)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer src.Close()
+	res = src.all()
 	if f := res.Files[0]; f.Note != evidence.Oversize || !slices.Equal(f.Addresses, []string{"vincent.letoux@gmail.com"}) {
 		t.Errorf("over the limit: note %q addresses %q", f.Note, f.Addresses)
 	}
@@ -586,5 +591,82 @@ func TestReadKeepsWhenAFileWasMade(t *testing.T) {
 	}
 	if at, recorded := f.Made(); !recorded || !at.Equal(f.Created) {
 		t.Errorf("Made() = %s, %t, want the creation time %s", at, recorded, f.Created)
+	}
+}
+
+// A source visits each file once with its text, in any order, and gives the
+// same text again when it is asked: out of what it holds, or by opening the
+// file again where it holds none.
+func TestSourceGivesATextAgain(t *testing.T) {
+	folder := evidencetest.Copy(t, "linux")
+	binary := filepath.Join(folder, "dropped.bin")
+	if err := os.WriteFile(binary, []byte{'M', 'Z', 0, 0, 1, 2, 3}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, keep := range []int64{0, 600, 1 << 30} {
+		t.Run(strconv.FormatInt(keep, 10), func(t *testing.T) {
+			src, err := Scope{Keep: keep}.Open(folder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer src.Close()
+			var mu sync.Mutex
+			texts, places := map[string]string{}, map[int]string{}
+			res := src.Each(func(i int, f evidence.File, text string) {
+				mu.Lock()
+				defer mu.Unlock()
+				texts[f.Path], places[i] = text, f.Path
+			})
+			if len(res.Files) != 15 || src.Len() != 15 || len(texts) != 15 || res.Texts != nil {
+				t.Fatalf("%d files, %d listed, %d visited, texts held %t; want 15 of each and none held", len(res.Files), src.Len(), len(texts), res.Texts != nil)
+			}
+			// A file has its place by its path.
+			for i, f := range res.Files {
+				if places[i] != f.Path {
+					t.Errorf("place %d is of %q, want %q", i, places[i], f.Path)
+				}
+			}
+			for at, text := range texts {
+				if got := src.Text(at); got != text {
+					t.Errorf("%s reads again as %d bytes, want the %d of its visit", at, len(got), len(text))
+				}
+			}
+			if texts["dropped.bin"] != "" || src.Text("no such file") != "" {
+				t.Error("a binary or a file that is not listed has a text")
+			}
+			if src.held.size > max(keep, 0) {
+				t.Errorf("the source holds %d bytes of text, more than the %d it may", src.held.size, keep)
+			}
+			if keep == 0 && len(src.held.at) != 0 {
+				t.Errorf("a source that may hold nothing holds %d texts", len(src.held.at))
+			}
+			if keep == 1<<30 && len(src.held.at) != 15 {
+				t.Errorf("a source that may hold every text holds %d of 15", len(src.held.at))
+			}
+		})
+	}
+}
+
+// What a source holds is the texts read last, and a text that is asked for
+// stays while others go.
+func TestTextsLetGoOfTheOldest(t *testing.T) {
+	held := texts{budget: 10}
+	held.offer("a", "aaaa")
+	held.offer("b", "bbbb")
+	if _, ok := held.of("a"); !ok {
+		t.Fatal("a text within the budget is not held")
+	}
+	held.offer("c", "cccc")
+	if _, ok := held.of("b"); ok {
+		t.Error("the text read longest ago is still held past the budget")
+	}
+	for _, path := range []string{"a", "c"} {
+		if text, ok := held.of(path); !ok || text != strings.Repeat(path, 4) {
+			t.Errorf("%s is held as %q (%t)", path, text, ok)
+		}
+	}
+	held.offer("d", strings.Repeat("d", 11))
+	if _, ok := held.of("d"); ok || held.size != 8 {
+		t.Errorf("a text over the whole budget is held, or took others with it: %d bytes held", held.size)
 	}
 }

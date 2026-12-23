@@ -72,8 +72,9 @@ type Evidence struct {
 	Tactics map[string][]string
 	// Hits maps a watchlist attribution to the files that matched it.
 	Hits map[string][]string
-	// Indicators maps a file to its indicator values by type.
-	Indicators map[string]map[string][]string
+	// Indicators gives the indicator values of one type that a file holds;
+	// with none, no value is listed as affected.
+	Indicators func(file, typ string) []string
 	// Exposed maps a kind of exposure to what the evidence holds of it.
 	Exposed map[string][]Exposed
 }
@@ -348,9 +349,12 @@ func affected(types, files []string, e Evidence) (values []string, more int) {
 	// A set keeps the dedup linear: a run can hold a hundred thousand values,
 	// of which only a few are listed.
 	seen := map[string]bool{}
+	if e.Indicators == nil {
+		return nil, 0
+	}
 	for _, f := range files {
 		for _, typ := range types {
-			for _, v := range e.Indicators[f][typ] {
+			for _, v := range e.Indicators(f, typ) {
 				if _, rest, isURL := strings.Cut(v, "://"); isURL {
 					v, _, _ = strings.Cut(rest, "/")
 					v, _, _ = strings.Cut(v, "?")

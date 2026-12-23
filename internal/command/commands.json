@@ -33,6 +33,7 @@
       ],
       "saved": {
         "prefix": "slopmop-",
+        "store": "knowledge.db",
         "readouts": [
           {"format": "text", "file": "report.txt"},
           {"format": "markdown", "file": "report.md"},

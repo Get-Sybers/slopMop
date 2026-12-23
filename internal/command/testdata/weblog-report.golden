@@ -102,5 +102,5 @@ Mitigation   (MITRE ATT&CK and ATLAS, for the techniques found)
       for  ServiceProbe, WordlistScan
 
 [i] LOW - 3 impacts: 3 low
--> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json
+-> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json, knowledge.db
 -> one section: slopmop -inputdir <folder> report impact

@@ -3,10 +3,11 @@ package command
 import (
 	"fmt"
 	"slices"
-	"sync"
+	"strings"
 
 	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/assess"
+	"github.com/get-sybers/slopmop/internal/evidence"
 	"github.com/get-sybers/slopmop/internal/exposure"
 	"github.com/get-sybers/slopmop/internal/indicator"
 	"github.com/get-sybers/slopmop/internal/injection"
@@ -14,7 +15,6 @@ import (
 	"github.com/get-sybers/slopmop/internal/intent"
 	"github.com/get-sybers/slopmop/internal/inventory"
 	"github.com/get-sybers/slopmop/internal/mitre"
-	"github.com/get-sybers/slopmop/internal/parallel"
 	"github.com/get-sybers/slopmop/internal/progress"
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/structured"
@@ -47,6 +47,9 @@ type analysis struct {
 	// named is what each line of evidence a finding keeps names; a line that
 	// names nothing is not in it.
 	named map[evidenceAt][]mention
+	// stored is the database of the run: every indicator and every value the
+	// exposure found, by the file that holds it.
+	stored *stored
 }
 
 type pipeline struct {
@@ -65,6 +68,8 @@ type pipeline struct {
 	// entities says where a finding lists what its lines name; a pipeline
 	// that was given none lists nothing.
 	entities entities
+	// texts is how many bytes of text a run holds for a file it reads again.
+	texts int64
 }
 
 func loadPipeline() (pipeline, error) {
@@ -344,21 +349,29 @@ func loadAssessment(tactics tactic.Table, activities activity.Table, patterns in
 	return table, nil
 }
 
-// read analyses what a run reads, levels deep, against the watchlist at path, if any.
-func (p pipeline) read(from source, levels int, period window, path string, meter *progress.Meter) (analysis, error) {
+// heldTexts is how many bytes of text a run holds for a file it reads again:
+// the texts read last, so a small folder is opened once and a large one is
+// never held whole.
+const heldTexts = 128 << 20
+
+// read analyses what a run reads, levels deep, against the watchlist at path,
+// if any. Each file is read once, on its own, and what it holds is written
+// to the database of the run, made in dir under name; no text is kept.
+func (p pipeline) read(from source, levels int, period window, path string, meter *progress.Meter, dir, name string) (a analysis, err error) {
 	meter.Stage(stageRead, 0, 0)
 	// A web-server log is in the window by the times of its requests, not by that of its file.
-	res, err := from.read(inventory.Scope{
+	src, err := from.open(inventory.Scope{
 		Depth: levels, From: period.start, Until: period.stop, Watch: meter.Begin, Addresses: p.tooling.Addresses(),
-		Marks: p.injections.Marks(), Dated: trace.IsWebLog,
+		Marks: p.injections.Marks(), Dated: trace.IsWebLog, Keep: p.texts,
 	})
 	if err != nil {
 		return analysis{}, err
 	}
+	defer src.Close()
 	var watchlist *intel.Watchlist
 	if path != "" {
-		wl, err := loadIntelFile(path)
-		if err != nil {
+		var wl intel.Watchlist
+		if wl, err = loadIntelFile(path); err != nil {
 			return analysis{}, err
 		}
 		watchlist = &wl
@@ -373,31 +386,54 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 		},
 		From: period.start, Until: period.stop,
 	}
-	// What the files hold is read while the timeline is built: neither
-	// needs the other, and both read every text.
-	items := make([][]exposure.Item, len(res.Files))
-	meter.Stage(stageAnalyse, len(res.Files), len(res.Files)+trace.Passes(res.Files))
-	var reading sync.WaitGroup
-	reading.Go(func() {
-		parallel.Each(len(res.Files), func(i int) {
-			defer meter.Begin(res.Files[i].Path)()
-			// What a server was asked is no value an agent held: a log exposes nothing.
-			if text := res.Texts[res.Files[i].Path]; !trace.IsWebLog(res.Files[i], text) {
-				items[i] = p.untooled(p.exposures.Extract(text))
-			}
-		})
-	})
-	timeline := trace.BuildWatched(res.Files, res.Texts, tables, meter.Begin)
-	reading.Wait()
-	meter.Stage(stageGather, 0, 0)
-	held := make(map[string][]exposure.Item, len(res.Files))
-	for i, f := range res.Files {
-		held[f.Path] = items[i]
+	k, err := keep(dir, name)
+	if err != nil {
+		return analysis{}, err
 	}
-	found, named := p.collectExposed(timeline.Steps, res.Texts, held)
-	p.discover(timeline.Steps, res.Texts, found)
+	defer func() {
+		if err != nil {
+			k.discard()
+		}
+	}()
+	w, err := k.db.Writer()
+	if err != nil {
+		return analysis{}, err
+	}
+	// A file is read, analysed and let go of in one visit; what is kept of
+	// it is its reading, and what it holds is in the database.
+	read := make([]trace.Reading, src.Len())
+	seen, identifies := make([]bool, src.Len()), make([]bool, src.Len())
+	meter.Stage(stageAnalyse, src.Len(), src.Len())
+	res := src.Each(func(i int, f evidence.File, text string) {
+		r := trace.Read(f, text, tables)
+		var found []exposure.Item
+		// What a server was asked is no value an agent held: a log exposes nothing.
+		if r.Step.Log == "" {
+			found = p.untooled(p.exposures.Extract(text))
+			identifies[i] = p.exposures.MayIdentify(strings.ToLower(text))
+		}
+		w.Add(toStore(i, r, text, found))
+		r.DropMatches()
+		read[i], seen[i] = r, true
+	})
+	if err = w.Close(); err != nil {
+		return analysis{}, err
+	}
+	meter.Stage(stageGather, 0, 0)
+	readings := make([]trace.Reading, 0, len(res.Files))
+	may := map[string]bool{}
+	for i := range read {
+		if seen[i] {
+			at := read[i].Step.File.Path
+			k.ids[at], may[at] = int64(i)+1, identifies[i]
+			readings = append(readings, read[i])
+		}
+	}
+	timeline := trace.Assemble(readings, tables, src.Text)
+	found, named := p.collectExposed(timeline.Steps, k)
+	p.discover(timeline.Steps, src.Text, may, found)
 	intents, intentOf := p.collectIntents(from.above(), timeline.Steps)
-	return analysis{
+	a = analysis{
 		intents:   intents,
 		intentOf:  intentOf,
 		timeline:  timeline,
@@ -407,10 +443,18 @@ func (p pipeline) read(from source, levels int, period window, path string, mete
 		window:    period,
 		outside:   res.Outside,
 		exposed:   found,
-		targeted:  named.finish(res.Texts),
-		// The lines are read here, while the texts are held; the findings are listed without them.
-		named: p.newReader(res.Texts, held).read(timeline.Steps),
-	}, nil
+		targeted:  named.finish(src.Text),
+		// The lines are read here, while the files are open; the findings are listed without them.
+		named:  p.newReader(src.Text, k).read(timeline.Steps),
+		stored: k,
+	}
+	if err = k.record(a); err != nil {
+		return analysis{}, err
+	}
+	if err = k.failed(); err != nil {
+		return analysis{}, err
+	}
+	return a, nil
 }
 
 // untooled leaves out what a file holds that is an address a known tool is

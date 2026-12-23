@@ -2,6 +2,7 @@ package command
 
 import (
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/get-sybers/slopmop/internal/activity"
@@ -26,19 +27,29 @@ type sighting struct {
 	plain bool
 }
 
-// discover gives each output what it shows by the shape of what it holds
-// first: an account the scripts collected, or a security identifier. What an
-// output holds again, and what a script brought, shows nothing.
-func (p pipeline) discover(steps []trace.Step, texts map[string]string, all []exposed) {
-	split := map[string][]string{}
-	lines := func(file string) []string {
-		if _, ok := split[file]; !ok {
-			split[file] = strings.Split(texts[file], "\n")
-		}
-		return split[file]
+// lineCache gives the lines of a file, and holds those of the file asked
+// for last: the lines are asked for a file at a time.
+type lineCache struct {
+	text  func(path string) string
+	file  string
+	held  bool
+	lines []string
+}
+
+func (l *lineCache) of(file string) []string {
+	if !l.held || l.file != file {
+		l.file, l.held, l.lines = file, true, strings.Split(l.text(file), "\n")
 	}
+	return l.lines
+}
+
+// discover gives each output what it shows by the shape of what it holds
+// first, an account the scripts collected or a security identifier. text
+// opens a file again, and may says which files can hold an identifier at all.
+func (p pipeline) discover(steps []trace.Step, text func(path string) string, may map[string]bool, all []exposed) {
+	lines := &lineCache{text: text}
 	seen := p.accounts(all, lines)
-	seen = append(seen, p.identifiers(steps, texts, lines)...)
+	seen = append(seen, p.identifiers(steps, may, lines)...)
 	if len(seen) == 0 {
 		return
 	}
@@ -92,7 +103,7 @@ func (p pipeline) discover(steps []trace.Step, texts map[string]string, all []ex
 			slices.Sort(s.lines)
 			for _, n := range s.lines {
 				if len(hit.Evidence) < maxShown {
-					hit.Evidence = append(hit.Evidence, activity.Evidence{Line: n, Text: quoted(lines(file)[n-1])})
+					hit.Evidence = append(hit.Evidence, activity.Evidence{Line: n, Text: quoted(lines.of(file)[n-1])})
 				}
 			}
 			for _, value := range s.values {
@@ -106,48 +117,78 @@ func (p pipeline) discover(steps []trace.Step, texts map[string]string, all []ex
 	}
 }
 
-// accounts lists what the accounts the scripts collected show. An account
-// was found by the output that holds it first, and each line of that output
-// that names it shows what the shape of the account says there.
-func (p pipeline) accounts(all []exposed, lines func(string) []string) []sighting {
-	var seen []sighting
-	for _, e := range all {
+// accounts lists what the accounts the scripts collected show: each line of
+// the output that holds an account first, and names it, shows what its shape
+// says there. The accounts of one output are read together, so it is opened once.
+func (p pipeline) accounts(all []exposed, lines *lineCache) []sighting {
+	byFile := map[string][]int{}
+	var files []string
+	var plain []int
+	for i, e := range all {
 		if !e.kind.Account || e.seen != seenCollected || e.begun.file == "" {
 			continue
 		}
-		file, named := e.begun.file, false
+		file := e.begun.file
+		// An account no line of its output names needs no line of it.
+		if !slices.ContainsFunc(e.named, func(c cite) bool { return c.file == file && c.line >= 1 }) {
+			plain = append(plain, i)
+			continue
+		}
+		if _, listed := byFile[file]; !listed {
+			files = append(files, file)
+		}
+		byFile[file] = append(byFile[file], i)
+	}
+	sort.Strings(files)
+	found := map[int][]sighting{}
+	of := func(i int, in []string) {
+		e, file, named := all[i], all[i].begun.file, false
 		for _, c := range e.named {
-			if c.file != file || c.line < 1 || c.line > len(lines(file)) {
+			if c.file != file || c.line < 1 || c.line > len(in) {
 				continue
 			}
-			if shown, plain, ok := p.exposures.Collected(e.kind.Name, e.value, e.services, lines(file)[c.line-1]); ok {
-				seen, named = append(seen, sighting{file: file, line: c.line, subject: e.value, shown: shown, plain: plain}), true
+			if shown, plain, ok := p.exposures.Collected(e.kind.Name, e.value, e.services, in[c.line-1]); ok {
+				found[i], named = append(found[i], sighting{file: file, line: c.line, subject: e.value, shown: shown, plain: plain}), true
 			}
 		}
 		if named {
-			continue
+			return
 		}
 		// An account of an output that has no lines stands for itself.
 		if shown, plain, ok := p.exposures.Collected(e.kind.Name, e.value, e.services, ""); ok {
-			seen = append(seen, sighting{file: file, subject: e.value, shown: shown, plain: plain})
+			found[i] = append(found[i], sighting{file: file, subject: e.value, shown: shown, plain: plain})
 		}
+	}
+	for _, i := range plain {
+		of(i, nil)
+	}
+	for _, file := range files {
+		in := lines.of(file)
+		for _, i := range byFile[file] {
+			of(i, in)
+		}
+	}
+	// The sightings stand in the order of the accounts.
+	var seen []sighting
+	for i := range all {
+		seen = append(seen, found[i]...)
 	}
 	return seen
 }
 
 // identifiers lists what the identifiers of the outputs show. The files are
-// read in the order of the timeline: an identifier is found by the output
-// that holds it first, and one a script holds first was brought.
-func (p pipeline) identifiers(steps []trace.Step, texts map[string]string, lines func(string) []string) []sighting {
+// read in the order of the timeline, one at a time: an identifier is found
+// by the output that holds it first, and one a script holds first was brought.
+func (p pipeline) identifiers(steps []trace.Step, may map[string]bool, lines *lineCache) []sighting {
 	var seen []sighting
 	known := map[string]bool{}
 	for _, s := range steps {
 		file := s.File.Path
-		if s.Log != "" || !p.exposures.MayIdentify(strings.ToLower(texts[file])) {
+		if s.Log != "" || !may[file] {
 			continue
 		}
 		here := map[string]bool{}
-		for n, line := range lines(file) {
+		for n, line := range lines.of(file) {
 			for _, found := range p.exposures.Identified(line) {
 				subject := strings.ToLower(found.Value)
 				if known[subject] && !here[subject] {
@@ -167,7 +208,8 @@ func (p pipeline) identifiers(steps []trace.Step, texts map[string]string, lines
 }
 
 // quoted is a line as evidence quotes it: on one line, its space folded,
-// and cut where it runs long.
+// and cut where it runs long. It is no part of the text it was read from,
+// which is let go of.
 func quoted(line string) string {
-	return shorten(strings.Join(strings.Fields(line), " "))
+	return strings.Clone(shorten(strings.Join(strings.Fields(line), " ")))
 }

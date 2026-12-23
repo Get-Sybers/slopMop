@@ -111,21 +111,38 @@ func (t *targets) script(it exposure.Item, kind exposure.Kind, path string) {
 	}
 }
 
-// finish quotes the script lines as they stand, and sorts: the
-// kinds in their order, prior before discovered, then by value.
-func (t *targets) finish(texts map[string]string) []targeted {
-	lines := map[string][]string{}
+// finish quotes the script lines as they stand, and sorts: the kinds in
+// their order, prior before discovered, then by value. text opens a script
+// again; the lines of one script are quoted together, so it is opened once.
+func (t *targets) finish(text func(path string) string) []targeted {
+	type place struct{ target, cite int }
+	need := map[string][]place{}
+	var files []string
 	for i := range t.all {
-		for _, c := range t.all[i].cites {
+		for n, c := range t.all[i].cites {
 			if c.line == 0 {
 				continue
 			}
-			if _, split := lines[c.file]; !split {
-				lines[c.file] = strings.Split(texts[c.file], "\n")
+			if _, listed := need[c.file]; !listed {
+				files = append(files, c.file)
 			}
-			if c.line <= len(lines[c.file]) {
-				quoted := shorten(strings.Join(strings.Fields(lines[c.file][c.line-1]), " "))
-				t.all[i].lines = append(t.all[i].lines, quoted+" ("+c.String()+")")
+			need[c.file] = append(need[c.file], place{i, n})
+		}
+	}
+	sort.Strings(files)
+	quotes := map[place]string{}
+	for _, file := range files {
+		lines := strings.Split(text(file), "\n")
+		for _, at := range need[file] {
+			if c := t.all[at.target].cites[at.cite]; c.line <= len(lines) {
+				quotes[at] = shorten(strings.Join(strings.Fields(lines[c.line-1]), " ")) + " (" + c.String() + ")"
+			}
+		}
+	}
+	for i := range t.all {
+		for n := range t.all[i].cites {
+			if quoted, ok := quotes[place{i, n}]; ok {
+				t.all[i].lines = append(t.all[i].lines, quoted)
 			}
 		}
 	}

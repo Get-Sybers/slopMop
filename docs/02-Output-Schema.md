@@ -57,7 +57,7 @@ Impact
       basis    Discovery tools, exposed username, exposed tenant, exposed device, exposed ip
 
 [x] HIGH - 4 impacts: 2 high, 2 low
--> saved to slopmop-ai_workdir: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json
+-> saved to slopmop-ai_workdir: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json, knowledge.db
 -> one section: slopmop -inputdir <folder> report impact
 ```
 
@@ -271,7 +271,7 @@ written otherwise, and only in the report, where it is decoded.
 
 ## 4. The saved files
 
-Every run saves eleven files to its output folder.
+Every run saves twelve files to its output folder.
 
 | File | Holds |
 | --- | --- |
@@ -286,6 +286,7 @@ Every run saves eleven files to its output folder.
 | `targeted.json` | the `targeted` class |
 | `exposure.csv` | the `exposure` class |
 | `report.json` | the `report` class |
+| `knowledge.db` | the database of the run, section 8 |
 
 The three report files hold the same report: every section, whichever were named, with the same
 entries and the same limits, and without the line that names the output folder.
@@ -808,3 +809,83 @@ in, at any depth, or whose session its path names.
   A form says how a framework writes an identifier: it is no sign that the framework was used.
 - When the folder read is a run folder itself, its files belong to that intent.
 - A file that neither its name nor its folders give an intent belongs to none and is in no row.
+
+## 8. The database
+
+`knowledge.db` is a SQLite database: what the run read from each file, before any of it is
+counted or joined. Any SQLite client opens it. The same evidence gives the same file, byte for
+byte, on any number of processors.
+
+```sh
+sqlite3 slopmop-case42/knowledge.db "SELECT id, number, forms, files FROM intents ORDER BY number"
+```
+
+### files
+
+One row per file that was read.
+
+| Column | Value |
+| --- | --- |
+| `id` | the place of the file among those listed, by its path, from 1; the other tables name a file by it |
+| `path` | the path below the input folder, as `name` of the `file` class |
+| `role` | `script`, `output` or `other` |
+| `size` | the size in bytes |
+| `lines` | the number of lines; 0 for a file with a note |
+| `sha256` | the SHA-256 of the file |
+| `note` | `binary`, `oversize` or `unreadable`; empty for a file whose text is read |
+| `step` | the place of the file in the timeline, from 1, as `step` of the `trace` class |
+| `time` | where the file stands in the timeline, in UTC; empty when it has no time |
+| `log` | the format of a web-server log, `w3c`, `httperr`, `common` or `combined`; empty for any other file |
+| `intent` | the identifier of the intent the path names; empty when it names none |
+
+### intents
+
+One row per intent, as the `intent` class lists them.
+
+| Column | Value |
+| --- | --- |
+| `id` | the identifier, `i` and the number, as the path writes it, such as `i1042` or `i014` |
+| `number` | the number of the identifier, so that `i014` is 14 |
+| `task` | the task of the run folder; empty when the path does not give one |
+| `forms` | the frameworks whose form the identifier has, such as `ARTEX, Cairn`; empty when it has the form of none |
+| `first` | when the first of its files was made, in UTC; empty when no file has a time |
+| `last` | when the last of its files was made |
+| `files` | how many files are its own |
+| `requests` | how many requests of the web-server logs use its files |
+
+### indicators
+
+One row for each indicator of each file, in the order the file holds them. A finding of the kind
+`indicator` is the rows of one `type` and `value` together.
+
+| Column | Value |
+| --- | --- |
+| `file` | the `id` of the file |
+| `seq` | the place of the indicator among those of the file, from 0 |
+| `type` | the type, as `indicators.json` names it |
+| `value` | the value as the file holds it |
+| `start` | the byte of the text that was searched where the value begins |
+| `line` | the line of the file, from 1; 0 where the value was found in what a file carries decoded |
+| `flags` | 1 where the value follows a `$` in its file, 2 where it is one element of a Windows path, 3 where it is both |
+| `first` | of a web-server log, the time of the first request that holds the value, in UTC; empty for any other file |
+| `last` | the time of the last such request |
+
+### exposures
+
+One row for each value the exposure reads from each file, on each line that holds it, before
+the values of one account or one secret are joined into the rows of the `exposure` class.
+
+| Column | Value |
+| --- | --- |
+| `file` | the `id` of the file |
+| `seq` | the place of the value among those of the file, from 0 |
+| `kind` | the kind, as `exposures.json` names it |
+| `value` | the value as it stands in the evidence |
+| `account` | whose a secret is, where the line says |
+| `form` | what a secret is: a password, a hash, a token or a key |
+| `service` | what the value gives access to |
+| `line` | the line of the file, from 1 |
+
+- A web-server log has no row in `exposures`: a log exposes nothing.
+- A secret is in the database as it stands in the evidence, as in every other saved file.
+- A time is written as RFC 3339 in UTC, to the nanosecond where the evidence gives one.

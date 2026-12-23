@@ -61,10 +61,10 @@ func TestImpacts(t *testing.T) {
 		},
 		Tactics: map[string][]string{"CredentialAccess": {"dump.ps1"}, "LateralMovement": {"move.sh"}},
 		Hits:    map[string][]string{"STORM-0940": {"vault.sh"}, "APT-EXAMPLE": {"move.sh"}},
-		Indicators: map[string]map[string][]string{
+		Indicators: held(map[string]map[string][]string{
 			"vault.sh":    {"KeyVaultEndpoint": {"https://b.vault.azure.net/secrets", "https://a.vault.azure.net/secrets/db?api-version=7.4"}, "IPv4": {"10.0.0.1"}},
 			"agent.jsonl": {"KeyVaultEndpoint": {"https://a.vault.azure.net/secrets"}},
-		},
+		}),
 	}
 	got := table.Impacts(found)
 	want := []string{
@@ -113,7 +113,7 @@ func TestAffectedIsBounded(t *testing.T) {
 	}
 	found := Evidence{
 		Activities: map[string][]string{"MailboxAccess": {"collect.py"}},
-		Indicators: map[string]map[string][]string{"collect.py": {"Email": mail}},
+		Indicators: held(map[string]map[string][]string{"collect.py": {"Email": mail}}),
 	}
 	got := table.Impacts(found)
 	if len(got) != 2 || len(got[0].Affected) != maxAffected || got[0].More != len(mail)-maxAffected {
@@ -211,4 +211,9 @@ func TestExposedTriggersAndIsListed(t *testing.T) {
 	if got := table.Impacts(Evidence{}); len(got) != 0 {
 		t.Errorf("nothing exposed gives %+v", got)
 	}
+}
+
+// held gives the indicator values of a file by type out of a map.
+func held(values map[string]map[string][]string) func(file, typ string) []string {
+	return func(file, typ string) []string { return values[file][typ] }
 }
