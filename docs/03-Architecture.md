@@ -2,7 +2,9 @@
 
 One sentence governs the rest: **one package owns all reading of evidence, from a folder or from
 the volumes of an image, the packages that reason about evidence touch no file, and every static
-table is a data file validated at load.**
+table is a data file validated at load.** A second governs what a run holds: **a file is opened
+when it is needed and let go of when it is read, and what is read from it is kept in the
+database of the run, not in memory.**
 
 ## 1. Packages
 
@@ -12,7 +14,8 @@ table is a data file validated at load.**
 | `internal/cli` | the grammar: options, verbs, the words after a verb, dispatch, generated help; knows no verb |
 | `internal/command` | the verbs: declares them in `commands.json`, binds each to its implementation, and saves the output |
 | `internal/render` | writes the report as plain lines, Markdown and HTML, with a group of entries as a table or as a line of blocks, and a table in the default, wide, quiet and JSON views and as CSV, of which the saved files use JSON and CSV; escapes evidence text |
-| `internal/inventory` | walks the input directory, or the folders of an image that a pattern names, and builds one record per file, with the strings of a binary that hold a mark; owns all evidence I/O |
+| `internal/inventory` | walks the input directory, or the folders of an image that a pattern names, builds one record per file, with the strings of a binary that hold a mark, hands each file over with its text once, and opens a file again when its text is asked for; owns all evidence I/O |
+| `internal/store` | keeps what a run reads in a SQLite database: the files, the intents, each indicator and each exposed value; writes what a file holds as the file is read, and reads it back by file, by type and by value, using `schema.sql` |
 | `internal/volume` | opens a disk image or a collection through gomount, read-only and in this process, resolves the volumes it holds and reads each as folders and files; `inventory` alone reads through it |
 | `internal/evidence` | the file record, where a file of an image lies in it, and its vocabularies (role, note); no I/O |
 | `internal/nametime` | reads the timestamp written into a file name; no I/O |
@@ -34,7 +37,7 @@ table is a data file validated at load.**
 | `internal/sift` | reads an expression when it is loaded and says where in a text it is worth running: the texts every match holds and the bytes a match is made of; turns round an expression that is read from the end of a text; no I/O |
 | `internal/mitre` | holds the identifiers, names and mitigation links of MITRE ATT&CK and MITRE ATLAS in `catalogue.json`, and gives an ATT&CK technique its tactics and its ATLAS techniques |
 | `internal/intel` | matches extracted indicators against an operator-supplied watchlist: a JSON array or a STIX 2.1 bundle; an entry that is an address range matches every address inside it |
-| `internal/trace` | reconstructs the timeline from scripts and outputs: ordering, tool extraction, tactic classification, the activities each file shows, indicator counting, output linking; reads a web-server log by its requests, dates what they show by the time of each, and ties a request to the files it uses; reads the code a request injects and a file holds, and ties the two |
+| `internal/trace` | reconstructs the timeline from scripts and outputs: reads each file by itself for its tools, its tactics, its activities and its indicators, then orders the files and links each script to its outputs; reads a web-server log by its requests, dates what they show by the time of each, and ties a request to the files it uses; reads the code a request injects and a file holds, and ties the two |
 | `internal/evidencetest` | embeds the fixtures and copies one into a temporary folder for a test |
 | `internal/golden` | compares test output with a golden file; owns the `-update` flag |
 
@@ -42,7 +45,7 @@ Imports run one way:
 
 ```text
 cmd/slopmop -> cli, command, render
-command     -> cli, render, inventory, trace, assess, exposure, mitre, activity,
+command     -> cli, render, inventory, trace, store, assess, exposure, mitre, activity,
                indicator, injection, intel, intent, structured, tactic, tooling, weblog,
                evidence, parallel, device, progress, vars
 trace       -> parse, structured, weblog, injection, tactic, activity, indicator, intel,
@@ -59,12 +62,13 @@ progress    -> render
 ```
 
 `cli`, `render`, `structured`, `weblog`, `injection`, `tactic`, `intent`, `tooling`, `mitre`,
-`nametime`, `parallel`, `device`, `vars`, `sift` and `volume` import no other internal package. `evidencetest` and `golden` are imported by tests only.
+`nametime`, `parallel`, `device`, `vars`, `sift`, `store` and `volume` import no other internal package. `evidencetest` and `golden` are imported by tests only.
 
-`volume` is the one package that imports another module:
+Two packages import another module. `volume` imports
 [gomount](https://github.com/Get-Sybers/gomount), with the readers of NTFS and of EWF images it
-is built on, and go-ntfs itself for the index of a folder. Every other package uses the
-standard library alone.
+is built on, and go-ntfs itself for the index of a folder. `store` imports
+[modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), SQLite as Go code, so the build
+stays `CGO_ENABLED=0`. Every other package uses the standard library alone.
 
 ## 2. Data files
 
@@ -85,24 +89,26 @@ standard library alone.
 | `internal/mitre/catalogue.json` | for ATT&CK and for ATLAS: the version, the tactics, the mitigations with a one-sentence summary, and each technique's name, tactics and mitigations | a version, tactics, techniques and mitigations are present; a technique names only tactics and mitigations that are listed |
 | `internal/mitre/analogues.json` | the ATLAS technique that stands for an ATT&CK technique which no technique of ATLAS refers to | both techniques are in the catalogue; a pair says nothing the catalogue says already, of the technique or of the technique it is a part of, and stands once |
 | `internal/indicator/indicators.json` | indicator types and their regex patterns, with what a match must not follow on its line and what must not follow it | every entry has a type and a pattern; every expression compiles |
+| `internal/store/schema.sql` | the tables of the database of a run, their columns and the index of the indicators by type and value | the database takes it when it is made; a test writes and reads every table |
 | `internal/structured/formats.json` | the extensions of each structured format, the field names that hold a command, and the HTML elements that hold a command, are kept verbatim or are dropped | the formats are `json`, `xml`, `html` in that order; extensions are lower-case, dotted and in one format; names are lower-case letters and digits, listed once, and an element is in one list |
 
-All are embedded with `go:embed` and decoded strictly: an unknown field or trailing data is an
-error.
+All are embedded with `go:embed`, and each JSON file is decoded strictly: an unknown field or
+trailing data is an error.
 
 `internal/render/readout.html.tmpl` is the page of the HTML report, its markup and its style. It
 is embedded too, and `html/template` escapes every text that is written into it.
 
 ## 3. Reading evidence
 
-The tool keeps no state: every run names its input directory with `-inputdir`. It writes to
-standard output, standard error and the output folder, which is never inside the input directory.
+The tool keeps no state from one run to the next: every run names its input directory with
+`-inputdir`, and reads no output of an earlier run. It writes to standard output, standard error
+and the output folder, which is never inside the input directory.
 
 A run uses every processor, and its output does not depend on how many there are: each piece of
 work writes only its own result, and the results are taken in a fixed order.
 
-- The files are analysed apart from one another, and what they hold is read while the timeline is
-  built.
+- The files are analysed apart from one another: a file is read, analysed and let go of in one
+  visit, and no visit needs another file.
 - A text of 16 KB or more is searched for each indicator pattern and each activity apart. A
   pattern whose matches cannot cross a line is searched in pieces of about 256 KB that end on a
   line break; `sift` reads that from the pattern itself, and the whole text is searched otherwise.
@@ -127,10 +133,10 @@ work writes only its own result, and the results are taken in a fixed order.
   environment are kept when the options are not given.
 
 - A run has five stages: reading the folder, analysing the files, gathering what the files hold,
-  assembling the report and saving it. `command` tells `progress` when each begins. `inventory`
-  and `trace` are handed a function that they call as work on a file begins and again when it is
-  done, and know nothing of who listens. A file counts as analysed when every pass over it is
-  done: one for what it holds, two for the timeline and one more to parse a script.
+  assembling the report and saving it. `command` tells `progress` when each begins. The first
+  lists the files and opens none. `inventory` is handed a function that it calls as work on a
+  file begins and again when it is done, and knows nothing of who listens. A file counts as
+  analysed when its one visit is done.
 - A file name on the line is escaped and cut to fit 79 columns, keeping its end.
 
 - The input directory is opened as a root (`os.OpenRoot`) and every file is opened through it read-only, so
@@ -161,8 +167,8 @@ work writes only its own result, and the results are taken in a fixed order.
   come from the last element only.
 - A sub-folder below the depth, or one that cannot be read, is recorded in `Result.Skipped` and the
   verb reports it as an error after its output is written.
-- Each file is read once. That one pass feeds SHA-256, counts the bytes and keeps the bytes the text
-  needs. A file over 64 MiB is hashed and noted `oversize`; its text is not kept.
+- Each file is read once for its record. That one pass feeds SHA-256, counts the bytes and keeps
+  the bytes the text needs. A file over 64 MiB is hashed and noted `oversize`; its text is not kept.
 - The same pass looks for the addresses that sign known tools in the bytes of a file, as ASCII and
   as UTF-16 little-endian, whatever their case, at each `@`. The end of each piece that is read is
   read again with the start of the next, so an address that two pieces split is found. A file
@@ -181,8 +187,57 @@ work writes only its own result, and the results are taken in a fixed order.
 - Lines: the number of line breaks, plus one when non-empty text does not end with one.
 - Role: by lower-cased extension. A file no extension claims becomes a script when its text opens
   with a shebang pattern.
-- `Read` discards text after a record is built, so memory is bounded by one file. `ReadAll` retains
-  the decoded text, which the trace and the exposure need; `report` uses it.
+- `Scope.Open` and `Scope.OpenImage` list the files and give a `Source`. `Source.Each` reads each
+  file once, on every processor, and calls a visit with the record of the file and its text; the
+  text is not kept past the visit. `Source.Text` opens a file again for its text. `report` reads so.
+- `Read` lists the records and keeps no text. `ReadAll` and `ReadImage` hold the text of every
+  file at once; the tests use them.
+
+### What a run holds
+
+A run holds one file at a time for each processor, and what it read from the files it has let go
+of is in its database. The memory of a run follows the files it is reading and what it found,
+not how much evidence there is.
+
+- A visit reads one file, analyses it and lets go of its text. `trace.Read` gives the reading of
+  the file: its step of the timeline, and what the assembly needs to place it. A reading holds
+  no part of the text it was read from: each string it keeps is a copy, since a part of a text
+  keeps the whole text in memory. A test reads many large files and fails when their readings
+  hold their texts.
+- What a file holds is written to the database of the run in the same visit: each indicator,
+  with whether it follows a `$` and whether it is an element of a Windows path, which only the
+  text says, and each value the exposure found. `store.Writer` takes the rows of a file from
+  any processor and writes them on one goroutine, in one transaction.
+- The database is SQLite, in the output folder, under the name `knowledge.db.run.part` while
+  the run writes to it. It keeps no journal and no temporary file: nothing is written beside it.
+- `trace.Assemble` orders the readings, links each script to its outputs and ties the requests
+  of the logs to the files. It reads the requests of one log at a time, by opening the log
+  again, and lets go of them before the next.
+- The steps that follow read what the files hold out of the database, a file at a time in the
+  order of the timeline: the exposure, the targets and what a line of evidence names. The
+  summary counts the different indicators by a query, and an impact asks for the values of the
+  files that show it.
+- A step that needs a line of a file opens the file again: a script line a target is quoted
+  from, an output line that names an account, the lines of evidence a finding keeps. Each such
+  step takes its lines a file at a time and holds one file.
+- A source holds the texts it read last, 128 MiB of them at most, so a file asked for again soon
+  is not opened again. A run of a small folder opens each file once. A run that holds no text
+  saves the same files, byte for byte, and a test runs both.
+- The finding of an indicator is not held: `findings.csv` and `findings.json` are written from
+  a query that gives each different value with every place it stands, by type and then by
+  value, in the order of the table. The findings of the other kinds are held, and stand around
+  them by severity.
+- What is held to the end is what the report is made from: a step for each file, each exposed
+  value and each target once, and the rows of the report.
+- When the tables are written, the database is packed into `knowledge.db.part`, every table in
+  the order of its rows, and takes its name with the other saved files. The packed file is the
+  same for the same rows, whatever order the processors wrote them in.
+- Where the output folder takes no file, the run holds the database in memory, so the report
+  still prints, and the command fails after it, as it does when a save fails. A run that is not
+  saved leaves no database.
+- `files` and `intents` are written when the timeline is assembled: each file with its step and
+  its intent, and each intent with its number, its task and the frameworks whose form its
+  identifier has. The [output schema](02-Output-Schema.md) sets out every table.
 
 ### Images
 

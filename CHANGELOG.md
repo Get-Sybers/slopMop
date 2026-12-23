@@ -10,9 +10,37 @@ All notable changes to this project are recorded in this file. The format follow
 
 - `docs/trace-loop.png` and `README.md` show how slopMop traces evidence from an agent's files.
 - `docs/05-Build.md` holds the section `Build` that `README.md` held.
+- `report` saves `knowledge.db`, the SQLite database of the run: a row for every file, for every
+  intent with its number, its task and the frameworks whose form its identifier has, for every
+  indicator of every file and for every value the exposure read. The same evidence gives the
+  same file, byte for byte. The output schema sets out its tables in section 8.
+- `internal/store`, which keeps what a run reads in that database: it takes the rows of a file
+  as the file is read, reads them back by file, by type and by value, and packs the database
+  into the saved file. It depends on `modernc.org/sqlite`, SQLite as Go code, which the cross
+  build and `CGO_ENABLED=0` keep.
+- Rule 9 of `AGENTS.md`: a run opens what it needs when it needs it, and keeps what it reads in
+  its database.
 
 ### Changed
 
+- `report` holds one file at a time for each processor and not the text of every file. A file
+  is read, analysed and let go of in one visit; its indicators and the values the exposure
+  found go to the database, and a step that needs a file again opens it again: one log at a
+  time to tie its requests, and the files a quoted line stands in. The findings of the
+  indicators are written from the database and never held as a list. The same holds for the
+  evidence of every framework, since all of it is read by one path.
+- Every saved file of before is the same, byte for byte, on the fixtures and on synthetic
+  folders of 264 MiB and of 790 MiB. On four processors the folder of 264 MiB peaks at
+  1,473 MiB of memory where it peaked at 1,669 MiB, and the folder of 790 MiB at 1,674 MiB
+  where it peaked at 3,658 MiB: the peak follows the files that are read at once, 30 MiB each
+  here, and no longer the size of the folder. The run takes about a third longer, 56 seconds
+  for 42 and 153 for 114: what a file holds is read back from the database, and a log is
+  opened again to tie its requests.
+- `inventory` gives a `Source`: `Each` hands each file over once with its text, and `Text`
+  opens a file again, out of the 128 MiB of text a source holds at most. `trace.Read` reads one
+  file by itself and `trace.Assemble` places the readings; a reading holds no part of its text.
+- The binary is 19 MiB where it was 12 MiB.
+- The summary line that names the saved files names `knowledge.db` last.
 - `README.md` opens with what slopMop is, and sets out in the sections `Offered outputs` and
   `Currently traced` the questions a report answers and the evidence it reads.
 - `README.md` lists its documents under the banner, among them the research folder of ARTEX, of

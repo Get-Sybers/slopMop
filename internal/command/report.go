@@ -446,7 +446,8 @@ func (p pipeline) gather(a analysis) (assess.Evidence, []shownActivity, map[stri
 		Activities: map[string][]string{},
 		Tactics:    map[string][]string{},
 		Hits:       map[string][]string{},
-		Indicators: map[string]map[string][]string{},
+		// The values a file holds are asked of the database, a file and a type at a time.
+		Indicators: a.stored.values,
 		Exposed:    exposedEvidence(a.exposed),
 	}
 	actFiles, tacFiles, hitFiles := seenFiles{}, seenFiles{}, seenFiles{}
@@ -497,12 +498,6 @@ func (p pipeline) gather(a analysis) (assess.Evidence, []shownActivity, map[stri
 				found.Hits[hit.Attribution] = append(found.Hits[hit.Attribution], path)
 			}
 		}
-		for _, m := range s.Matches {
-			if found.Indicators[path] == nil {
-				found.Indicators[path] = map[string][]string{}
-			}
-			found.Indicators[path][m.Type] = append(found.Indicators[path][m.Type], m.Value)
-		}
 	}
 	return found, shown, tools, run
 }
@@ -512,7 +507,6 @@ func (p pipeline) gather(a analysis) (assess.Evidence, []shownActivity, map[stri
 // watchlist was given.
 func listMetrics(a analysis) []metric {
 	roles := map[evidence.Role]int{}
-	indicators := map[string]map[string]bool{}
 	tactics := map[string]bool{}
 	hits := map[string]bool{}
 	activities := map[string]int{}
@@ -528,15 +522,6 @@ func listMetrics(a analysis) []metric {
 		}
 		for _, name := range s.Tactics {
 			tactics[name] = true
-		}
-		for _, m := range s.Matches {
-			if indicators[m.Type] == nil {
-				indicators[m.Type] = map[string]bool{}
-			}
-			if !indicators[m.Type][m.Value] {
-				indicators[m.Type][m.Value] = true
-				total++
-			}
 		}
 		for _, h := range s.IntelHits {
 			hits[h.Type+"\x00"+h.Value+"\x00"+h.Attribution] = true
@@ -568,14 +553,14 @@ func listMetrics(a analysis) []metric {
 		}
 		metrics = append(metrics, metric{name: volumesRead, value: read, detail: inventory.Describe(a.volumes)})
 	}
-	metrics = append(metrics, metric{name: "indicators", value: total})
-	types := make([]string, 0, len(indicators))
-	for typ := range indicators {
-		types = append(types, typ)
+	// The database counts the different values of each type, by type.
+	counts := a.stored.counts()
+	for _, c := range counts {
+		total += c.Values
 	}
-	sort.Strings(types)
-	for _, typ := range types {
-		metrics = append(metrics, metric{name: "indicators " + typ, value: len(indicators[typ])})
+	metrics = append(metrics, metric{name: "indicators", value: total})
+	for _, c := range counts {
+		metrics = append(metrics, metric{name: "indicators " + c.Type, value: c.Values})
 	}
 	metrics = append(metrics, metric{name: "activities", value: len(activities)})
 	names := make([]string, 0, len(activities))

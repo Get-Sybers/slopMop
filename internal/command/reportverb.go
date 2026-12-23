@@ -132,6 +132,9 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 	if pipe.entities, err = loadEntities(doc, pipe); err != nil {
 		return nil, err
 	}
+	if pipe.texts = e.Texts; pipe.texts == 0 {
+		pipe.texts = heldTexts
+	}
 	columns, err := checkSaved(v.Saved, doc, pipe.entities)
 	if err != nil {
 		return nil, err
@@ -177,10 +180,12 @@ func (e Env) reportVerb(v verbSpec, doc commandsDoc) (*cli.Verb, error) {
 		}
 		// The line of the meter is taken off before anything else is written.
 		defer meter.Stop()
-		result, err := pipe.read(from, inventory.MaxDepth, period, a.Options[intelFile], meter)
+		result, err := pipe.read(from, inventory.MaxDepth, period, a.Options[intelFile], meter, dir, v.Saved.Store)
 		if err != nil {
 			return err
 		}
+		// A run that is not saved leaves no database behind.
+		defer result.stored.discard()
 		meter.Stage(stageReport, 0, 0)
 		every := map[string]bool{
 			sectionSummary: true, sectionTargeted: true, sectionExposure: true, sectionImpact: true,

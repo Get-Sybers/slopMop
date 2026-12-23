@@ -46,5 +46,5 @@ Remediation   (most urgent first)
       basis  RegistryQuery, BackupSoftwareDiscovery, Discovery tools, exposed ip
 
 [x] HIGH - 7 impacts: 3 high, 1 medium, 3 low
--> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json
+-> saved to <out>: report.txt, report.md, report.html, files.csv, trace.json, intents.csv, findings.csv, findings.json, targeted.json, exposure.csv, report.json, knowledge.db
 -> one section: slopmop -inputdir <folder> report impact

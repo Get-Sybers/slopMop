@@ -26,6 +26,10 @@ Read this before changing anything. These rules bind every contributor and every
    what order and to what. It is no detection tool, and what it names in a line is an activity.
 8. **A web-server log takes the time of each entry, never that of its file.** Everything else that
    is a file takes the time of the file, and no line of it has a time of its own.
+9. **A run opens what it needs when it needs it, and keeps what it reads in its database.** No
+   change makes a run hold the text of every file, or every indicator, in memory at once. A file is read,
+   analysed and let go of; what is read from it goes to `internal/store`, for every framework
+   alike, and a step that needs a file again opens it again.
 
 ## Before a commit
 
@@ -53,6 +57,8 @@ The gate is described in [docs/04-Conformance.md](docs/04-Conformance.md). Nothi
 | how a value prints | `internal/render` and [docs/02-Output-Schema.md](docs/02-Output-Schema.md) |
 | how evidence is read | `internal/inventory` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | how an image and its volumes are read | `internal/volume` and [docs/03-Architecture.md](docs/03-Architecture.md) |
+| what a run keeps in its database, or a table or a column of `knowledge.db` | `internal/store/schema.sql`, then `internal/store` and section 8 of [docs/02-Output-Schema.md](docs/02-Output-Schema.md) |
+| what a run holds in memory, and when a file is opened again | `internal/command/analysis.go`, `internal/inventory` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | how a web-server log is read | `internal/weblog` and [docs/03-Architecture.md](docs/03-Architecture.md) |
 | a reason by which HTTP.sys says it answered a request itself | `internal/weblog/reasons.json` |
 | an activity of the requests a server refused | the `refused` of the activity in `internal/activity/activities.json` |

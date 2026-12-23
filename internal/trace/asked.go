@@ -197,10 +197,10 @@ type use struct {
 // tie gives each file the requests of the logs that use it, and each log the
 // files its requests use: a name of the request names the file, and one of
 // the two shows something, the request by an activity or the file by a mark.
-func tie(steps []Step, read []reading, texts map[string]string, tables Tables) {
+func tie(steps []Step, read []Reading, text func(path string) string, tables Tables) {
 	logs := false
-	for i := range read {
-		logs = logs || read[i].log != nil
+	for i := range steps {
+		logs = logs || steps[i].Log != ""
 	}
 	if !logs {
 		return
@@ -226,7 +226,11 @@ func tie(steps []Step, read []reading, texts map[string]string, tables Tables) {
 	fields := map[int][]string{}
 	injected := bind(steps, read, byName)
 	for i := range read {
-		log := read[i].log
+		if steps[i].Log == "" {
+			continue
+		}
+		// The requests of a log are read again here, one log at a time.
+		log := requests(steps[i].File, text(steps[i].File.Path), tables)
 		if log == nil {
 			continue
 		}
@@ -260,7 +264,7 @@ func tie(steps []Step, read []reading, texts map[string]string, tables Tables) {
 			}
 			for _, at := range used {
 				if _, known := fields[at]; !known {
-					fields[at] = tables.Fields.Read(texts[steps[at].File.Path])
+					fields[at] = tables.Fields.Read(text(steps[at].File.Path))
 				}
 				u := uses[at]
 				if u == nil {
@@ -299,10 +303,11 @@ func (u *use) take(log string, r weblog.Request, fields []string) {
 	if at == maxAsked {
 		return
 	}
-	a.Text = shortened(r.String())
+	// What is kept of a request is its own: a log is let go of once it is tied.
+	a.Client, a.Text = strings.Clone(a.Client), shortened(r.String())
 	for _, name := range r.Variables() {
 		if slices.Contains(fields, name) {
-			a.Variables = append(a.Variables, name)
+			a.Variables = append(a.Variables, strings.Clone(name))
 		}
 	}
 	u.kept = slices.Insert(u.kept, at, a)

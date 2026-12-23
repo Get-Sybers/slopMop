@@ -52,6 +52,9 @@ type Env struct {
 	// Terminal says it is a terminal, where one line is written over.
 	Progress io.Writer
 	Terminal bool
+	// Texts is how many bytes of text a run holds for a file it reads again:
+	// heldTexts when zero, and none when negative, so every file is opened again.
+	Texts int64
 }
 
 // commandsDoc is commands.json: the grammar, and the classes that are saved as JSON.

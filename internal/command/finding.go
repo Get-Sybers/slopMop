@@ -9,6 +9,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/activity"
 	"github.com/get-sybers/slopmop/internal/indicator"
 	"github.com/get-sybers/slopmop/internal/render"
+	"github.com/get-sybers/slopmop/internal/store"
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/tooling"
 	"github.com/get-sybers/slopmop/internal/trace"
@@ -145,19 +146,12 @@ func (f finding) lines() []string {
 	return lines
 }
 
-// listFindings aggregates the timeline: one finding per activity, one per
-// distinct indicator and one per tactic, most severe first.
+// listFindings aggregates the timeline: one finding per activity, tactic,
+// known tool and injected code, most severe first. Those of the indicators
+// are not among them: indicatorFindings reads them out of the database.
 func (p pipeline) listFindings(a analysis) []finding {
 	tactics := p.tactics
-	// An output inherits the tactics of the scripts that write it.
-	inherited := map[string][]string{}
-	for _, s := range a.timeline.Steps {
-		for _, out := range s.Outputs {
-			inherited[out] = append(inherited[out], s.Tactics...)
-		}
-	}
 	byActivity := map[string]*finding{}
-	byIndicator := map[string]*finding{}
 	byTactic := map[string]*finding{}
 	byTool := map[string]*finding{}
 	var order []*finding
@@ -197,27 +191,6 @@ func (p pipeline) listFindings(a analysis) []finding {
 			}
 			span, dated := s.During(name)
 			f.shown(span, dated, at)
-		}
-		for n, m := range s.Matches {
-			key := m.Type + "\x00" + m.Value
-			f, ok := byIndicator[key]
-			if !ok {
-				f = &finding{kind: kindIndicator, label: m.Type, indicator: m.Value}
-				if a.watchlist != nil {
-					for _, hit := range a.watchlist.Match([]indicator.Match{m}) {
-						f.attributions = appendUnique(f.attributions, hit.Attribution)
-					}
-				}
-				byIndicator[key] = f
-				order = append(order, f)
-			}
-			if files.fresh("i\x00"+key, path) {
-				f.files = append(f.files, path)
-			}
-			span, dated := s.Held(n)
-			f.shown(span, dated, at)
-			f.tactics = appendUnique(f.tactics, s.Tactics...)
-			f.tactics = appendUnique(f.tactics, inherited[path]...)
 		}
 		for _, tool := range s.Known {
 			f, ok := byTool[tool.Name]
@@ -269,12 +242,72 @@ func (p pipeline) listFindings(a analysis) []finding {
 		if x.code != y.code {
 			return x.code < y.code
 		}
-		if x.indicator != y.indicator {
-			return x.indicator < y.indicator
-		}
 		return strings.Join(x.tactics, ",") < strings.Join(y.tactics, ",")
 	})
 	return findings
+}
+
+// holder is a file as an indicator it holds is dated and filed by it: its
+// path, its time and the tactics it shows, its own and those of the scripts
+// that write it.
+type holder struct {
+	path    string
+	at      time.Time
+	tactics []string
+}
+
+// holders gives each file of the timeline by its place in the database.
+func (a analysis) holders() map[int64]holder {
+	// An output inherits the tactics of the scripts that write it.
+	inherited := map[string][]string{}
+	for _, s := range a.timeline.Steps {
+		for _, out := range s.Outputs {
+			inherited[out] = append(inherited[out], s.Tactics...)
+		}
+	}
+	by := make(map[int64]holder, len(a.timeline.Steps))
+	for _, s := range a.timeline.Steps {
+		path := s.File.Path
+		by[a.stored.ids[path]] = holder{path: path, at: s.FileTime(), tactics: appendUnique(slices.Clone(s.Tactics), inherited[path]...)}
+	}
+	return by
+}
+
+// indicatorFindings calls visit with the finding of each different indicator,
+// by its type and then its value: the files that hold it, their tactics and
+// when it is held. It is read out of the database one at a time, and no list is made.
+func (p pipeline) indicatorFindings(a analysis, visit func(finding) error) error {
+	if a.stored == nil || a.stored.db == nil {
+		return nil
+	}
+	by := a.holders()
+	return a.stored.db.EachValue(func(typ, value string, held []store.Holding) error {
+		f := finding{kind: kindIndicator, label: typ, indicator: value}
+		if a.watchlist != nil {
+			for _, hit := range a.watchlist.Match([]indicator.Match{{Type: typ, Value: value}}) {
+				f.attributions = appendUnique(f.attributions, hit.Attribution)
+			}
+		}
+		for i, h := range held {
+			file := by[h.File]
+			if i == 0 || held[i-1].File != h.File {
+				f.files = append(f.files, file.path)
+				f.tactics = appendUnique(f.tactics, file.tactics...)
+			}
+			// A log dates what its requests hold; any other file dates it by its own time.
+			if h.First.IsZero() {
+				f.seen(file.at)
+			} else {
+				f.seen(h.First)
+				f.seen(h.Last)
+			}
+		}
+		sort.Strings(f.tactics)
+		sort.Strings(f.files)
+		sort.Strings(f.attributions)
+		f.severity = severityOf(f, p.tactics)
+		return visit(f)
+	})
 }
 
 // toolFinding is the finding of a known tool, before any file shows it: the

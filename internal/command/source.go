@@ -64,9 +64,10 @@ func (s source) above() string {
 	return s.folder
 }
 
-func (s source) read(scope inventory.Scope) (inventory.Result, error) {
+// open lists what the source holds, ready to be read one file at a time.
+func (s source) open(scope inventory.Scope) (*inventory.Source, error) {
 	if s.image != "" {
-		return scope.ReadImage(s.image, s.folder)
+		return scope.OpenImage(s.image, s.folder)
 	}
-	return scope.ReadAll(s.folder)
+	return scope.Open(s.folder)
 }

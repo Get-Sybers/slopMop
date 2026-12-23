@@ -9,7 +9,9 @@ import (
 	"github.com/get-sybers/slopmop/internal/assess"
 	"github.com/get-sybers/slopmop/internal/evidence"
 	"github.com/get-sybers/slopmop/internal/exposure"
+	"github.com/get-sybers/slopmop/internal/indicator"
 	"github.com/get-sybers/slopmop/internal/render"
+	"github.com/get-sybers/slopmop/internal/store"
 	"github.com/get-sybers/slopmop/internal/trace"
 )
 
@@ -120,10 +122,10 @@ func (e exposed) files() []string {
 	return files
 }
 
-// collectExposed reads every file in the order of the timeline, so a value
-// is collected or used by where it is seen first. It also gathers what the
-// scripts name outright, which it returns for finish to quote.
-func (p pipeline) collectExposed(steps []trace.Step, texts map[string]string, held map[string][]exposure.Item) ([]exposed, *targets) {
+// collectExposed reads what every file holds out of the database of the run,
+// in the order of the timeline, so a value is collected or used by where it
+// is seen first. What the scripts name outright it returns for finish to quote.
+func (p pipeline) collectExposed(steps []trace.Step, k *stored) ([]exposed, *targets) {
 	kinds := map[string]int{}
 	for i, k := range p.exposures.Kinds() {
 		kinds[k.Name] = i
@@ -171,21 +173,24 @@ func (p pipeline) collectExposed(steps []trace.Step, texts map[string]string, he
 		}
 		// A line that signs in to a host names an account at it, which reads as an address and is none.
 		logins := map[cite]bool{}
-		for _, it := range held[s.File.Path] {
+		for _, it := range k.items(s.File.Path) {
 			add(it, s)
 			if it.Kind == deviceKind && it.Line > 0 {
 				logins[cite{strings.ToLower(it.Value), it.Line}] = true
 			}
 		}
-		p.indicated(texts[s.File.Path], s.Matches, logins, func(it exposure.Item, exposed bool) {
-			switch {
-			case exposed:
-				add(it, s)
-			case s.File.Role == evidence.Script:
-				named.script(it, p.exposures.Kinds()[kinds[it.Kind]], s.File.Path)
-			default:
-				named.output(it, s.File.Path)
-			}
+		k.indicators(s.File.Path, func(m store.Indicator) {
+			at := indicator.Match{Type: m.Type, Value: m.Value, Start: m.Start, Line: m.Line}
+			p.indicatedAt(at, m.Dollar, m.InPath, logins, func(it exposure.Item, exposed bool) {
+				switch {
+				case exposed:
+					add(it, s)
+				case s.File.Role == evidence.Script:
+					named.script(it, p.exposures.Kinds()[kinds[it.Kind]], s.File.Path)
+				default:
+					named.output(it, s.File.Path)
+				}
+			})
 		})
 	}
 	all = mergeKinds(mergeOwned(all), kinds)

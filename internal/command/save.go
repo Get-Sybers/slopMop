@@ -16,6 +16,7 @@ import (
 	"github.com/get-sybers/slopmop/internal/parallel"
 	"github.com/get-sybers/slopmop/internal/progress"
 	"github.com/get-sybers/slopmop/internal/render"
+	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/trace"
 )
 
@@ -25,6 +26,8 @@ type savedSpec struct {
 	Prefix   string         `json:"prefix"`
 	Readouts []savedReadout `json:"readouts"`
 	Tables   []savedFile    `json:"tables"`
+	// Store names the database of the run: what was read from each file.
+	Store string `json:"store"`
 }
 
 // savedReadout is the whole report written in one format.
@@ -113,6 +116,9 @@ func checkSaved(s savedSpec, doc commandsDoc, named entities) (map[string][]rend
 		names[t.File] = true
 		columns[t.Class] = doc.columns(t.Class)
 	}
+	if s.Store == "" || s.Store != filepath.Base(s.Store) || names[s.Store] {
+		return nil, fmt.Errorf("commands.json: saved: the store %q is not a file name of its own", s.Store)
+	}
 	// A row fills every declared column, or the table cannot be written.
 	checks := map[string]func([]render.Column) ([]render.Value, error){
 		"file":     func(c []render.Column) ([]render.Value, error) { return fileRow(trace.Step{}, "", c) },
@@ -159,13 +165,48 @@ func (w reportRun) traceTable(columns []render.Column, add func([]render.Value) 
 	return nil
 }
 
+// findingTable writes the findings, most severe first. Those of one severity
+// stand by their kind, and the kind of an indicator stands between the
+// others: its findings are read out of the database as they are written.
 func (w reportRun) findingTable(columns []render.Column, add func([]render.Value) error) error {
-	for _, f := range w.found {
+	write := func(f finding) error {
 		row, err := findingRow(f, w.pipe.entities, columns)
 		if err != nil {
 			return err
 		}
-		if err := add(row); err != nil {
+		return add(row)
+	}
+	rest := w.found
+	listed := func(level tactic.Severity, before bool) error {
+		for len(rest) > 0 && rest[0].severity == level && (!before || rest[0].kind < kindIndicator) {
+			if err := write(rest[0]); err != nil {
+				return err
+			}
+			rest = rest[1:]
+		}
+		return nil
+	}
+	// The first reading of the indicators says which severities they have,
+	// so that no reading is made for a severity none has.
+	levels := []tactic.Severity{tactic.High, tactic.Medium, tactic.Low}
+	has := map[tactic.Severity]bool{}
+	for n, level := range levels {
+		if err := listed(level, true); err != nil {
+			return err
+		}
+		if n == 0 || has[level] {
+			err := w.pipe.indicatorFindings(w.result, func(f finding) error {
+				has[f.severity] = true
+				if f.severity != level {
+					return nil
+				}
+				return write(f)
+			})
+			if err != nil {
+				return err
+			}
+		}
+		if err := listed(level, false); err != nil {
 			return err
 		}
 	}
@@ -347,6 +388,14 @@ func (w reportRun) save(dir string, s savedSpec, columns map[string][]render.Col
 		failed[i] = writePart(out, names[i]+partSuffix, makers[i])
 	})
 	failure := errors.Join(failed...)
+	// The database is a saved file too: it was written as the run read, and
+	// is packed into its part once nothing reads it any more.
+	if stored := w.result.stored; stored != nil {
+		names = append(names, s.Store)
+		if failure == nil {
+			failure = stored.pack(out)
+		}
+	}
 	for i := 0; failure == nil && i < len(names); i++ {
 		if err := out.Rename(names[i]+partSuffix, names[i]); err != nil {
 			failure = fmt.Errorf("output folder: %w", err)
@@ -359,12 +408,15 @@ func (w reportRun) save(dir string, s savedSpec, columns map[string][]render.Col
 		}
 		return nil, failure
 	}
+	if w.result.stored != nil {
+		w.result.stored.kept = true
+	}
 	return names, nil
 }
 
-// writePart makes one new file in the folder with what fill writes to it.
-// What stands under the name is taken away first, so the file written is
-// never one that a link, in the folder or elsewhere, also leads to.
+// writePart makes one new file in the folder with what fill writes to it, or
+// an empty one with no fill. What stands under the name is taken away first,
+// so the file is never one that a link, in the folder or elsewhere, leads to.
 func writePart(out *os.Root, name string, fill func(io.Writer) error) error {
 	if err := out.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("output folder: %w", err)
@@ -373,9 +425,11 @@ func writePart(out *os.Root, name string, fill func(io.Writer) error) error {
 	if err != nil {
 		return fmt.Errorf("output folder: %w", err)
 	}
-	if err := fill(f); err != nil {
-		f.Close()
-		return err
+	if fill != nil {
+		if err := fill(f); err != nil {
+			f.Close()
+			return err
+		}
 	}
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("output folder: %w", err)

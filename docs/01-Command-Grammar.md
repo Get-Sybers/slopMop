@@ -68,6 +68,9 @@ The sections print in the order of the table, whatever order they are named in.
 - It saves each class of the output schema: `files.csv`, `intents.csv`, `findings.csv` and
   `exposure.csv` as CSV, and `trace.json`, `findings.json`, `targeted.json` and `report.json` as
   JSON. The findings are saved both ways.
+- It saves the database of the run, `knowledge.db`: what it read from each file, as the
+  [output schema](02-Output-Schema.md) sets out. The run writes to it as it reads, in the output
+  folder, and holds no more of the evidence in memory than the files it is reading.
 - A file of an earlier run is replaced. The last lines of the output name the folder.
 - Nothing is written outside the output folder, apart from the folders above it that are
   missing and are made. Each saved file is made new in the folder: a link that stands under one

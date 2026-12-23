@@ -134,75 +134,85 @@ type Tables struct {
 	From, Until time.Time
 }
 
-// Build reads the inventory result and produces a trace timeline. Each file
-// is read apart from the others, on every processor; the order is that of time.
+// Build reads every file and produces a trace timeline, with every text held
+// at once. Each file is read apart from the others, on every processor; the
+// order is that of time.
 func Build(files []evidence.File, texts map[string]string, tables Tables) Timeline {
-	return BuildWatched(files, texts, tables, nil)
-}
-
-// Passes returns how many times BuildWatched tells of a file: twice for
-// each, and once more for each script.
-func Passes(files []evidence.File) int {
-	n := 2 * len(files)
-	for _, f := range files {
-		if f.Role == evidence.Script {
-			n++
-		}
-	}
-	return n
-}
-
-// BuildWatched is Build that tells watch of a file as each pass over it
-// begins; what watch returns is called when the pass is done.
-func BuildWatched(files []evidence.File, texts map[string]string, tables Tables, watch func(path string) (done func())) Timeline {
-	if watch == nil {
-		watch = func(string) func() { return func() {} }
-	}
-	ordered := sortByTime(files)
-	// Each script is parsed once; the result serves both the step and the linking.
-	scripts := make([]*parse.Script, len(ordered))
-	parallel.Each(len(ordered), func(i int) {
-		f := ordered[i]
-		if f.Role != evidence.Script {
-			return
-		}
-		defer watch(f.Path)()
-		if text := texts[f.Path]; text != "" {
-			p := parseScript(f, text)
-			scripts[i] = &p
-		}
+	read := make([]Reading, len(files))
+	parallel.Each(len(files), func(i int) {
+		read[i] = Read(files[i], texts[files[i].Path], tables)
 	})
-	parsed := map[string]parse.Script{}
-	for i, f := range ordered {
-		if scripts[i] != nil {
-			parsed[f.Path] = *scripts[i]
-		}
+	return Assemble(read, tables, func(path string) string { return texts[path] })
+}
+
+// Reading is what one file shows by itself, read while its text was in
+// hand, and what Assemble needs to place it among the others. It holds no
+// part of the text.
+type Reading struct {
+	Step Step
+	// writes are the files its script writes, acts the lines of a log that
+	// show an activity, codes the codes its requests inject and carried the
+	// requests that carry one.
+	writes  []string
+	acts    []int
+	codes   []sent
+	carried []carried
+}
+
+// Read analyses one file by its text: what it runs, what it shows and what
+// it holds. It needs no other file, so files are read beside one another.
+func Read(f evidence.File, text string, tables Tables) Reading {
+	// A script is parsed once; the result serves both the step and the linking.
+	var script *parse.Script
+	if f.Role == evidence.Script && text != "" {
+		p := parseScript(f, text)
+		script = &p
 	}
+	r := readFile(f, text, script, tables)
+	s := Step{File: f}
+	if r.log != nil {
+		s.began = began(r.log)
+	}
+	s.fill(&r, tables)
+	out := Reading{Step: s, acts: r.acts, codes: r.codes, carried: r.carried}
+	if script != nil {
+		out.writes = script.Writes
+	}
+	out.detach()
+	return out
+}
+
+// DropMatches lets go of the indicators of the file, for a caller that keeps
+// them elsewhere; Step.Indicators still counts them.
+func (r *Reading) DropMatches() {
+	r.Step.Matches, r.Step.held = nil, nil
+}
+
+// Assemble places the files in the timeline, links each script to the files
+// it writes, and ties the requests of the logs to the files they use. text
+// gives the text of a file again where a tie needs it: one log at a time.
+func Assemble(read []Reading, tables Tables, text func(path string) string) Timeline {
+	read = slices.Clone(read)
+	// A log stands where its first request does, any other file at its own time.
+	sort.SliceStable(read, func(i, j int) bool {
+		x, y := read[i].Step, read[j].Step
+		if at, to := x.Time(), y.Time(); !at.Equal(to) {
+			return at.Before(to)
+		}
+		return x.File.Path < y.File.Path
+	})
 	// A report is not a turn and links no output, so it stays out of the linking.
-	read := make([]reading, len(ordered))
-	parallel.Each(len(ordered), func(i int) {
-		defer watch(ordered[i].Path)()
-		read[i] = readFile(ordered[i], texts[ordered[i].Path], scripts[i], tables)
-	})
-	// A log stands where its first request does, which is known once it is read.
-	ordered, scripts, read = placed(ordered, scripts, read)
-	linked := linkOutputs(ordered, parsed)
-	steps := make([]Step, len(ordered))
+	linked := linkOutputs(read)
+	steps := make([]Step, len(read))
 	turn := 0
-	for i, f := range ordered {
-		if f.Role == evidence.Script {
+	for i := range read {
+		steps[i] = read[i].Step
+		if steps[i].File.Role == evidence.Script {
 			turn++
 		}
-		steps[i] = Step{File: f, Turn: turn, Outputs: linked[f.Path]}
-		if read[i].log != nil {
-			steps[i].began = began(read[i].log)
-		}
+		steps[i].Turn, steps[i].Outputs = turn, linked[steps[i].File.Path]
 	}
-	parallel.Each(len(ordered), func(i int) {
-		defer watch(ordered[i].Path)()
-		steps[i].fill(&read[i], tables)
-	})
-	tie(steps, read, texts, tables)
+	tie(steps, read, text, tables)
 	return Timeline{Steps: steps}
 }
 
@@ -224,6 +234,22 @@ type reading struct {
 	codes   []sent
 	carried []carried
 	holds   []Held
+}
+
+// requests reads the requests of a log again as readFile left them: those in
+// the window of the run, each that injects code written readable. It
+// returns nil for a text that is no log.
+func requests(f evidence.File, text string, tables Tables) *weblog.Log {
+	if f.Role == evidence.Script || text == "" {
+		return nil
+	}
+	log, ok := weblog.Read(text)
+	if !ok {
+		return nil
+	}
+	window(&log, tables.From, tables.Until)
+	carry(&log, tables.Injections, tables.Reasons)
+	return &log
 }
 
 // IsWebLog reports whether a file is read as the requests of a web-server
@@ -683,45 +709,6 @@ func began(log *weblog.Log) time.Time {
 	return first
 }
 
-// placed orders the files as they stand in the timeline: a web-server log by
-// its first request, any other file by its own time, and then by path.
-func placed(files []evidence.File, scripts []*parse.Script, read []reading) ([]evidence.File, []*parse.Script, []reading) {
-	at := make([]time.Time, len(files))
-	order := make([]int, len(files))
-	for i, f := range files {
-		order[i], at[i] = i, f.Time()
-		if read[i].log != nil {
-			at[i] = began(read[i].log)
-		}
-	}
-	sort.SliceStable(order, func(a, b int) bool {
-		x, y := order[a], order[b]
-		if !at[x].Equal(at[y]) {
-			return at[x].Before(at[y])
-		}
-		return files[x].Path < files[y].Path
-	})
-	f, s, r := make([]evidence.File, len(order)), make([]*parse.Script, len(order)), make([]reading, len(order))
-	for to, from := range order {
-		f[to], s[to], r[to] = files[from], scripts[from], read[from]
-	}
-	return f, s, r
-}
-
-func sortByTime(files []evidence.File) []evidence.File {
-	sorted := make([]evidence.File, len(files))
-	copy(sorted, files)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		ti := sorted[i].Time()
-		tj := sorted[j].Time()
-		if !ti.Equal(tj) {
-			return ti.Before(tj)
-		}
-		return sorted[i].Path < sorted[j].Path
-	})
-	return sorted
-}
-
 // payloadDepth is how many layers of encoding are read: a payload may
 // itself carry an encoded command.
 const payloadDepth = 2
@@ -858,26 +845,23 @@ func classifyTools(tools []string, t tactic.Table) []string {
 // linkOutputs maps each script to the evidence files it writes. A write
 // path seldom equals an evidence path ("./out.txt", "C:\\loot\\out.txt"), so
 // the two are compared by base name. The links hold evidence paths.
-func linkOutputs(ordered []evidence.File, parsed map[string]parse.Script) map[string][]string {
+func linkOutputs(ordered []Reading) map[string][]string {
 	known := map[string][]string{}
 	for _, o := range ordered {
-		name := parse.BaseName(o.Path)
-		known[name] = append(known[name], o.Path)
+		name := parse.BaseName(o.Step.File.Path)
+		known[name] = append(known[name], o.Step.File.Path)
 	}
 	links := map[string][]string{}
-	for _, f := range ordered {
-		p, ok := parsed[f.Path]
-		if !ok {
-			continue
-		}
+	for _, r := range ordered {
+		at := r.Step.File.Path
 		seen := map[string]bool{}
-		for _, w := range p.Writes {
+		for _, w := range r.writes {
 			for _, path := range known[parse.BaseName(w)] {
-				if path == f.Path || seen[path] {
+				if path == at || seen[path] {
 					continue
 				}
 				seen[path] = true
-				links[f.Path] = append(links[f.Path], path)
+				links[at] = append(links[at], path)
 			}
 		}
 	}

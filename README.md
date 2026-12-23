@@ -137,6 +137,7 @@ kept as the evidence is.
 | `targeted.json` | what the scripts name outright |
 | `exposure.csv` | what the files hold, each value as it stands and, where it is encoded, decoded |
 | `report.json` | every row of the report, with what each impact and action acts on and the lines that show it |
+| `knowledge.db` | the SQLite database of the run: every file, every intent with its number and the frameworks whose form it has, every indicator and every exposed value, each with its file and its line |
 
 ## Layout
 

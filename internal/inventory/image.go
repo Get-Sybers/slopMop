@@ -63,21 +63,33 @@ func parts(pattern string) []string {
 }
 
 // ReadImage reads the folders of an image that a pattern names, in every
-// volume that holds one. A pattern that begins with the name of a volume and
-// a colon is of that volume alone. A file outside the scope is not opened.
+// volume that holds one, with the decoded text of every readable file, all
+// held at once. A file outside the scope is not opened.
 func (s Scope) ReadImage(image, pattern string) (Result, error) {
+	src, err := s.OpenImage(image, pattern)
+	if err != nil {
+		return Result{}, err
+	}
+	defer src.Close()
+	return src.all(), nil
+}
+
+// OpenImage opens an image and lists the files of the folders a pattern
+// names, in every volume that holds one. A pattern that begins with the name
+// of a volume and a colon is of that volume alone. It reads no file.
+func (s Scope) OpenImage(image, pattern string) (*Source, error) {
 	img, err := volume.Open(image)
 	if err != nil {
-		return Result{}, fmt.Errorf("%w: %w", ErrNotImage, err)
+		return nil, fmt.Errorf("%w: %w", ErrNotImage, err)
 	}
-	defer img.Close()
 	whole, err := filepath.Abs(image)
 	if err != nil {
 		whole = image
 	}
 	r, err := newReader(maxTextBytes, s)
 	if err != nil {
-		return Result{}, err
+		img.Close()
+		return nil, err
 	}
 	only, pattern := named(img.Volumes(), pattern)
 	var volumes []Volume
@@ -109,7 +121,8 @@ func (s Scope) ReadImage(image, pattern string) (Result, error) {
 		}
 	}
 	if holding == 0 {
-		return Result{}, fmt.Errorf("%w: no volume of the image holds %s (volumes: %s)", ErrNotFolder, "/"+strings.Join(parts(pattern), "/"), Describe(volumes))
+		img.Close()
+		return nil, fmt.Errorf("%w: no volume of the image holds %s (volumes: %s)", ErrNotFolder, "/"+strings.Join(parts(pattern), "/"), Describe(volumes))
 	}
 	for i, src := range sources {
 		name := volumes[i].Name
@@ -127,9 +140,7 @@ func (s Scope) ReadImage(image, pattern string) (Result, error) {
 		}
 		volumes[i].Lost = src.lost
 	}
-	res := r.read(s, true)
-	res.Volumes = volumes
-	return res, nil
+	return s.source(r, img.Close, volumes), nil
 }
 
 // named splits the name of a volume from the front of a pattern, where the

@@ -220,44 +220,54 @@ func (p pipeline) mentions(text string, items []exposure.Item, script bool) []me
 // logins are the hosts a line signs in to, by the line.
 func (p pipeline) indicated(text string, matches []indicator.Match, logins map[cite]bool, visit func(it exposure.Item, exposed bool)) {
 	for _, m := range matches {
-		// "$USER@corp.example" reads as an address and is a variable and a domain.
-		// A value that does not stand at its place, as a user agent after its request, follows nothing.
-		if m.Line > 0 && m.Start > 0 && m.Start <= len(text) && text[m.Start-1] == '$' && strings.HasPrefix(text[m.Start:], m.Value) {
-			continue
-		}
-		if _, host, found := strings.Cut(m.Value, "@"); found && logins[cite{strings.ToLower(host), m.Line}] {
-			continue
-		}
-		if it, ok := p.exposures.FromIndicator(m.Type, m.Value, m.Line); ok {
-			visit(it, true)
-			// Whose a token is said to be is an account the evidence holds.
-			if owner, owned := p.exposures.Owner(it); owned {
-				visit(owner, true)
-			}
-		}
-		// A domain is a host only where a script names it; it is no exposure.
-		if inPath(text, m.Start, m.Line) {
-			continue
-		}
-		if it, ok := p.exposures.FromHardcoded(m.Type, m.Value, m.Line); ok {
-			visit(it, false)
-		}
+		p.indicatedAt(m, afterDollar(text, m), inPath(text, m.Start, m.Line), logins, visit)
 	}
 }
 
-// reader reads what the lines of evidence name out of the files that hold them.
-type reader struct {
-	p     pipeline
-	texts map[string]string
-	// held is what the exposure found in each file. lines and set are the
-	// lines and the variables of each file a line of evidence was read from.
-	held  map[string][]exposure.Item
-	lines map[string][]string
-	set   map[string]vars.Set
+// indicatedAt is indicated for one indicator, with what its text says of
+// where it stands: after a '$', or as an element of a Windows path.
+func (p pipeline) indicatedAt(m indicator.Match, dollar, pathed bool, logins map[cite]bool, visit func(it exposure.Item, exposed bool)) {
+	// "$USER@corp.example" reads as an address and is a variable and a domain.
+	// A value that does not stand at its place, as a user agent after its request, follows nothing.
+	if dollar {
+		return
+	}
+	if _, host, found := strings.Cut(m.Value, "@"); found && logins[cite{strings.ToLower(host), m.Line}] {
+		return
+	}
+	if it, ok := p.exposures.FromIndicator(m.Type, m.Value, m.Line); ok {
+		visit(it, true)
+		// Whose a token is said to be is an account the evidence holds.
+		if owner, owned := p.exposures.Owner(it); owned {
+			visit(owner, true)
+		}
+	}
+	// A domain is a host only where a script names it; it is no exposure.
+	if pathed {
+		return
+	}
+	if it, ok := p.exposures.FromHardcoded(m.Type, m.Value, m.Line); ok {
+		visit(it, false)
+	}
 }
 
-func (p pipeline) newReader(texts map[string]string, held map[string][]exposure.Item) *reader {
-	return &reader{p: p, texts: texts, held: held, lines: map[string][]string{}, set: map[string]vars.Set{}}
+// reader reads what the lines of evidence name out of the files that hold
+// them. The lines come a file at a time, so it holds one file: its lines
+// and the variables it sets.
+type reader struct {
+	p      pipeline
+	text   func(path string) string
+	stored *stored
+	// file is the file a line of evidence was read from last, opened says
+	// that one was, and split that its lines are read.
+	file          string
+	opened, split bool
+	lines         []string
+	set           vars.Set
+}
+
+func (p pipeline) newReader(text func(path string) string, k *stored) *reader {
+	return &reader{p: p, text: text, stored: k}
 }
 
 // evidenceAt identifies a line of evidence: its file, its activity and
@@ -291,6 +301,10 @@ func (r *reader) read(steps []trace.Step) map[evidenceAt][]mention {
 	}
 	kept(steps, func(s trace.Step, hit activity.Hit, n int) {
 		if named := r.mentions(s, hit.Evidence[n]); len(named) > 0 {
+			// What a line names is kept past its file, so no value is a part of the text.
+			for i := range named {
+				named[i].value = strings.Clone(named[i].value)
+			}
 			out[evidenceAt{s.File.Path, hit.Name, n}] = named
 		}
 	})
@@ -302,15 +316,15 @@ func (r *reader) read(steps []trace.Step) map[evidenceAt][]mention {
 // the file sets is given its value.
 func (r *reader) mentions(s trace.Step, e activity.Evidence) []mention {
 	path, script := s.File.Path, s.File.Role == evidence.Script
-	if _, read := r.set[path]; !read {
-		r.set[path] = vars.Set{}
+	if !r.opened || r.file != path {
+		r.file, r.opened, r.split, r.lines, r.set = path, true, false, nil, vars.Set{}
 		if s.Log == "" {
-			r.set[path] = vars.Read(r.texts[path])
+			r.set = vars.Read(r.text(path))
 		}
 	}
 	var out []mention
 	for _, sub := range append(slices.Clone(e.Subjects), e.By...) {
-		value := r.set[path].Expand(sub.Plain())
+		value := r.set.Expand(sub.Plain())
 		out = append(out, mention{label: sub.Label, value: value})
 		out = append(out, r.p.mentions(value, nil, script)...)
 	}
@@ -319,27 +333,21 @@ func (r *reader) mentions(s trace.Step, e activity.Evidence) []mention {
 		text := whole(e.Text)
 		return append(out, r.p.mentions(text, r.p.exposures.Extract(text), script)...)
 	}
-	if _, split := r.lines[path]; !split {
-		r.lines[path] = r.split(s)
+	if !r.split {
+		r.lines, r.split = r.linesOf(s), true
 	}
 	last := max(e.Line, e.Last)
-	if last > len(r.lines[path]) {
+	if last > len(r.lines) {
 		return out
 	}
-	var items []exposure.Item
-	for _, it := range r.held[path] {
-		if it.Line >= e.Line && it.Line <= last {
-			items = append(items, it)
-		}
-	}
-	text := whole(r.set[path].Expand(strings.Join(r.lines[path][e.Line-1:last], "\n")))
-	return append(out, r.p.mentions(text, items, script)...)
+	text := whole(r.set.Expand(strings.Join(r.lines[e.Line-1:last], "\n")))
+	return append(out, r.p.mentions(text, r.stored.itemsOn(path, e.Line, last), script)...)
 }
 
-// split returns the lines of a file. A log is its requests, each as the line
+// linesOf returns the lines of a file. A log is its requests, each as the line
 // a finding quotes, without what the client says of itself.
-func (r *reader) split(s trace.Step) []string {
-	text := r.texts[s.File.Path]
+func (r *reader) linesOf(s trace.Step) []string {
+	text := r.text(s.File.Path)
 	if s.Log != "" {
 		if log, ok := weblog.Read(text); ok {
 			text = log.Text()
