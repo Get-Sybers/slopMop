@@ -9,7 +9,6 @@ files `content/exchange/artifacts/NemesIISExposure.yaml` (724 lines) and
 `content/exchange/artifacts/NemesIIS.yaml` (2,459 lines). Both are `CLIENT` artifacts:
 they run on the endpoint, not the server.
 
-
 ## Compromise levels
 
 `Windows.Detection.NemesIIS` grades every host into one of five levels. The notebook cell
@@ -17,7 +16,7 @@ they run on the endpoint, not the server.
 `NemesIIS.yaml` lines 873--1079).
 
 | Level | Stage | Evidence (as the artifact states it) |
-|---|---|---|
+| --- | --- | --- |
 | 1 | Attempted | Exploit requests in IIS logs only |
 | 2 | Reached compiler | Payload compiled (CompiledPages, CodeGenYara), ASP.NET injected-code errors, a request naming a carrier this host has |
 | 3 | Code executed | Command output files, USN output traces, `w3wp` / app pool processes, PowerShell as an app pool, commands or output read back through the exploit (IIS log, 200 / 500 / 888) |
@@ -32,7 +31,6 @@ lines 27--29).
 Patch and reboot time is a hard boundary: "exploit requests after it cannot succeed. Only a
 webshell, a stolen machineKey (forged ViewState still works after patching) or other
 persistence matters after it" (read in source, `NemesIIS.yaml` lines 31--32).
-
 
 ## Sources of `Windows.Detection.NemesIIS`
 
@@ -49,7 +47,7 @@ come from each file's `#Fields` header; custom field sets parse correctly (line 
 296--321):
 
 | IIS W3C field | Column | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `date`, `time` | Date, Time | EventTime (combined into a timestamp) |
 | `s-ip` | ServerIP | Server address |
 | `cs-method` | Method | HTTP verb |
@@ -78,7 +76,7 @@ mean the request reached the application pool:
 (read in source, lines 252--291):
 
 | Indicator | Pattern (regex default) | Confidence | Purpose |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | BreakoutPrefix | `\s/:[^\s,]{1,9},1\)` | High | Path starts with `/:"`,1)` breakout |
 | VBConstructor | `Shared.{1,3}Sub.{1,3}New.*HttpContext\.Current\.Response` | High | Injected VB constructor |
 | GuardRepair | `Sub.{1,3}R\(__ctrl\).{1,3}#Const.{1,3}P=1.{1,3}#EndIf` | High | Guard repair pattern |
@@ -90,7 +88,7 @@ mean the request reached the application pool:
 | KnownSourceIP | Six specific IPs (line 290--291) | Medium | Published source IPs |
 | Cookieless | `/\(X\(A\)\)/` | Low | Cookieless session |
 | LongPath | `\s/[^\s?]{250,}\s` | Low | Path >= 250 characters (only with IncludeLowFidelity) |
-| Padding | `((\\|%5c)\.\.){6,}\|s{40,}` | Low | Long traversal runs or filler |
+| Padding | `((\\\|%5c)\.\.){6,}\|s{40,}` | Low | Long traversal runs or filler |
 | QuestionInPath | Literal `?` in logged path | Low | Only with IncludeLowFidelity |
 
 A WinSxSCarrier request that got 404/400 and names a carrier folder this host does not have
@@ -99,7 +97,7 @@ drops to Medium (line 1278--1283).
 **PayloadRules** decode what the injected code does (lines 514--529):
 
 | Action | Regex (abbreviated) |
-|---|---|
+| --- | --- |
 | VulnCheck | `NEMESIIS-RCE\|__NEM_\|NEMESIIS:` |
 | Recon | `AppDomainAppPath\|Directory\.Get(Files\|Directories)\|...` |
 | KeyTheft | `MachineKeySection\|ValidationKey\|DecryptionKey\|s_autogenKeys\|...` |
@@ -150,6 +148,7 @@ SHA256.
 App_Web assembly timestamps and the source file path from the IIS application map.
 
 **What counts.**
+
 - `NemesIISPayload` (High): compiled path or dependencies hold a NemesIIS payload or WinSxS
   carrier (regex: `WinSxS|aspnet_webadmin|Shared.{1,8}Sub.{1,8}New|HttpContext\.Current|...`).
 - `SourceMissing` (Medium): page compiled after DateAfter whose source file is gone.
@@ -268,7 +267,7 @@ Operational 4104 script blocks. `-EncodedCommand` is decoded.
 **What counts.** `PowerShellRules` (lines 502--513):
 
 | Rule | Regex (abbreviated) |
-|---|---|
+| --- | --- |
 | EncodedCommand | `-e(c\|n[a-z]*)?\s+[A-Za-z0-9+/=]{16,}` |
 | FromBase64 | `FromBase64String` |
 | InvokeExpression | `\biex\b\|Invoke-Expression` |
@@ -288,6 +287,7 @@ High = an IOC or an app pool user with a rule hit. Medium = app pool user or Mac
 
 **What it collects.** USN journal records on every NTFS drive matching `UsnPathRegex`
 (line 531--533), including files already deleted. Indicators:
+
 - `WritableProbe`: `zz_probe.txt` create/delete pairs.
 - `CommandOutput`: `o_*.txt`, `[oe]`, `KB*.tmp`, `nmx_*`, `nem_*`, `nms*`.
 - `ReportedWebShellName`: matches `KnownWebShellNameRegex`.
@@ -350,7 +350,6 @@ with path-equivalence anomalies (`%`, `;`, `::`, `\\`, `//`, `~`, trailing `.`).
 **What it collects.** ASP.NET Application Event 1316 (ViewState validation failure). The
 artifact notes: "A forged ViewState with the correct leaked key does NOT log this" (line
 196).
-
 
 ## Sources of `Windows.Applications.NemesIISExposure`
 
@@ -427,7 +426,6 @@ explicit machineKey" / "Low: explicit machineKey but no short name found" / "Non
 `ExplicitMachineKey`, `MachineKeyInSplitConfig` (configSource), `HasConnectionStrings`,
 `RunAllManagedModules`.
 
-
 ## Machine keys in the artifacts
 
 The exposure artifact checks for explicit `machineKey` elements in `web.config` using the
@@ -445,7 +443,6 @@ s_autogenKeys|GetApplicationConfig|...`.
 The detection artifact does not read the registry `AutoGenKeys` values directly; it matches
 the commands that read them (`reg query` with `AutoGenKeys` in the command line, via
 `CommandLineRegex`). The exposure artifact does not read registry keys.
-
 
 ## Agreement and difference with vendor documents
 
@@ -495,7 +492,6 @@ the commands that read them (`reg query` with `AutoGenKeys` in the command line,
 - The artifact tracks the `NemesIIS Autohunt` worm indicators: scheduled tasks `WinDefUpd`
   and `WinDefUpdBoot`, which match what Microsoft describes in `campaign.md` section 3.8.
 
-
 ## How slopMop reads such a collection now
 
 Velociraptor writes query results as JSON Lines unless another format is asked for: its
@@ -519,7 +515,7 @@ format, so it is read as plain text.
 **What slopMop reads from the artifact's result columns:**
 
 | Artifact source | Column | slopMop reads it as | File checked |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | ProcessEvents | CommandLine | a command (`commandline` is a command field) | `formats.json` |
 | ProcessEvents | ParentCommandLine | a command (`parentcommandline`) | `formats.json` |
 | PowerShellEvents | Text | text (no matching command field) | `formats.json` |
@@ -560,21 +556,19 @@ slopMop reads the files `CodeGenYara` and `CompiledPages` look at, where a colle
 holds them: the generated source, the preservation file and the assembly of a compiled
 page, each for the code the path of its page holds (`evidence-formats.md` section 8).
 
-
 ## Not confirmed
 
 | Claim | Reason |
-|---|---|
+| --- | --- |
 | A collection holds one result file for each source of an artifact | The documentation read gives the result formats and the default, not the layout of a collection's files |
 
 All artefact descriptions are read from `NemesIIS.yaml` and `NemesIISExposure.yaml` at the
 stated lines, and the statements about slopMop from the named files.
 
-
 ## Sources
 
 | # | Source | Read in full | Reference |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `NemesIIS.yaml` | Yes (2,459 lines) | `Velocidex/velociraptor-docs` commit `ca9e95f`, `content/exchange/artifacts/NemesIIS.yaml` |
 | 2 | `NemesIISExposure.yaml` | Yes (724 lines) | `Velocidex/velociraptor-docs` commit `ca9e95f`, `content/exchange/artifacts/NemesIISExposure.yaml` |
 | 2a | Velociraptor command-line documentation | The pages cited | `Velocidex/velociraptor-docs` commit `ca9e95f`, `content/docs/cli/commands/query/index.md`, `content/docs/cli/commands/collector/index.md` |

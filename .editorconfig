@@ -14,6 +14,10 @@ indent_style = tab
 [*.md]
 trim_trailing_whitespace = false
 
+# A continuation line stands under what it continues.
+[*.{json,md,py}]
+indent_size = unset
+
 [**/testdata/**]
 charset = unset
 end_of_line = unset
@@ -21,3 +25,7 @@ insert_final_newline = unset
 trim_trailing_whitespace = unset
 indent_style = unset
 indent_size = unset
+
+# The section shfmt reads for every shell script.
+[[shell]]
+shell_variant = bash

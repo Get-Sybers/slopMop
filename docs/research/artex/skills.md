@@ -235,6 +235,7 @@ diagnose, exploit, and pivot when blocked. The skill covers 13 vulnerability cla
 with explicit bypass strategies.
 
 **Prescribed commands** (quoted from `skills/chains-web/refs/`):
+
 - SQLi: `current_user`, `is_srvrolemember('sysadmin')`, `secure_file_priv`, `INTO OUTFILE`,
   `xp_cmdshell`, `sp_configure`, UDF to plugin directory (`web-to-shell.md:6-11`)
 - XXE: external entity with DNS/HTTP OOB callback, `php://filter/convert.base64-encode`,
@@ -262,6 +263,7 @@ escape, foothold reconnaissance, persistence.
 **Technique**: Decision trees for post-exploitation enumeration and escalation.
 
 **Prescribed commands** (quoted from `skills/chains-priv/refs/`):
+
 - Linux enumeration: `id`, `sudo -l`, `uname -a`, `ss -tlnp`, `find / -perm -4000`
   (`priv-linux.md:18`)
 - SUID/sudo exploitation: `sudo -l` output analysis, known GTFOBins abuse
@@ -355,7 +357,7 @@ Shares `api-recon`, `playwright-cli`, `scopesentry` with other forks.
 ## Sources
 
 | Source | Type | Commit/line |
-|---|---|---|
+| --- | --- | --- |
 | BaaRai/ARTEX `skills/*/SKILL.md` | read in source | e9d4217 |
 | BaaRai/ARTEX `Dockerfile.worker` | read in source | e9d4217 |
 | BaaRai/ARTEX `agent/tools_ghidra.go` | read in source | e9d4217 |

@@ -81,14 +81,14 @@ victim, and what it does not.
 ## Not confirmed
 
 | Claim | Why |
-|---|---|
+| --- | --- |
 | A session of the Mandiant Cyber Defense Summit 2026, "Orchestrating Resilience in the Age of Agentic Threats" | A summary of a search engine carries it alone; the summit's catalogue is not among the sources |
 | Any victim, indicator or chain behind GTIG's US aerospace statement | GTIG prints none |
 
 ## Sources
 
 | # | Publisher | Date | Address | Record | Read |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | GTIG | 2026-11-16 | `https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold` | retrieved 2026-12-16; SHA-256 `326126261d2b216656ee7ad7ecbcca27e6389bf8db2ea97ee84179c2bd081000` | in full, without Figure 1 |
 | 2 | Google Cloud (Chris Betz) | 2026-12-12 | `https://cloud.google.com/blog/products/identity-security/practical-steps-to-harden-your-cloud-against-machine-speed-account-takeover` | retrieved 2026-12-16; the page differs on each fetch, as each response carries a nonce of its own; SHA-256 of the copy read `c2f4b4f7c2095e49a14f4c2bbcfef3e1254d852556cc4d057cadbb087e92d3c9` | in full |
 | 3 | Huntress | 2026-12-07 | `https://www.huntress.com/blog/detecting-artex-intrusions` | retrieved 2026-12-16; SHA-256 `9be7af676c842a9749d17498a9a75cc123fc04674583e1600f3a275cdfa44da1` | in full |

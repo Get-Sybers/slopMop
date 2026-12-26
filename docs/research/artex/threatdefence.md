@@ -13,7 +13,7 @@ ThreatDefence (Anton Guzhevskiy, Principal Product Researcher) published two adv
 and an open-source detection repository:
 
 | Item | URL | Published | Updated | Standing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | "ARTEX Agentic Attack Framework: Detection and Hunting" | `https://threatdefence.com/article/artex-agentic-attack-framework-detection-hunting` | 16 Nov 2026 | 9 Dec 2026 | **reported** (read in full) |
 | "ARTEX Deep Hunting: AI Agent Behavior That Is Hard to Hide" | `https://threatdefence.com/article/artex-source-code-signals-deep-hunting` | 21 Nov 2026 | -- | **reported** (read in full) |
 | `ThreatDefence/agentic-attack-detections` | `https://github.com/ThreatDefence/agentic-attack-detections` | -- | 12 Dec 2026 | **read in source** (cloned at e442c32) |
@@ -43,7 +43,7 @@ ThreatDefence names `record_fact`, `insert_assets`, `save_task_credential`,
 Presence in the four checkouts:
 
 | Tool name | BaaRai e9d4217 | panda0x123 48adc7f | icebergn2026 f89a374 | bdg9412 556495c |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `record_fact` | present (`agent/tools.go`) | present | present | present |
 | `insert_assets` | present | present | present | present |
 | `save_task_credential` | present (`agent/tools_creds.go:19`) | absent | absent | absent |
@@ -275,7 +275,7 @@ ThreatDefence also names (**reported**, deep hunting page):
 ThreatDefence lists host-side indicators (**reported**, deep hunting page):
 
 | Signal | Detail |
-|---|---|
+| --- | --- |
 | Agent shell shim | A symbolic link to the `artex` binary in a temporary folder named `artex-exec-`, running as uid/gid 10001, with `ARTEX_EXEC_BASH`, `ARTEX_EXEC_UID`, `ARTEX_EXEC_GID` and `ARTEX_EXEC_HOME` in its environment |
 | Tool server pattern | Helper servers start as `artex __artex-exec-drop <uid> <gid> -- <command>` |
 | Proxy credential | Every agent shell carries `HTTP_PROXY=http://artex-pace:artex-pace@127.0.0.1:8788` |
@@ -400,7 +400,7 @@ hunting.
 ### Deep hunting page hunts (source code signals)
 
 | Hunt | Signal | Log source | KQL table(s) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 (Hunt 23 in the detection page) | norma/0.4 page reads with no static assets, plus a Go enrichment probe from the same address within 30 min | Web server, WAF, proxy | `CommonSecurityLog`, `W3CIISLog` |
 | 2 (Hunt 24) | Three or more ARTEX image clients from one public address in an hour | Web server, WAF, proxy | `CommonSecurityLog`, `W3CIISLog` |
 | 3 (Hunt 25) | Request rates matching the noise profiles (2, 5 or 20 RPS) for 10+ minutes | Web server, WAF, proxy | `CommonSecurityLog`, `W3CIISLog` |
@@ -711,7 +711,7 @@ union isfuzzy=true
 ### Detection hunting page hunts (identity, cloud, endpoint)
 
 | Hunt | Signal | Log source |
-|---|---|---|
+| --- | --- | --- |
 | 1 | Indicator sweep: ARTEX UAs and published IPs | All log sources |
 | 2 | Fixed-rhythm password spray (200+ failures, 20+ users, median gap ≤ 2 s) | Entra ID sign-in |
 | 3 | Spray followed by successful sign-in | Entra ID sign-in |
@@ -768,7 +768,7 @@ YARA rules. As of e442c32 the repository has expanded well beyond that scope.
 ## 11. Source-code signals across checkouts
 
 | Signal | BaaRai e9d4217 | panda0x123 48adc7f | icebergn2026 f89a374 | bdg9412 556495c | Standing |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | `record_fact` tool name | present | present | present | present | **read in source** |
 | `insert_assets` tool name | present | present | present | present | **read in source** |
 | `graph_overview` tool name | present | present | present | present | **read in source** |
@@ -801,7 +801,7 @@ Visible in AI gateway logs, TLS-inspecting proxy logs, DLP tool captures and
 model-provider audit logs.
 
 | Signal | Where in the request | Standing |
-|---|---|---|
+| --- | --- | --- |
 | Tool function names (`record_fact`, `add_intent`, etc.) | JSON request body, in the `tools` array and in `tool_use`/`tool_calls` blocks | **read in source** (all four checkouts) |
 | `[[ARTEX_DATA nonce=<32 hex> field=<name>]]` | JSON request body, in `messages[].content` (user messages to the planner and worker) | **read in source** (BaaRai only) |
 | `artex-data-marker-removed` | JSON request body, in `messages[].content` (replacement text inside data envelopes) | **read in source** (BaaRai only) |
@@ -821,7 +821,7 @@ function names all appear in the `content` field of transcript lines.
 ### On a target
 
 | Signal | Where | Standing |
-|---|---|---|
+| --- | --- | --- |
 | `norma/0.4` user agent | Web server access logs, WAF logs | **read in source** |
 | `Mozilla/5.0 (spa-api-recon)` / `(spa-api-recon spider)` | Web server access logs | **read in source** (BaaRai only) |
 | Go TLS fingerprint under a non-Go user agent | JA3/JA4 in TLS inspection logs | **reported** |
@@ -832,7 +832,7 @@ function names all appear in the `content` field of transcript lines.
 ### On a target's logs
 
 | Signal | Where | Standing |
-|---|---|---|
+| --- | --- | --- |
 | Self-registered accounts with strong unique passwords | Identity provider audit logs | **reported** |
 | MFA challenge then success 1-15 min later from the same address | Entra/Okta sign-in logs | **reported** |
 | HeadlessChrome sign-ins | Entra/Okta sign-in logs | **reported** |
@@ -840,7 +840,7 @@ function names all appear in the `content` field of transcript lines.
 ### On the ARTEX operator's host
 
 | Signal | Where | Standing |
-|---|---|---|
+| --- | --- | --- |
 | `artex-exec-` folder and process | Process events, `ps` | **reported** |
 | `artex-pace:artex-pace` proxy credential in `HTTP_PROXY` | Environment variables | **read in source** (`egress/pace.go:20`) |
 | Ports 8787, 8788 | `ss`/`netstat`, network events | **reported** and **read in source** |
@@ -856,7 +856,7 @@ Checked against the data tables at the current commit.
 ### What slopMop reads
 
 | Signal from ThreatDefence | slopMop coverage | File checked |
-|---|---|---|
+| --- | --- | --- |
 | Tool names (`record_fact`, `add_intent`, etc.) in transcript lines | `formats.json` reads JSON and JSONL; the tool names appear literally in `tool_use` blocks, which slopMop reads as JSON fields. `activities.json` holds no specific pattern for these ARTEX tool names as activities. | `formats.json`, `activities.json` |
 | `norma/0.4` user agent in web logs | `indicators.json` holds no pattern for `norma`. Its type `UserAgent` takes `norma/0.4` where a script or an output writes it after `--user-agent`, after `-A` of `curl`, as the value of `"userAgent"` or after `User-Agent:`. In a web-server log the user agent of a request is a `UserAgent` indicator, cut to 200 bytes, only for a client that the user agent of a known tool or an activity shows (`docs/03-Architecture.md` section 10). Neither `tools.json` nor `tactics.json` names `norma`. | `indicators.json`, `tools.json`, `tactics.json` |
 | `artex-enrich/1.0` user agent | No specific ARTEX user-agent pattern in `indicators.json`; the type `UserAgent` takes `artex-enrich/1.0` in the same places as `norma/0.4`. | `indicators.json` |
@@ -873,7 +873,7 @@ Checked against the data tables at the current commit.
 ### What slopMop does not read
 
 | Signal from ThreatDefence | Gap | File checked |
-|---|---|---|
+| --- | --- | --- |
 | `[[ARTEX_DATA nonce=` data envelope in model traffic or transcripts | No pattern in `indicators.json` or `activities.json` for the data-envelope markers. | `indicators.json`, `activities.json` |
 | `artex-data-marker-removed` replacement string | No pattern. | `indicators.json` |
 | `<<<UNTRUSTED_OUTPUT` framing in model traffic or transcripts | No pattern. | `indicators.json`, `activities.json` |
@@ -894,7 +894,7 @@ The detection hunting page carries indicators not in the deep hunting page.
 Those already in `indicators.md` are not repeated here. New items:
 
 | Indicator | Kind | Context | Standing |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `Mozilla/5.0 (spa-api-recon)` | HTTP user agent | API reconnaissance skill | **read in source** (BaaRai `skills/api-recon/`) |
 | `Mozilla/5.0 (spa-api-recon spider)` | HTTP user agent | API reconnaissance crawl | **read in source** (BaaRai `skills/api-recon/`) |
 | `Mozilla/5.0 (ARTEX)` | HTTP user agent | "seen in one sample" | **reported** (ThreatDefence, detection hunting page) |
@@ -1005,7 +1005,7 @@ The deep hunting page carries a FAQ. Facts not stated elsewhere:
 ## Not confirmed
 
 | Claim | Why |
-|---|---|
+| --- | --- |
 | Direct DNS to `1.1.1.1`, `1.0.0.1`, `8.8.8.8`, `8.8.4.4`, `9.9.9.9`, `149.112.112.112`, `208.67.222.222`, `208.67.220.220` hardcoded | **Reported** by ThreatDefence (deep hunting page). BaaRai at e9d4217 states "No public resolvers are hardcoded" (`enrich/enrich.go:47`, **read in source**); the resolver list comes from `/etc/resolv.conf` or `ARTEX_DNS_RESOLVERS`. The eight addresses are the default resolver list of the `dnsx` library when the system resolver file is absent or when the Docker image's `/etc/resolv.conf` lists them. This is a Docker-image-level default, not a code-level constant. |
 | Exact toolchain versions (`sqlmap 1.9.9`, `nuclei 3.11.1`, etc.) | **Reported** by ThreatDefence from the Docker image; not verified from the Dockerfiles in the four checkouts (which carry build arguments, not pinned versions). |
 
@@ -1014,7 +1014,7 @@ The deep hunting page carries a FAQ. Facts not stated elsewhere:
 ## Sources
 
 | # | Publisher | URL / path | Read in full |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | ThreatDefence (Guzhevskiy) | `https://threatdefence.com/article/artex-source-code-signals-deep-hunting` | Yes |
 | 2 | ThreatDefence (Guzhevskiy) | `https://threatdefence.com/article/artex-agentic-attack-framework-detection-hunting` | Yes |
 | 3 | ThreatDefence | `https://github.com/ThreatDefence/agentic-attack-detections` at e442c32 | Yes (cloned) |

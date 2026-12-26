@@ -4,7 +4,7 @@ The module needs Go 1.27.5; the `go` command fetches that toolchain when the ins
 
 ```sh
 make build      # writes bin/slopmop
-make conform    # the gate CI runs
+make conform    # the gate; CI runs the same checks
 ```
 
 Each GitHub release carries a Windows x64 binary, `slopmop-<version>-windows-amd64.exe`, and its

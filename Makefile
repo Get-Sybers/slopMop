@@ -1,4 +1,5 @@
-# `make conform` is the gate: CI runs it and so does a contributor.
+# `make conform` is the gate on a contributor's machine; CI runs the same checks
+# through BalrogsGate.
 SHELL := /bin/bash
 export CGO_ENABLED := 0
 export GOWORK := off

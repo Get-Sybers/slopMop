@@ -300,7 +300,7 @@ check_folder() {
     fi
     is_named=0
     [[ " ${named[*]} " != *" ${name} "* ]] || is_named=1
-    if ((is_template || !is_named)); then
+    if ((is_template || ! is_named)); then
       report "${f}" < <(check_closing "${f}")
     elif [[ -f "${template}/${name}" ]]; then
       report "${f}" < <(check_skeleton "${f}" "${template}/${name}")
@@ -308,9 +308,10 @@ check_folder() {
     ((is_template)) || report "${f}" < <(check_sources "${f}" "${entries}")
     ((is_template || is_named)) || report "${f}" < <(check_report_date "${f}" "${dates}")
     case "${name}" in
-      indicators.md) report "${f}" < <(check_entries "${f}" "${is_template}") ;;
-      tools.md) check_same_tables "${f}" '^## [0-9]+[.] ' ;;
-      incidents.md) check_same_tables "${f}" '^## [0-9]+[.] Consolidated table' ;;
+    indicators.md) report "${f}" < <(check_entries "${f}" "${is_template}") ;;
+    tools.md) check_same_tables "${f}" '^## [0-9]+[.] ' ;;
+    incidents.md) check_same_tables "${f}" '^## [0-9]+[.] Consolidated table' ;;
+    *) ;;
     esac
   done
 }

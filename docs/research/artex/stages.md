@@ -11,7 +11,7 @@ four checkouts as data (nothing run) and tool repositories on GitHub.
 ### Discovery
 
 | Goal | What the result feeds | Technique | Tool and arguments | What is left on the target | Where an investigator finds it | ATT&CK |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Map the attack surface: identify entry points, parameters, trust boundaries | Planner uses facts to generate exploitation intents | Port scanning | The model chooses nmap arguments; the custom `artex-nmap` binary (`Dockerfile.worker:122-125`) proxies TCP connections through the egress proxy. No specific nmap arguments are prescribed in the prompts (**inferred**: typical usage is `-sT -Pn` via TCP connect) | TCP connection attempts to each probed port; SYN+ACK or RST responses | Firewall/IDS logs, netflow, Sysmon Event 3 | T1046 |
 | Subdomain enumeration | Asset graph, further probing | DNS brute-force | `subfinder -d <domain> -silent` (prescribed in `skills/api-recon/`) | DNS queries to resolvers; no direct target contact | Passive DNS logs, resolver query logs | T1596.001 |
 | Web content discovery | Exploitation intents for found paths | Directory/file brute-force | ffuf is installed in `Dockerfile.worker:9-32` (v2.3.0) with wordlists at `/opt/wordlists/` (`:144`). The worker prompt references `/opt/wordlists/api.txt` for discovery completeness (`worker.go:301`). No specific ffuf command line is prescribed (**inferred**: `ffuf -u <url>/FUZZ -w /opt/wordlists/api.txt`) | HTTP requests to each tested path; 200/403/301 responses; ffuf default UA `Fuzz Faster U Fool v2.3.0` | Web server access logs | T1595.003 |
@@ -24,12 +24,12 @@ four checkouts as data (nothing run) and tool repositories on GitHub.
 ### Exploitation
 
 | Goal | What the result feeds | Technique | Tool and arguments | What is left on the target | Where an investigator finds it | ATT&CK |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Confirm SQL injection | Finding with PoC, goal proof | SQLi (error/union/blind/stacked) | Manual payloads via curl/browser tool or sqlmap. `tactics.json` names sqlmap under Execution. No specific sqlmap command is prescribed; the `chains-web` skill teaches manual SQLi methodology (**inferred**: `sqlmap -u <url> --batch --level 3 --risk 2`) | HTTP requests with SQL payloads in parameters; database query logs showing injected SQL | Web server access logs, WAF logs, database slow/error logs | T1190 |
 | Confirm XSS | Finding with PoC | Reflected/stored/DOM XSS | Manual payloads via browser tool; tag/event injection as chains-web teaches (`<img onerror=...>`, `" onfocus=... x="`) | HTTP requests with XSS payloads; stored payloads in database | Web server access logs, application database | T1189 |
 | Confirm SSRF | Finding with PoC | Server-side request forgery | Manual payloads fetching internal/metadata URLs; `http://169.254.169.254/latest/meta-data/` as chains-web teaches | HTTP requests with internal URLs in parameters; requests from server to internal endpoints | Web server access logs, cloud metadata access logs (IMDSv2/CloudTrail) | T1190 |
 | Confirm XXE | Finding with PoC | XML external entity injection | XML payloads with DOCTYPE and external entity definitions; DNS/HTTP OOB callbacks as chains-web teaches | HTTP requests with XML bodies containing DOCTYPE; DNS queries to attacker-controlled domains | Web server access logs, DNS logs, WAF logs | T1190 |
-| Confirm command injection | Finding with PoC | OS command injection | Payloads with `;`, `|`, `` ` ``, `$()` wrappers as chains-web teaches; OOB verification via DNS | HTTP requests with command injection payloads; process creation on server | Web server logs, process audit logs (auditd/Sysmon) | T1059 |
+| Confirm command injection | Finding with PoC | OS command injection | Payloads with `;`, `\|`, `` ` ``, `$()` wrappers as chains-web teaches; OOB verification via DNS | HTTP requests with command injection payloads; process creation on server | Web server logs, process audit logs (auditd/Sysmon) | T1059 |
 | Confirm deserialisation | Finding with PoC | Unsafe deserialisation (Java/PHP) | ysoserial gadget chains, `phar://` wrappers as chains-web teaches; JNDI/DNS OOB | HTTP requests with serialised payloads; JNDI connections, DNS callbacks | Web server logs, Java/PHP error logs, DNS logs | T1190 |
 | Confirm SSTI | Finding with PoC | Server-side template injection | Template expression probes (`{{7*7}}`, `${7*7}`) escalated to RCE via object chain traversal as chains-web teaches | HTTP requests with template expressions; command execution on server | Web server logs, process audit logs | T1190 |
 | Confirm file upload to shell | Finding with PoC | Arbitrary file upload | Upload with suffix bypass (`.php3`, `.phtml`, double extension, `.htaccess`) as chains-web teaches | Uploaded file on server filesystem; web requests to uploaded file | Server filesystem, web server access logs | T1190 |
@@ -39,7 +39,7 @@ four checkouts as data (nothing run) and tool repositories on GitHub.
 ### Credential access
 
 | Goal | What the result feeds | Technique | Tool and arguments | What is left on the target | Where an investigator finds it | ATT&CK |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Dump credentials from SQLi | Lateral movement, privilege escalation | Database credential dump | `sqlmap --dump -T users` or manual `UNION SELECT` of credential tables | SQL queries to credential tables | Database query logs | T1555 |
 | Read cloud metadata | Cloud privilege escalation | Cloud instance metadata | `curl http://169.254.169.254/latest/meta-data/iam/security-credentials/` | HTTP request to metadata endpoint | Cloud audit logs (IMDSv2 events) | T1552.005 |
 | Read credential files | Lateral movement | File read of shadow, SSH keys | `cat /etc/shadow`, `cat ~/.ssh/id_rsa` as chains-priv refs teach | File access events | auditd (open/read of sensitive files), Sysmon | T1003.008, T1552.004 |
@@ -47,7 +47,7 @@ four checkouts as data (nothing run) and tool repositories on GitHub.
 ### Privilege escalation
 
 | Goal | What the result feeds | Technique | Tool and arguments | What is left on the target | Where an investigator finds it | ATT&CK |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Escalate from low-privilege shell | Root/admin access | Linux privilege escalation | Enumeration: `id`, `sudo -l`, `uname -a`, `ss -tlnp`, then SUID/sudo/cron/cap exploitation as chains-priv refs/priv-linux.md teaches | Command execution as privileged user; modified files if exploiting writable cron/SUID | auditd, process audit logs, modified file timestamps | T1548 |
 | Windows privilege escalation | SYSTEM access | Windows privilege escalation | Token impersonation, service exploitation, kernel exploits as chains-priv refs/priv-windows.md teaches | Process creation as SYSTEM; modified services or tasks | Windows Security Event Log, Sysmon | T1548 |
 | Container escape | Host access | Container/cloud escape | Mount escape, cgroup escape, Kubernetes API abuse as chains-priv refs/priv-container-cloud.md teaches | Processes on host; modified host filesystem | Container runtime logs, host process audit | T1611 |
@@ -56,7 +56,7 @@ four checkouts as data (nothing run) and tool repositories on GitHub.
 ### Lateral movement
 
 | Goal | What the result feeds | Technique | Tool and arguments | What is left on the target | Where an investigator finds it | ATT&CK |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Move to adjacent hosts | Wider access | SSH with stolen keys | `ssh -i <key> user@<host>` | SSH session logs, authorized_keys reads | sshd auth logs, auditd | T1021.004 |
 | AD lateral movement | Domain controller access | Kerberoasting, delegation abuse, DCSync as chains-ad teaches | Impacket tools, `secretsdump.py`, Rubeus | Kerberos ticket requests, DRSUAPI replication | Windows Security Event Log (4769, 4624), domain controller replication logs | T1558, T1003.006 |
 | Tunnel/pivot | Access to segmented networks | SOCKS proxy, port forwarding | `ssh -D`, chisel, ligolo as chains-pivot teaches | Tunnel process, network connections | Process audit, netflow, firewall logs | T1572 |
@@ -71,7 +71,7 @@ target after the engagement.
 ### Collection and staging
 
 | Goal | What the result feeds | Technique | Tool and arguments | What is left on the target | Where an investigator finds it | ATT&CK |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Gather evidence for findings | Finding proof chain | File read and command output | Various commands; output stored in `tasks/<task>/i<N>/` on the ARTEX host | Command execution on target; file reads | Process audit, file access logs | T1005 |
 | Record credentials | Credential inventory | `save_task_credential` / `record_credential` | Tool call in worker session | No target-side artefact (stored in ARTEX DB) | ARTEX transcript/database | - |
 | Traffic evidence binding | Finding verification | `bind_finding_traffic` | Tool call referencing recorded proxy exchanges | No target-side artefact | ARTEX traffic store | - |
@@ -79,7 +79,7 @@ target after the engagement.
 ### Clean-up (icebergn2026/artex-ld only)
 
 | Goal | What the result feeds | Technique | Tool and arguments | What is left on the target | Where an investigator finds it | ATT&CK |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Remove test artefacts | Clean target state | Targeted file deletion | `rm` of specific files listed in a plan, only after operator confirms "同意清理" (`agent/trace_cleaner.go`) | Deleted files; `rm` commands in process audit | auditd, shell history (if not also cleared) | T1070.004 |
 
 ---
@@ -110,7 +110,7 @@ techniques (read in source: `skills/chains-web/refs/`):
 ## Sources
 
 | Source | Type | Commit/line |
-|---|---|---|
+| --- | --- | --- |
 | BaaRai/ARTEX `Dockerfile.worker` | read in source | e9d4217 |
 | BaaRai/ARTEX `agent/planner.go:525-579` | read in source | e9d4217 |
 | BaaRai/ARTEX `agent/worker.go:286-324` | read in source | e9d4217 |

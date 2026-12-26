@@ -90,7 +90,7 @@ has `role` and `content`; a content block is `text`, `thinking`, `tool_use` (`id
 run folder (`:81`), and the model receives the first 30,000 bytes followed by this (the sizes and
 the name are examples):
 
-```
+```text
 ... <persisted-output>[Output too large: full 41233 bytes / 812 lines.Full output saved to  cmd-output/output-1763369472-7.txt </persisted-output>
 ```
 

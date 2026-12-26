@@ -97,7 +97,7 @@ directory is at `skills/` (**reported**, Exaforce).
 
 The Dockerfile is a multi-stage build (**reported**, Exaforce):
 
-```
+```text
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
 FROM --platform=$BUILDPLATFORM golang:1.26-bookworm AS build
 FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS tools
@@ -107,7 +107,7 @@ FROM python:3.12-slim-bookworm
 Exaforce lists the following tools installed in the Dockerfile with pinned versions and
 checksum verification (**reported**, Exaforce):
 
-```
+```text
 ARG NUCLEI_VERSION=v3.11.1
 ARG NUCLEI_SHA256_AMD64=ea63d4ae232808cd7c6bc00d0142428e231fab59dae01042246097d195835ab6
 ARG NUCLEI_SHA256_ARM64=8044e3d9768ba0a744b2872c1a87e813006f013da97ca9f50f7661a4203bec07
@@ -131,7 +131,7 @@ ARG SQLMAP_COMMIT=cceda39208b5aad478de2c3f731df4239d9881f6
 ```
 
 | Tool | Version | Purpose | Forks |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | nuclei | v3.11.1 | Template-based vulnerability scanning | BaaRai at 8e6acb0 and e9d4217 |
 | httpx | v1.12.0 | HTTP probing and fingerprinting | BaaRai at 8e6acb0 and e9d4217 |
 | subfinder | v2.17.0 | Subdomain enumeration | BaaRai at 8e6acb0 and e9d4217 |
@@ -148,7 +148,7 @@ ARG SQLMAP_COMMIT=cceda39208b5aad478de2c3f731df4239d9881f6
 
 Debian packages (**reported**, Exaforce; read in source: `Dockerfile`, BaaRai e9d4217):
 
-```
+```text
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates ripgrep curl wget vim git jq unzip xz-utils \
     dnsutils iputils-ping netcat-openbsd inetutils-telnet whois nmap \
@@ -168,7 +168,7 @@ Dockerfile.
 **Checkpoint with the four checkouts:**
 
 | Tool | BaaRai e9d4217 | panda0x123 48adc7f | icebergn2026 f89a374 | bdg9412 556495c |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | katana in Dockerfile | present | absent | absent | present (Dockerfile.offensive-runner) |
 | dalfox in Dockerfile | present | absent | absent | absent |
 
@@ -304,7 +304,7 @@ source: `CHANGELOG.md:182,617`, BaaRai e9d4217).
 **edr-bypass-re** uses `zhaoxuya520/reverse-skill` as a playbook and enumerates EDR
 services, then evaluates bypass techniques mapped per telemetry surface:
 
-```
+```text
 Get-Service | Where-Object {$_.Name -match
   'CSAgent|SentinelAgent|elasticendpoint|esets|ekrn|MsMpEng|wdsvc|
    cyserver|sysmon|aswbidsagent'}
@@ -325,7 +325,7 @@ Tools: `pe-sieve`, `SysWhispers3`, `API Monitor`, `WinDbg` plus `IDA` or `Ghidra
 **patch-diff** uses `zhaoxuya520/reverse-skill` as a playbook to diff a patched and unpatched
 build and infer the bug class (**reported**, Exaforce):
 
-```
+```text
 patched build (after)        unpatched build (before)
 │                            │
 └──────── binary diff ───────┘
@@ -346,7 +346,7 @@ verify: unpatched crashes, patched runs clean → bug confirmed
 **Skill guardrails** are written into the SKILL.md file. Exaforce quotes the hard gates
 verbatim (**reported**, Exaforce):
 
-```
+```text
 ## Hard gates (read before running anything)
 1. **Authorization**: targets and seeds must be inside the task's authorized scope.
    Third-party sources are queried about the target, not exploited.
@@ -376,7 +376,7 @@ verbatim (**reported**, Exaforce):
 Exaforce maps ARTEX techniques to ATT&CK:
 
 | Tactic | Technique | ARTEX method | Visible to target | Source in repo |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Reconnaissance | T1596.003, T1596.005 | bbot passive modules | No | skills/bbot-recon |
 | Reconnaissance | T1590.002 | subfinder, enrich pool DNS | At authoritative DNS only | enrich/enrich.go |
 | Reconnaissance | T1595.001, T1046 | nmap | Yes | Dockerfile |
@@ -446,7 +446,7 @@ status, User-Agent, TLS fingerprint and session identifier (**reported**, Exafor
 Exaforce lists these IOCs and their strength (**reported**, Exaforce):
 
 | Indicator | Strength | Detail | Where seen |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `User-Agent: artex-update-check` to `api.github.com` | Strong but rare | Only with `ARTEX_UPDATE_CHECK=1` | Outbound from operator host |
 | Go TLS fingerprint paired with a UA claiming curl, python-requests, a scanner or browser | Medium | go-mitmproxy re-originates HTTPS from proxied tools (**inferred**, Exaforce, untested) | Target TLS logs |
 | Scanner request rates of ~2, 5 or 20 rps per host | Weak to medium | The quiet, balanced and aggressive profiles; only when a profile is set | Target web server logs |
@@ -482,7 +482,7 @@ the other three checkouts.
 Exaforce lists these by strength (**reported**, Exaforce):
 
 | Indicator | Strength | Where |
-|---|---|---|
+| --- | --- | --- |
 | Child process environment with `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `NODE_EXTRA_CA_CERTS` all pointing at `mitmproxy-ca-cert.pem`, plus `NODE_USE_ENV_PROXY=1` and `HTTP_PROXY` on port 8788 | Strong | Set by `proxyEnv` on every worker shell |
 | A process named `artex` parenting bash and through it nuclei, sqlmap, ffuf, nmap, bbot or curl | Strong | Launched by `start.sh` |
 | Paths: `data/traffic/_index/index.sqlite`, `data/traffic/_ca/`, `data/traffic/_blobs/sha256/`, `data/tasks/<n>/i<n>/`, `data/transcripts/`, `keys/jwt.key`, `keys/secret.key` | Strong | In Docker under `/app` |
@@ -509,7 +509,7 @@ e9d4217 (read in source), not in `db/schema.sql`.
 Exaforce references ThreatDefence's `user_agents.txt` feed and lists the following user agents
 associated with ARTEX (**reported**, Exaforce, citing ThreatDefence):
 
-```
+```text
 ARTEX-worker/1.0
 ArtEx/1.0
 Mozilla/5.0 (ARTEX)
@@ -580,7 +580,7 @@ requests carry fixed strings the console cannot edit away:
 These tool names are confirmed in the BaaRai/ARTEX source (**read in source**):
 
 | Tool name | File | Forks |
-|---|---|---|
+| --- | --- | --- |
 | `record_fact` | `agent/tools.go` | all 4 |
 | `insert_assets` | `agent/tools_insert.go` | all 4 |
 | `save_task_credential` | `agent/tools_creds.go` | BaaRai only (1 of 4) |
@@ -649,7 +649,7 @@ several unrelated organisations.
 ### Attack chain
 
 | Stage | Technique | Detail | ATT&CK |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Resource development | Rented infrastructure | AS197769, AFRINIC space announced through RIPE, created May 2026; zero reputation on AbuseIPDB and VirusTotal | T1583.003 |
 | Reconnaissance | Active scanning | From the /22 block | T1595 |
 | Initial access | Public web portal abuse | Replayed breached credentials; abused account-recovery flaw (codes not bound to requesting account, no expiry) | T1190 |
@@ -677,7 +677,7 @@ with any of them (**reported**, Exaforce).
 ### Network indicators
 
 | IP | Type | Role | First seen |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `102.220.160.0/22` | CIDR | Block used throughout | 2026-08-27 |
 | `102.220.160.24` | IPv4 | Resolution target for domain of unknown purpose | 2026-09-25 |
 | `102.220.160.55` | IPv4 | SMTP phishing relay | 2026-08-27 |
@@ -695,7 +695,7 @@ Additional blocks announced by the same AS: `31.57.37.0/24`, `31.57.184.0/24`,
 ### User agents (from SILENT CLAIMANT)
 
 | Substring | Context |
-|---|---|
+| --- | --- |
 | `X11; Linux x86_64` with `Chrome/128.0.0.0` | Credential stuffing |
 | `Boto3/1.43.120` with `7.2.11-200.fc44.x86_64` and Python `3.13.12` | AWS SDK discovery from Fedora Linux |
 | `aws-cli/2.15.0` | AWS CLI discovery |
@@ -718,7 +718,7 @@ Exaforce publishes detailed CloudTrail and Kubernetes audit-log hunting patterns
 (**reported**, Exaforce):
 
 | Log source | Hunt for |
-|---|---|
+| --- | --- |
 | CloudTrail, STS | `AssumeRoleWithWebIdentity` where `userIdentity.identityProvider` contains `oidc.eks.` and `sourceIPAddress` sits outside that cluster's egress ranges and VPC CIDRs. `userIdentity.userName` names the service account, `responseElements.credentials.accessKeyId` links the session's later calls |
 | CloudTrail, STS | `GetSessionToken` called by an IAM user that does not normally call it |
 | CloudTrail, STS | A role session name matching `^i\d{3}[a-z0-9-]*$`, or any naming pattern that role has not used before. `boto3` defaults to `botocore-session-<epoch>` |
@@ -736,7 +736,7 @@ Exaforce publishes detailed CloudTrail and Kubernetes audit-log hunting patterns
 ## 9. Cross-reference with four checkouts
 
 | Signal from Exaforce/ThreatDefence | BaaRai e9d4217 | panda0x123 48adc7f | icebergn2026 f89a374 | bdg9412 556495c |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `artex-update-check` UA in `server/update_check.go` | present | absent | absent | absent |
 | `[[ARTEX_DATA nonce=` envelope in `agent/data_envelope.go` | present | absent | absent | absent |
 | `<<<UNTRUSTED_OUTPUT` framing in `agent/antipoll.go` | present | absent | absent | absent |
@@ -829,7 +829,7 @@ Checked against the data tables at the current commit.
 ### What slopMop reads that the Exaforce reports describe
 
 | Artefact | slopMop coverage | File checked |
-|---|---|---|
+| --- | --- | --- |
 | nmap, ffuf, nuclei, httpx, subfinder, sqlmap commands in scripts | `internal/tactic/tactics.json` files `ffuf` under `T1595.003` and `nuclei` under `T1595.002`, Reconnaissance, names `nmap`, `httpx` and `subfinder` under Discovery, and `sqlmap` under Execution | `internal/tactic/tactics.json` |
 | dalfox as a command | `internal/tactic/tactics.json` files `dalfox` under `T1595.002`, Reconnaissance | `internal/tactic/tactics.json` |
 | katana as a command | `internal/tactic/tactics.json` names `katana` under Discovery | `internal/tactic/tactics.json` |
@@ -845,7 +845,7 @@ Checked against the data tables at the current commit.
 ### What slopMop does not read that the Exaforce reports describe
 
 | Artefact | Gap | File checked |
-|---|---|---|
+| --- | --- | --- |
 | `artex` process parenting bash | `internal/tactic/tactics.json` names `bash` under `T1059.004`, Execution, and holds no entry for `artex`; slopMop reads no record of a sensor by its design (`AGENTS.md`, rule 5), so it holds no parent of a process | `internal/tactic/tactics.json` |
 | `artex-update-check` as a user-agent indicator | `internal/indicator/indicators.json` holds no ARTEX-specific user-agent patterns | `internal/indicator/indicators.json` |
 | Go TLS fingerprint mismatch detection | Not an evidence-file artefact; slopMop reads files, not live TLS | — |
@@ -871,7 +871,7 @@ Checked against the data tables at the current commit.
 ## Not confirmed
 
 | Claim | Why not confirmed |
-|---|---|
+| --- | --- |
 | `zhaoxuya520/reverse-skill` as a playbook for `patch-diff` and `edr-bypass-re` | Named by Exaforce; the repository was not cloned or read |
 | `ikow/php2shell-poc` as the vendored exploit in the `php2shell` skill | Named by Exaforce; the repository was not cloned; skill is removed in the checkout we have |
 | SILENT CLAIMANT uses ARTEX specifically | Exaforce assesses "an agentic offensive framework such as ARTEX" based on session-naming and tempo; not definitively attributed |
@@ -884,7 +884,7 @@ Checked against the data tables at the current commit.
 ## Sources
 
 | # | Publisher | Date | URL | Read in full |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Exaforce (Bleon Proko) | 26 Nov 2026 | `https://www.exaforce.com/blogs/inside-artex-technical-teardown` | Yes |
 | 2 | Exaforce (Devesh Mittal, Ariful Huq) | 19 Nov 2026 | `https://www.exaforce.com/blogs/silent-claimant-artex-aws-data-exfiltration` | Yes |
 | 3 | ThreatDefence | undated | `https://threatdefence.com/article/artex-source-code-signals-deep-hunting` | Yes (recorded in `threatdefence.md`) |

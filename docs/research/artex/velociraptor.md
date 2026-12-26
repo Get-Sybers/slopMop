@@ -6,7 +6,6 @@ Between approximately lines 2155 and 2448, it contains entries that identify ART
 consoles as seen from the network. These mark the operator's infrastructure, not a victim
 host.
 
-
 ## ARTEX entries
 
 Each entry is a Sigma-style rule applied to HTTP responses collected by an Athar listener
@@ -14,7 +13,7 @@ scan. All are tagged `attack.resource_development`, `attack.t1588.002` and
 `category.offensive-tool`.
 
 | Rule title | ID | Author | What it matches | Level |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Agentic Offensive Framework - AntiFox favicon (SHA-256) | `b9e34d85-8c0a-4c74-ace8-42503a16d8a1` | Tomoki Murota | `http.favicon.sha256` = `68e261808e123d7f33675acac8ca66132fcbc4e4c70a11c5b76487736b221c68` | high |
 | Agentic Offensive Framework - ARTEX (Basic auth) | `5607d053-741c-4d83-9b38-5b3d48e91f45` | Florian Roth | `http.headers.www-authenticate` matches `(?is)^Basic realm="ARTEX", charset="UTF-8"$` | medium |
 | Offensive Tool - ARTEX-CC web interface | `ddf104a8-a623-4d7b-8a08-d30f979f66a4` | `@Syndikalist` | `http.title` matches `(?is)^ARTEX-CC$` AND `http.body` contains `content="ARTEX-CC pentest dashboard"` | high |
@@ -32,7 +31,7 @@ scan. All are tagged `attack.resource_development`, `attack.t1588.002` and
 Related non-ARTEX entries in the same block that name ARTEX forks or family members:
 
 | Rule title | ID | What it matches |
-|---|---|---|
+| --- | --- | --- |
 | Agentic Offensive Framework - AutoCVE favicon | `206da0e5-28a6-4097-a575-d254d77469c3` | Favicon SHA-256 `a805c431c4208b9bae3a273bc99320ede36aacec4b9f06b57c6a30779bee62b2` |
 | Agentic Offensive Framework - AutoCVE | `c5255fbb-590e-4389-a623-430763efd345` | `http.title` matches `(?is)^AutoCVE$` |
 
@@ -42,14 +41,12 @@ an ARTEX panel at `179.43.140[.]215` serving a self-signed TLS certificate with 
 `artex-panel`. The Athar entries match the same kind of infrastructure by its HTTP response
 content.
 
-
 ## Not confirmed
 
 No claim in this file rests on a source that was not read.
 
-
 ## Sources
 
 | # | Source | Read in full | Reference |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `Generic.Detection.Athar.Listeners.yaml` | Yes (lines 2150--2500) | `Velocidex/velociraptor-docs` commit `ca9e95f`, `content/exchange/artifacts/Generic.Detection.Athar.Listeners.yaml` |

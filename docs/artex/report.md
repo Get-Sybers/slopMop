@@ -5,11 +5,11 @@ Read 12 checkouts as data; nothing in them was run. Brand prefixes found: ARTEX,
 ## Checkouts
 
 | checkout | commit | run folder | worker session | env names by prefix | user agents | skills |
-|---|---|---|---|---|---|---|
-| BaaRai_ARTEX | 278de8b | yes | yes | ARTEX 29 |  | 10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| BaaRai_ARTEX | 278de8b | yes | yes | ARTEX 29 | | 10 |
 | Core-RCE_ARTEX-original-version | 2bea670 | yes | yes | ARTEX 8 | artex-enrich/1.0 | 3 |
 | Hinln_ARTEX | f3e3f54 | yes | yes | ARTEX 12 | artex-enrich/1.0 | 3 |
-| RuoJi6_ARTEX | 6997a46 | yes | yes | ARTEX 13 |  | 3 |
+| RuoJi6_ARTEX | 6997a46 | yes | yes | ARTEX 13 | | 3 |
 | Xiao1an_ARTEX-God | 68e9f1f | yes | yes | ARTEX 12 | artex-enrich/1.0 | 7 |
 | bdg9412_artex-ko-plus | 556495c | yes | yes | ARTEX 19 | AegisLoop-PublicResearch/1.0, AegisLoop-RSS/1.0, artex-enrich/1.0 | 4 |
 | cskwork_scopeweaver | e894337 | yes | yes | ARTEX 11, SCOPEWEAVER 4 | artex-enrich/1.0, norma/0.4 | 3 |
@@ -22,7 +22,7 @@ Read 12 checkouts as data; nothing in them was run. Brand prefixes found: ARTEX,
 ## Structure that survives forks
 
 | kind | value | checkouts | slopMop intent rules |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | rundir | `tasks/<task>/i<intent>` | 12/12 | covered by `run folder` |
 | session | `exp%d-` | 12/12 | no intent in the name |
 | session | `exp%d-main` | 12/12 | no intent in the name |
@@ -42,7 +42,7 @@ Rules slopMop lacks: 1 (see paths.add.json).
 ## Strings
 
 | kind | value | checkouts |
-|---|---|---|
+| --- | --- | --- |
 | marker | `【ARTEX 平台管控·非目标防御】` | 8/12 |
 | marker | `[ARTEX platform control, not target defense]` | 1/12 |
 | marker | `[ScopeWeaver platform control, not target defense]` | 1/12 |
@@ -78,7 +78,7 @@ Subfolders the agents create under a run folder (in at least half the checkouts)
 ## Strings seen in incidents, traced to the checkouts
 
 | string | code | agent prompt or skill | prose or mock data | verdict |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `artex-pentest/1.0` | 0/12 | 0 | 0 | in no checkout: written by the model, or by another build |
 | `artex-readonly/1.0` | 0/12 | 0 | 0 | in no checkout: written by the model, or by another build |
 | `artex-audit/1.0` | 0/12 | 0 | 0 | in no checkout: written by the model, or by another build |

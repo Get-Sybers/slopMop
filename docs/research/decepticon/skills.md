@@ -14,7 +14,6 @@ These skill files are not shipped in the repository's `skills/` directory; they 
 injected into the LangGraph container at build time and served by the Skillogy
 service. Their content is therefore **not confirmed** from this checkout.
 
-
 ## Orchestrator agent: `decepticon`
 
 **Purpose.** Strategic coordinator. Binds the engagement workspace, reads the RoE,
@@ -33,7 +32,6 @@ only.
 **What it leaves on a target.** Nothing directly. All target-facing activity is
 through sub-agents.
 
-
 ## Planning agent: `soundwave`
 
 **Purpose.** Planning collaborator. Helps the operator develop or revise engagement
@@ -48,7 +46,6 @@ data handling plans). Planning only; no scans, exploits, or shell access
 
 **What it leaves on a target.** Nothing. Operates entirely within `plan/` in the
 workspace.
-
 
 ## Reconnaissance agent: `recon`
 
@@ -81,7 +78,6 @@ captured-session artifact paths, tested negatives and remaining surfaces. Return
 **What it leaves on a target.** Port scans (SYN/connect probes), HTTP requests
 with tool-specific user agents (httpx, whatweb, etc.), DNS queries, WHOIS lookups.
 
-
 ## Exploitation agent: `exploit`
 
 **Purpose.** Initial access and vulnerability exploitation. Validates vulnerability
@@ -102,7 +98,6 @@ CrackMapExec, NetExec, BloodHound
 **What it leaves on a target.** SQL injection payloads in web requests, Kerberos
 ticket requests, LDAP queries, authentication attempts, tool-specific HTTP
 user agents, potential exploitation artefacts.
-
 
 ## Post-exploitation agent: `postexploit`
 
@@ -127,7 +122,6 @@ SMB/WMI/DCOM/PsExec lateral movement artefacts, tunnel processes (chisel/ligolo)
 C2 implants and callbacks, privilege escalation scripts, scheduled tasks or
 services.
 
-
 ## AD operator agent: `ad_operator`
 
 **Purpose.** Active Directory and Windows attack specialist. BloodHound ingestion,
@@ -144,7 +138,6 @@ CrackMapExec/NetExec, Rubeus, Hashcat
 **What it leaves on a target.** LDAP queries, Kerberos ticket requests (AS-REQ,
 TGS-REQ), SMB sessions, BloodHound data collection (SharpHound), potential
 DCSync replication traffic.
-
 
 ## Cloud hunter agent: `cloud_hunter`
 
@@ -163,7 +156,6 @@ CloudMapper, pacu
 Activity Log, GCP Audit Logs), IAM enumeration, S3 access attempts, Kubernetes
 API requests.
 
-
 ## Analyst agent: `analyst`
 
 **Purpose.** Vulnerability research. Source code review, static analysis (semgrep/
@@ -177,7 +169,6 @@ to the knowledge graph
 **What it leaves on a target.** Primarily analysis-side; may interact with target
 for verification probes.
 
-
 ## Phisher agent: `phisher`
 
 **Purpose.** Initial access via phishing/social engineering (MITRE T1566.*). Email
@@ -190,7 +181,6 @@ registration. Coordinates lure-deconfliction with the blue team before sending
 
 **What it leaves on a target.** Phishing emails, tracking pixel callbacks, proxy
 domain DNS records, stolen session tokens.
-
 
 ## Other specialist agents
 
@@ -208,7 +198,6 @@ domain DNS records, stolen session tokens.
 | `finding_verifier` | Independent finding adjudication with negative control | N/A (uses `validate_workspace_finding`) | Reproduction attempts against target |
 | `finding_reporter` | Finding write-up, CVSS scoring, report completion | N/A (uses `cvss_score`, `check_finding_report`) | None on target |
 
-
 ## Vulnerability research plugin agents
 
 Five plugin agents form a staged pipeline under the `vulnresearch` parent
@@ -222,7 +211,6 @@ Five plugin agents form a staged pipeline under the `vulnresearch` parent
 | `patcher` | 4 | Writes minimal diffs, proves fix via `patch_verify` | None on target (patch-side) |
 | `exploiter` | 5 | Chains validated primitives into weaponised attack paths | Exploit execution against target |
 
-
 ## External CLI skill: `decepticon`
 
 The only skill shipped in the repository's `skills/` directory
@@ -234,14 +222,14 @@ diagnose, inspect engagements, manage the Blue Cell.
 **Key commands as the repository writes them** (**read in source**:
 `SKILL.md:14-18`):
 
-```
+```text
 decepticon --version
 decepticon --help
 decepticon status --json
 decepticon doctor --json
 ```
 
-```
+```text
 decepticon onboard       # first-time setup wizard
 decepticon start         # start services and open CLI
 decepticon --resume      # choose a saved session
@@ -253,12 +241,11 @@ decepticon cancel <name-or-thread-id>
 
 **MCP integration** (**read in source**: `SKILL.md:77-85`):
 
-```
+```text
 claude mcp add --scope user decepticon -- decepticon mcp serve
 codex mcp add decepticon -- decepticon mcp serve
 decepticon skill install
 ```
-
 
 ## Not confirmed
 
@@ -269,7 +256,6 @@ decepticon skill install
 - Whether the skills reference specific tool arguments or leave them to the model.
 - The exact skill tree contents referenced in the role roster descriptions
   (e.g. "Existing skill tree at skills/standard/mobile/").
-
 
 ## Sources
 

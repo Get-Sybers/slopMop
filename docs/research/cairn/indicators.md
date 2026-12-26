@@ -13,7 +13,7 @@ names. `trace-back.md` is the document to open first.
 ### 1.1 Seen on a victim
 
 | Indicator | Where a victim sees it | Source | Standing |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `i` and three digits (`i002`) in the name of a callback, DTD file, web shell or test account | wherever the name lands: a request in a web-server log, a file, an account | Wiz, 2026-11-25: "the worker reuses it in callbacks, DTD files, webshells, and test accounts"; no example value printed. Cause: `cairn/src/cairn/server/services.py:20-36`, `:43-44`; `cairn/src/cairn/dispatcher/prompts/default/explore.md:30-33`; `cairn/src/cairn/dispatcher/tasks/explore.py:98` | reported; the cause read in source |
 | `Claude-User (claude-code/2.1.98; +https://support.anthropic.com/)` | the user-agent field of a web-server log, over HTTPS, when a Claude Code worker fetches a page | `@anthropic-ai/claude-code` `2.1.98` npm package, `cli.js:491`; ThreatDefence `iocs/indicators.csv:243` | read in the published package |
 | `Fuzz Faster U Fool v2.1.0-dev` | the user-agent field, when the worker runs ffuf | Kali `ffuf` `kali/2.1.0-0kali1` (`6571367`), `pkg/runner/simple.go:130`, `pkg/ffuf/constants.go:10-12`; ThreatDefence line 247, citing Scutum | read in source |
@@ -28,7 +28,7 @@ names Cairn: each names the tool or backend, and every other user of it sends th
 These stand on the operator's infrastructure, which an investigator of a victim does not hold.
 
 | Indicator | Description | Source | Standing |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `/tmp/cairn-prompts/<phase>-<12 hex>/graph.yaml` | graph snapshot for each task, in the worker container | `cairn/src/cairn/dispatcher/tasks/common.py:17`, `:63` | read in source |
 | `/tmp/cairn-pi/<worker>/` | Pi worker folder with `models.json` and `sessions/` | `cairn/src/cairn/dispatcher/workers/adapters/pi.py:161-170`, `:192-197` | read in source |
 | `cairn-dispatch-<project>` | worker container name | `cairn/src/cairn/dispatcher/runtime/containers.py:20`, `:31-33` | read in source |
@@ -52,7 +52,7 @@ and `@mariozechner/pi-coding-agent` `0.73.0`. ThreatDefence lists a user agent f
 (`iocs/indicators.csv:243-246` at `e442c32`):
 
 | Value | Where it goes | Source | Standing |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `Claude-User (claude-code/2.1.98; +https://support.anthropic.com/)` | the server of a page the worker fetches: a victim's web server | `cli.js:491` of the published package | read in the published package |
 | `claude-cli/2.1.98 (external, ...)` | the model API only | `cli.js:491` | read in the published package |
 | `codex_exec/0.118.0 (...)` | the model endpoint only | `openai/codex` `rust-v0.118.0` (`b630ce9`), `codex-rs/exec/src/lib.rs:178`, `codex-rs/login/src/auth/default_client.rs:131-150` | read in source |
@@ -74,7 +74,7 @@ scanners run with stock settings" (reported: Elastic).
 ### CL-STA-1238 (Unit 42)
 
 | Type | Value | Role as published | Source | Standing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | IPv4 | `154.44.31[.]4` | server running the customised fork of Cairn (Hong Kong, AS979, NetLab Global) | Unit 42, 2026-11-12 | reported |
 | IPv4 | `82.29.129[.]54` | "attack egress and staging node" (US, AS142036, Hosteons Pte. Ltd.) | Unit 42, 2026-11-12 | reported |
 
@@ -84,14 +84,14 @@ can hold it.
 ### Amazon
 
 | Type | Value | Role as published | Source | Standing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | IPv4 | `142[.]4.98.145` | none: they "appear in records dated September 8 to 10, 2026" | Amazon, 2026-11-20 | reported |
 | IPv4 | `142[.]4.107.34` | the same | Amazon, 2026-11-20 | reported |
 
 ### Zscaler
 
 | Type | Value | Role as published | Source | Standing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | IPv4 | `170.205.30[.]211` | "Cairn server", the operator's host | Zscaler, 2026-12-09 | reported |
 | IPv4 | `170.205.31[.]53` | "SNOWLIGHT / VSHELL staging and C2 server"; port `8083`, path `/slt` in the operator's prompt | Zscaler, 2026-12-09, text and figure | reported |
 | Domain | `asdqwe.faoiai68[.]xyz` | "SNOWLIGHT / VSHELL staging and C2 server" | Zscaler, 2026-12-09 | reported |
@@ -104,7 +104,7 @@ Case E covers Cairn, CyberStrikeAI and ARTEX together; JPCERT/CC does not say wh
 belongs to which framework.
 
 | Type | Value | Dates (JST) | Source | Standing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | IPv4 | `31.59.92[.]155` | 10/4〜10/20 | JPCERT/CC, 2026-10-23 | reported |
 | IPv4 | `31.56.206[.]187` | 9/27〜10/20 | JPCERT/CC | reported |
 | IPv4 | `38.244.50[.]120` | none given | JPCERT/CC | reported |
@@ -129,7 +129,7 @@ NorForge prints none of them.
 ## 3. Commands and artefact patterns
 
 | Artefact | As published | Campaign | Source | Standing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Path traversal in an upload | "an upload endpoint with a filename parameter" tested "for path traversal" on "an open-source medical imaging AI application"; no request printed | Amazon | Amazon, 2026-11-20 | reported |
 | Python start-up file | "a Python reverse shell payload to sitecustomize.py", then "a training API endpoint to spawn a new Python process" | Amazon | Amazon, 2026-11-20 | reported |
 | Forged `__VIEWSTATE` | "Cairn subsequently forged a __VIEWSTATE payload against the server to obtain RCE" after leaking "the ASP.NET machine key"; no method, page or size printed | Zscaler | Zscaler, 2026-12-09 | reported; method and log inferred (`trace-back.md` 2.2.9) |
@@ -149,7 +149,7 @@ Zscaler places these in "the threat actor's development environment" and its "Wi
 Workspace" (Figure 2), not on a victim:
 
 | Tool | Hash | Source | Standing |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Shellcode Loader Pro Generator v1.9.1, a builder that "appears to be designed to create a DLL sideloading package" of `javaw.exe`, a malicious `jli.dll` and a payload `carpad.log`; the key takeaways call it "Shellcode Pro" | not published | Zscaler, 2026-12-09 | reported |
 | Mimikatz, modified with AI "to evade Windows Defender" | not published | Zscaler, 2026-12-09 | reported |
 
@@ -159,7 +159,7 @@ Execution Flow: DLL in ATT&CK 20.1; Zscaler reports none on a victim.
 ## 4. Vulnerabilities exploited
 
 | Identifier | Product | As published | Used by | Source | Standing |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | none printed | "an open-source medical imaging AI application" | a path traversal that "did not correspond to any assigned security advisory" at discovery; the maintainers later "released a fix and a GitHub Security Advisory" | Amazon campaign | Amazon, 2026-11-20 | reported |
 | none printed | Power BI Report Server | "a zero-day vulnerability ... which allowed the threat actor to leak the ASP.NET machine key"; Zscaler says nothing of a CVE, versions or a patch | Zscaler campaign | Zscaler, 2026-12-09 | reported |
 | CVE-2026-75650 | Magento (StyleSmuggler) | a "proof-of-concept lab for the StyleSmuggler (CVE-2026-75650) Magento report-poisoning-to-code-execution chain" seen in the AIA0001 tooling | AIA0001 | CSA, 2026-10-21, citing NorForge | reported |
@@ -266,7 +266,7 @@ code named.
 ## Not confirmed
 
 | Claim | Why |
-|---|---|
+| --- | --- |
 | Any example of a Cairn intent identifier on a victim | Wiz prints none; no other page prints one |
 | The Gambit Security values: `155.254.22[.]215` (staging, AI console), `209.126.4[.]170` (DNS exfiltration, mail, HTTP), `213.21.239[.]62` and `172.245.224[.]188` (C2), `172.245.89[.]137` (skimmer host); `medbooksource[.]com`, `traffic-analyzer[.]net`, `b8t[.]shop`, `cdn.netlfjs[.]com`, `x1opay[.]co`, `static-js[.]com`, `cdn.js-static[.]com`, `js-static[.]com`, `jsnetlify[.]com`, `netlifyjs[.]com`, `newssjs[.]com`; the scripts `sby.js`, `cts.js`, `vla.js`, `eut.js`, `l.js`, `bmws.js`, `nrt.js`, `tgo.js`, `pps.js`; the loader `new Function(atob(`; the table prefix `ZQ`; the shell `confirmation.php` | On Gambit's report alone, which is not read; the CSA page that cites it prints none of these values and says "Gambit’s report includes an IOC table". The form in which Gambit prints each value is not known, so each stands defanged here |
 | The NorForge values: `confirm.php` "in a hidden folder" (AIA0002), `move_uploaded_file`, `199.247.25[.]25`, `199.247.27[.]2`, AS56594, AS20473, AS200019 | On NorForge's report alone, which is not read; the CSA page prints none of them and calls the third cluster only "single-panel" |
@@ -279,7 +279,7 @@ code named.
 ## Sources
 
 | # | Source | Version or record | Read |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | `https://github.com/oritera/Cairn` | `8e7e0ea67552383851dfcabfba0c4e9c8d007878` | the files cited, in full |
 | 2 | `https://github.com/ThreatDefence/agentic-attack-detections` `iocs/indicators.csv` | `e442c326c34e39e79a8e9d7ac1d089be1b9694ac` | the lines naming Cairn |
 | 3 | The tool repositories and packages of `tools.md` | tags and commits there | the lines cited |

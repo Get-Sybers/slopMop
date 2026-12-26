@@ -326,7 +326,7 @@ dependencies, not direct ARTEX tools.
 ## Summary: slopMop coverage
 
 | Tool | In `tools.json` | In `tactics.json` |
-|---|---|---|
+| --- | --- | --- |
 | Nmap | yes (grey) | yes (`nmap` under Discovery) |
 | ffuf | yes (by its user agent) | yes (`ffuf` under Reconnaissance) |
 | nuclei | no | yes (`nuclei` under Reconnaissance) |
@@ -354,7 +354,7 @@ in scripts.
 ## Sources
 
 | Source | Type | Commit/line |
-|---|---|---|
+| --- | --- | --- |
 | BaaRai/ARTEX `Dockerfile.worker` | read in source | e9d4217 |
 | BaaRai/ARTEX `agent/worker.go:246-269` | read in source | e9d4217 |
 | BaaRai/ARTEX `agent/webfetch.go` | read in source | e9d4217 |

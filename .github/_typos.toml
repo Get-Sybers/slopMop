@@ -1,0 +1,15 @@
+# typos: https://github.com/crate-ci/typos, over the documentation.
+# Names only: a misspelling is corrected in the text, never allowed here.
+
+[default.extend-words]
+aks = "aks" # Azure Kubernetes Service
+autorize = "autorize" # an extension of Burp Suite
+ba = "ba" # BACnet, a protocol
+chage = "chage" # a command of Linux
+connec = "connec" # the short name of connectionStrings.config
+extrac = "extrac" # extrac32, a command of Windows
+gam = "gam" # a tool for Google Workspace
+mke = "mke" # mke2fs, a command of Linux
+ot = "ot" # operational technology
+pn = "pn" # -Pn, an option of nmap
+tru = "tru" # the Threat Response Unit of eSentire

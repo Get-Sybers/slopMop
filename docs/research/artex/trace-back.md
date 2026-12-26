@@ -13,7 +13,6 @@ observable state what the victim sees, what in ARTEX caused it, why it did it,
 whether the victim can see it, the condition and strength, and where it sits in
 the source.
 
-
 ## Part 1. How an action reaches a victim
 
 An operator types a goal in plain language. A goals agent decomposes it into goal
@@ -27,7 +26,7 @@ receives its number as `Intent id: <N>` in the first user message
 The chain from an intent to a request on the target:
 
 | Link | Source | Leaves something the victim sees |
-|---|---|---|
+| --- | --- | --- |
 | 1. Operator goal | `agent/goals.go` | No |
 | 2. Planner issues intents | `agent/planner.go` | No |
 | 3. Worker claims intent; run folder and session created | `agent/worker.go:111, 405` | No |
@@ -40,7 +39,7 @@ The chain from an intent to a request on the target:
 And back:
 
 | Link | Source | Leaves something the victim sees |
-|---|---|---|
+| --- | --- | --- |
 | 9. Response recorded in `traffic/_index/index.sqlite` and `_blobs/` | `traffic/traffic.go:44` | No |
 | 10. Worker writes `record_fact`, `report_finding`, or `insert_assets` | `agent/tools.go` | No (writes to ARTEX's database) |
 | 11. Planner reads new facts, issues next intents | `agent/planner.go` | No |
@@ -51,7 +50,6 @@ graph write-backs (step 10), and the search of recorded responses for credential
 (worker traffic-tools block; **read in source**, `agent/worker.go:335`:
 `body_contains` does full-text search for "passwords/keys/errors/internal
 addresses"). These exist only on the host that runs ARTEX.
-
 
 ## Part 2. What the victim sees, traced back
 
@@ -285,7 +283,7 @@ connection's metadata.
 `egress/egress.go:56-58` (**read in source**):
 
 | Profile | RPS | Burst | MaxPerHost | MaxGlobal | Jitter | MaxJitter |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `quiet` | 2 | 4 | 1 | 8 | 0.5 | 250 ms |
 | `balanced` | 5 | 10 | 2 | 16 | 0.2 | 250 ms |
 | `aggressive` | 20 | 40 | 4 | 32 | 0.1 | 250 ms |
@@ -425,7 +423,7 @@ folder `tasks/<task>/i<N>/`.
 agent prompt that can launch Bash (`agent/noise_profile.go:52`; **read in
 source**):
 
-```
+```text
 - nmap: -T2 --max-rate 2 --max-retries 2  [quiet]
 - nmap: -T3 --max-rate 5 --max-retries 2  [balanced]
 - nmap: -T4 --max-rate 20 --max-retries 1 [aggressive]
@@ -478,7 +476,7 @@ scanning and XSS testing at the noise-profile rate.
 flags for each (`agent/noise_profile.go:53-57`; **read in source**):
 
 | Tool | Quiet | Balanced | Aggressive |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | nuclei | `-rate-limit 2 -c 1` | `-rate-limit 5 -c 2` | `-rate-limit 20 -c 4` |
 | httpx | `-rl 2 -t 1` | `-rl 5 -t 2` | `-rl 20 -t 4` |
 | katana | `-rl 2 -c 1` | `-rl 5 -c 2` | `-rl 20 -c 4` |
@@ -486,6 +484,7 @@ flags for each (`agent/noise_profile.go:53-57`; **read in source**):
 | dalfox | `--rate-limit 2 --workers 1` | `--rate-limit 5 --workers 2` | `--rate-limit 20 --workers 4` |
 
 **Default user agents** (from the tools' own repositories):
+
 - ffuf: `Fuzz Faster U Fool v2.3.0` (**read in source**, `ffuf/ffuf`,
   `pkg/runner/simple.go:204`, v2.3.0 tag).
 - httpx: picks a random real browser user agent from the
@@ -693,7 +692,7 @@ index (`traffic/_index/index.sqlite`).
 The following user agents are fixed in code, each in the checkouts named:
 
 | User agent | Source | Standing |
-|---|---|---|
+| --- | --- | --- |
 | `artex-enrich/1.0` | 3 of 4 examined checkouts, `enrich/enrich.go` | **read in source** |
 | `norma/0.4` | `third_party/norma/tool/webfetch.go` | **read in source** |
 | `artex-selfupdate` | 3 of 4 examined checkouts, `selfupdate/github.go` | **read in source** |
@@ -864,7 +863,7 @@ with measured impact (`agent/worker.go:316`; **read in source**); a cloud
 enumeration or secret read feeds a fact or a finding's proof chain.
 
 | Observable | Cloud log | Published by | ATT&CK | Condition and strength |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Cross-tenant password spray, 151,000+ failures at 2,900/min | Entra ID `SigninLogs` | Microsoft Oct 21 (**reported**) | T1110.003 | Medium: volume and cadence are distinctive (**inferred**) |
 | 200+ sign-ins in under 4 min via 4 app credentials; UAs `azure-toolkit/1.0`, `Python-urllib/3.12` | Entra SPN sign-in logs | Microsoft Oct 21 (**reported**) | T1078.004 | Medium: mixed UAs and speed (**inferred**) |
 | Microsoft Graph enumeration (identity, group, role) | `GraphAPIAuditEvents` | Microsoft Oct 21 (**reported**) | T1087.004 | Weak to medium: enumeration is common (**inferred**) |
@@ -913,7 +912,7 @@ source**); `report_finding` requires a reproducible PoC
 (`agent/worker.go:316`; **read in source**).
 
 | Observable | Event source | Published by | Tie to ARTEX | Condition and strength |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `w3wp.exe` → `cmd.exe` → reconnaissance commands at 3-7 s cadence | Sysmon Event 1, EDR process events | eSentire (**reported**), GTIG (**reported**) | Cadence, labelled ARTEX panel at `179.43.140[.]215` with TLS CN `artex-panel` and `ARTEX-P5` stager markers (eSentire); no explicit ARTEX label in the unlabelled 211-command session (eSentire) | Medium: the cadence is distinctive but the commands are standard (**inferred**) |
 | `sqlservr.exe` → `cmd.exe` as `NT AUTHORITY\SYSTEM` with credential searches | Sysmon Event 1, Windows PowerShell Event 600 | Huntress (**reported**) | `zz` prefix pattern in SQL Agent job names; encoded PowerShell commands | Medium: the `zz` prefix is model-chosen and not stable across runs (**inferred**) |
 | Tomcat process → commands, payload download, 270+ commands in <1 hour | EDR process events | Huntress (**reported**) | Chinese-language labels in commands; `/tmp/zz*.jsp` files | Medium: volume and cadence are distinctive (**inferred**) |
@@ -987,7 +986,7 @@ These indicators appear on the ARTEX operator's own host, not on the
 victim. As Exaforce keeps them apart and ranks by strength:
 
 | Indicator | Strength | Source |
-|---|---|---|
+| --- | --- | --- |
 | Child process environment with `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `NODE_EXTRA_CA_CERTS` all pointing at `mitmproxy-ca-cert.pem`, plus proxy on port 8788 | Strong | `agent/worker.go` `proxyEnv` function (line 230; **read in source**); Exaforce |
 | A process named `artex` parenting `bash` and scanners | Strong | `cmd/artex/main.go`; Exaforce |
 | Paths: `data/traffic/_index/index.sqlite`, `data/traffic/_ca/`, `data/tasks/<n>/i<n>/`, `keys/jwt.key`, `keys/secret.key` | Strong | `records.md` sections 2, 7 (**read in source**) |
@@ -1007,7 +1006,7 @@ victim. As Exaforce keeps them apart and ranks by strength:
 ### Observables the reports print that no mechanism in the source explains
 
 | Observable | Why no source mechanism | Standing |
-|---|---|---|
+| --- | --- | --- |
 | User agents `artex-pentest/1.0`, `artex-readonly/1.0`, `artex-audit/1.0`, `artex-verify/1.0`, `artex-spawn/1`, `ARTEX-worker/1.0`, `artex-agent`, `artex-judge-r121`, `azure-toolkit/1.0` and all others in `indicators.md` section 2 | No code in any of the four examined checkouts sets these strings. The model generates them at run time | **reported** (incident reports); confirmed absent from source |
 | Account names with `ArtexProbe`, `artex-probe-*` file names, `zz` prefixes, Chinese-language labels in commands | Model choices, not framework constants. No prompt prescribes them | **reported** (GTIG, Huntress); confirmed absent from source |
 | The specific CloudWatch search terms (`?password ?AKIA`, `"s3://"`, `".xlsx"`) | No skill or prompt in the examined checkouts prescribes cloud log searching; these are planner or model decisions | **reported** (Datadog); confirmed absent from source |
@@ -1016,7 +1015,7 @@ victim. As Exaforce keeps them apart and ranks by strength:
 ### Mechanisms in the source that no report has shown on a victim
 
 | Mechanism | Where in source | Why unreported |
-|---|---|---|
+| --- | --- | --- |
 | The global egress proxy (`README.md`, settings) changing the source address of all target traffic | `README.md` (**read in source**) | No report names a case where it was used; it is optional |
 | The `edr-bypass-re` skill's EDR hook survey and implant generation (ATT&CK: T1055, T1620, T1134.004, T1106, T1562.001, T1562.006) | `skills/edr-bypass-re/SKILL.md` (**read in source**) | The skill needs a Windows lab VM and tools the image does not include; no report shows it used in the wild |
 | The `scopesentry` skill's MCP integration | `skills/scopesentry/SKILL.md` (**read in source**) | Requires a deployed ScopeSentry instance; no report shows it used |
@@ -1108,11 +1107,10 @@ Checked against the data tables and parsers at the current commit.
   its design (`AGENTS.md`, rule 5), and `activities.json` names a few event
   names only (**read in source**; see `indicators.md` section 5).
 
-
 ## Not confirmed
 
 | Claim | Why |
-|---|---|
+| --- | --- |
 | Whether `ARTEX_TARGET_USER_AGENT` has been used in any reported incident | No report mentions it |
 | Whether the global egress proxy has been observed changing the source address in any reported incident | No report names such a case |
 | `ReconProbe/1.0` user agent attribution to ARTEX | Not found in either Wiz page read in full; see `indicators.md` |
@@ -1120,11 +1118,10 @@ Checked against the data tables and parsers at the current commit.
 | bbot default user agent | Not confirmed from the bbot repository source |
 | BaaRai norma WebFetch UA | BaaRai imports norma v0.4.14 as a module dependency; the WebFetch UA in that version is not visible in the checkout |
 
-
 ## Sources
 
 | # | Source | Kind | Read in full |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | BaaRai/ARTEX at e9d4217 | Repository | Yes (read as data) |
 | 2 | panda0x123/artex-ymh at 48adc7f | Repository | Yes (read as data) |
 | 3 | icebergn2026/artex-ld at f89a374 | Repository | Yes (read as data) |

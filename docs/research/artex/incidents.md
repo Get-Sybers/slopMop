@@ -23,7 +23,7 @@ date from at least September 2026.
 ### Attack chain
 
 | Stage | Observed behaviour | Artefact / indicator | Log source | ATT&CK |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Credential access | Cross-tenant password spray from 144.172.64[.]99, 10--14 Oct | 151,000+ `SignInLogs` failures | Entra ID `SigninLogs` | T1110.003 |
 | Supply-chain compromise | Compromise of ConnectWise multi-tenant OAuth app credentials | App IDs: `506e08f9-6e9a-4da4-942b-a099a03644ae`, `24205314-2b89-4e07-a2a4-579e898a5640`, `0de14c77-b9b0-4137-9360-34878a929827` | Entra ID `EntraIdSpnSignInEvents` | T1195, T1199 |
 | Initial access | ARTEX-accelerated sign-ins: 200+ in under 4 minutes using 4 app credentials | User agents: `azure-toolkit/1.0`, `Python-urllib/3.12`, `python-requests/2.31.0`, `python-requests/2.34.2`, `curl/7.88.1` | Entra SPN sign-in logs (`EntraIdSpnSignInEvents`), Graph activity logs (`GraphAPIAuditEvents`) | T1078.004 |
@@ -80,7 +80,7 @@ Picus citing CrowdStrike).
 ### Attack chain (from secondary summaries)
 
 | Stage | Observed behaviour | ATT&CK |
-|---|---|---|
+| --- | --- | --- |
 | Operator input | About 200 short Chinese-language prompts carrying target lists, credentials, exploit code and guidance | -- |
 | Reconnaissance | Automated scanning and web crawling by ARTEX worker agents | T1595 |
 | Initial access | Exploitation of web applications, credential re-use from leaked secrets | T1190, T1078 |
@@ -121,7 +121,7 @@ organisations, approximately 80% in banking, payments and crypto, activity from 
 ### Attack chain
 
 | Stage | Observed behaviour | Artefact / indicator | Log source | ATT&CK |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Initial access | Exploitation of anonymous file upload and SSRF flaws | Web application logs | Web server logs | T1190 |
 | Execution | SQL injection: time-delay blind SQLi with `WAITFOR DELAY`; `IS_SRVROLEMEMBER` checks; `xp_cmdshell`, MySQL `sys_exec`/`sys_eval` for command execution | SQL injection payloads in web logs | IIS / application logs | T1190, T1059 |
 | Lateral movement | SQL Server linked-server pivoting | Linked-server queries | Database audit logs | T1021 |
@@ -132,7 +132,7 @@ organisations, approximately 80% in banking, payments and crypto, activity from 
 **IP indicators (from Microsoft, 6 November 2026):**
 
 | IP | Role | First seen | Status |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `199.19.95[.]66` | WISP C2 node | 2 Nov 2026 | Active as of 6 Nov |
 | `199.19.95[.]67` | WISP C2 node | 2 Nov 2026 | Active as of 6 Nov |
 | `199.19.95[.]68` | WISP C2 node | 2 Nov 2026 | Active as of 6 Nov |
@@ -187,7 +187,7 @@ indicators. No specific victim organisations are named. The Sophos page itself w
 ### Attack chain
 
 | Stage | Observed behaviour | Artefact / indicator | Log source | ATT&CK |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Reconnaissance | Anonymous S3 reads: `GetObject`, `ListObjects` targeting front-end manifests and runtime configs | `userIdentity.type: AWSAccount`, `accountId: anonymous` | CloudTrail | T1530 |
 | Reconnaissance | Storage-probe placeholder keys: `/zzz-nonexistent-xyz123`, `zzz_nonexistent_abc.txt`, `Notexist-xyz` | Placeholder object names before fuzzing bursts | CloudTrail S3 data events | T1580 |
 | Credential access (Path A) | Compromised long-term IAM key; `FilterLogEvents` with `limit: 1000` on every call | Search terms: `"s3://" \|\| "presigned" \|\| ".pdf" \|\| ".xlsx"`, `?mongo ?172. ?10. ?password ?AKIA`, `?Error ?❌ ?⚠` | CloudTrail `FilterLogEvents` | T1552 |
@@ -210,7 +210,7 @@ indicators. No specific victim organisations are named. The Sophos page itself w
 **IP indicators (from Datadog):**
 
 | IP | Provider |
-|---|---|
+| --- | --- |
 | `169.128.55.214` | Caelus Technology LLC |
 | `154.64.252.77` | NetLab Global |
 | `154.36.136.197` | NetLab Global |
@@ -224,7 +224,7 @@ indicators. No specific victim organisations are named. The Sophos page itself w
 
 **Cognito `PreSignUp` error strings (verbatim):**
 
-```
+```text
 PreSignUp failed with error Invalid tenant domain: api[.]github[.]com.
 PreSignUp failed with error Invalid tenant domain: example[.]com
 PreSignUp failed with error tenantId does not match tenant domain.
@@ -293,7 +293,7 @@ attribution beyond "cybercriminal operators"; the counts of live panels vary acr
 ### Attack chain (from the Bitrise report)
 
 | Stage | Observed behaviour | Timing (UTC) | Artefact / indicator | ATT&CK |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Reconnaissance | 36,698 requests to 20+ hostnames from `95.40.73[.]129` (AWS, HK); five throw-away accounts; SSRF confirmed against an internal URL-fetching service (`/_i6084_probe_missing` canary) | 25 Oct 01:43 -- 27 Oct 16:10 | UAs `pentest-probe-i5938/1.0` (12,813 req), `curl/7.88.1`, `authorized-pentest/bitrise-readonly`, `Fuzz Faster U Fool v2.3.0`; `norma/0.4` (8 req) | T1595 |
 | Noise | 11 probe-named sign-ups from `185.197.251[.]16` (Contabo, DE), including `pqprobe386873`, `probe387344` and 9 `pqp<digits>` accounts (never confirmed) | 30 Oct 19:01 -- 21:09 | Usernames match `^(pqprobe\|pqp\|probe)\d{6,10}$` | T1078 |
 | Reconnaissance | Returned from `118.100.234[.]120` (TM Technology, KL); 48,084 requests in ~6 hours on 12 Nov; ffuf fuzzing; tested IDOR on signing-file API (every cross-tenant request refused) | 10 Nov 10:30 -- 12 Nov 19:08 | App name `idor-probe-812`; `norma/0.4` (5 req); tested hostname `zzq-random-nonexist-9182` | T1595 |
@@ -318,7 +318,7 @@ attribution beyond "cybercriminal operators"; the counts of live panels vary acr
 **Source addresses (from the Bitrise report):**
 
 | IP | Network | Role | Confidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `95.40.73[.]129` | AWS, AS16509, HK | Discovery and tests (36,698 requests) | High |
 | `185.197.251[.]16` | Contabo, DE | Noise generation (11 probe sign-ups) | Low |
 | `60.173.247.xxx` | China Telecom, AS4134 | Possibly related (7 sign-ups in 32 s) | Low |
@@ -421,7 +421,7 @@ with C2 at `179.43.175[.]22` (reported, eSentire). A second FleetAgent V8 hash i
 table).
 
 | Time (UTC) | Activity |
-|---|---|
+| --- | --- |
 | 04:07:09 | Inbound connection from `179.43.140[.]215` to port 80 |
 | 04:09:02 | Exploit check: `"cmd" /c (hostname & whoami) > %TEMP%\o 2> %TEMP%\e & echo NEMESIIS-END>>%TEMP%\o` |
 | 04:09:46 | Hidden encoded PowerShell stager |
@@ -441,7 +441,7 @@ that "the pace of the command execution and adaptation to the target environment
 suggests an AOF or human attacker using an LLM to guide them" (reported, eSentire).
 
 | Time (UTC) | Activity |
-|---|---|
+| --- | --- |
 | 13:22:23 | First command: `"cmd" /c hostname 2>&1` |
 | 13:26:47 | Host, web root and antivirus discovery (`systeminfo`, `dir`, `Get-CimInstance AntiVirusProduct`) |
 | 13:27:46 | Queries the administrators group under the host's local-language name, 59 s after `systeminfo` showed a non-English system |
@@ -509,7 +509,7 @@ live. The CloudTrail `userAgent` field recorded two previously unpublished ARTEX
 Microsoft names six groups that have used ARTEX:
 
 | Group | Nexus | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Storm-0940 | China | ConnectWise supply-chain compromise (section 1); earliest activity Sep 2026 |
 | Storm-3358 | Cambodia (financially motivated) | Financial-sector attacks (section 3); Cambodia-based, SE Asian financial organisations (Microsoft Nov 6) |
 | Onyx Sleet (Andariel) | North Korea | ARTEX adoption since late Oct 2026; rated "accelerating" stage of AI adoption (Microsoft Oct 29) |
@@ -578,7 +578,7 @@ from Azure Key Vault in about five minutes (reported).
 ### Post-credential actions
 
 | Stage | Observed behaviour | Log source | ATT&CK |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Initial access | Leaked or stolen application credentials used from `199.19.77[.]84` and `199.19.77[.]18` across dozens of apps and multiple tenants (from 28 Oct 2026) | `EntraIdSpnSignInEvents` | T1078.004 |
 | Discovery | Enumeration of subscriptions, resource groups, permissions, AI model deployments, service configs | `CloudAuditEvents` | T1580 |
 | Credential access | Storage account keys, App Service settings, connection strings, publishing credentials, AKS user creds, AI/ML connections | ARM activity | T1552 |
@@ -598,7 +598,7 @@ retry with a supported version returned HTTP 200.
 **IP indicators (from Microsoft, 5 November 2026):**
 
 | IP | Role |
-|---|---|
+| --- | --- |
 | `199.19.77[.]84` | Primary SPN sign-ins and ARM activity |
 | `199.19.77[.]18` | Sign-ins; also a Tor exit node |
 | `65.87.223[.]26` | Exploitation attempts with shell commands in a user agent; App Service auth token attempts |
@@ -634,7 +634,7 @@ extortion groups and suspected espionage operators.
 ### Discovery on victim hosts
 
 | Technique | Detail | ATT&CK |
-|---|---|---|
+| --- | --- | --- |
 | Cloud permission mapping | Mapping effective permissions of Azure SAS tokens, service principals, Kudu credentials and storage account keys | T1580 |
 | AWS permission testing | `DryRun` flags and placeholder IDs against EC2, EBS and snapshot APIs | T1580 |
 | Web-directory fuzzing | 500+ requests fuzzing file names and extensions, keyed on HTTP `200` vs `403` | T1595.003 |
@@ -645,7 +645,7 @@ extortion groups and suspected espionage operators.
 ### Persistence and staging on victim hosts
 
 | Technique | Detail | ATT&CK |
-|---|---|---|
+| --- | --- | --- |
 | MySQL log poisoning | Redirected `general_log_file` and `general_log` to write `.jsp` files to publicly accessible web paths; a detection point for changes to MySQL logging settings and new `.jsp` files outside expected application directories | T1505.003 |
 | Web shells with incrementing names | `cl1217.jsp`, `f1219a.jsp`, `z1219.jsp` -- ephemeral, somewhat-incremental file names; each ran a different command while the agent fixed errors; a noisy SQL-to-webshell sequence generated 240 log events, with errors likely caused by sub-agents overwriting one another | T1505.003 |
 | Probe files | `artex-probe-*` where `*` is a five-digit, somewhat-incremental number; similar numeric markers in dropped file names, created account names, passwords and email subjects | -- |
@@ -656,7 +656,7 @@ extortion groups and suspected espionage operators.
 ### Credential access on victim hosts
 
 | Technique | Detail | ATT&CK |
-|---|---|---|
+| --- | --- | --- |
 | Kerberoasting | Service-ticket harvesting across compromised domains | T1558.003 |
 | DCSync | After an offline cracking pause: stole the domain `krbtgt` key, cloud AD-sync credentials and DC machine hashes | T1003.006 |
 | SQL injection | Database credential dumps | T1190 |
@@ -665,7 +665,7 @@ extortion groups and suspected espionage operators.
 ### Exfiltration
 
 | Technique | Detail | ATT&CK |
-|---|---|---|
+| --- | --- | --- |
 | C2 via webhook.site | Native `curl` pulled dynamically generated PowerShell and batch scripts and posted results back across **491 rotating `webhook.site` URLs** on a Windows DB server | T1102.002 |
 | Mass data access | Roughly 400 KB of query results across about 20 SQL queries, plus mass blob reads | T1530 |
 | Notification abuse | Used an application's notification system to send test emails to over 1,300 internal users, then narrowed to single-recipient tests | T1114.001 |
@@ -691,7 +691,7 @@ Cmd Launching Curl, AWS Cloud Accounts Getcalleridentity (reported).
 ## 13. Government advisories
 
 | Agency | Date | Reference | Language | Key content |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | FBI | 13 Nov 2026 | FLASH-20261113-001 (TLP:CLEAR) | English | ARTEX in use since at least August 2026; under-three-hour privilege escalation; entry points: weak/hardcoded credentials, missing API auth, SSRF, anonymous file upload, unsigned SAML assertions |
 | FBI | 5 Dec 2026 | I-120526-PSA | English | 102 addresses; UA `artex-auth-pentest`; scripted browser sign-in tests, hijacked service accounts, hidden prompts aimed at a victim's AI tools; LLM provider endpoints to watch: `api.deepseek.com`, `open.bigmodel.cn`, `api.x.ai`, `api.anthropic.com` |
 | CISA + CCCS | 30 Nov 2026 | Joint alert on agentic offensive frameworks | English | Names ARTEX, Cairn, PentAGI, HexStrike, CyberStrikeAI as examples; incidents across federal civilian agencies, SLTT, and critical infrastructure since November 2026 |
@@ -745,7 +745,7 @@ root RCE through the login endpoint:
 **Hashes (from `darkfibr/artex-forensics`):**
 
 | Artefact | SHA-256 |
-|---|---|
+| --- | --- |
 | `/app/artex` binary | `d5070f52262effe216b840711343bff8f2787f39208d887d8dfd9c673f8d1573` |
 | Payload layer | `009e2bdd6548886a363ee06d17331c7209741273d886f1bb818bceeb416f1654` |
 | Image index | `ce85d8369ccc1a85423f1f75d2f3afaa2fab759e580da37a6891af2f7392745e` |
@@ -759,7 +759,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 ## 15. Community detection repositories
 
 | Repository | Content | Last updated |
-|---|---|---|
+| --- | --- | --- |
 | `ThreatDefence/agentic-attack-detections` | 16 Sigma + 4 YARA rules for ARTEX; covers ARTEX, Cairn, PentAGI and others; KQL, Sigma, Suricata, Zeek, Splunk, STIX 2.1 | 12 Dec 2026 |
 | `unixfreaxjp/malwaremustdie` (`etc/artex-stix-osquery-sigma-kql-snort-suricata-yara`) | 5 YARA rules, Sigma, 106 Snort 3 rules | 14 Nov 2026 |
 | `BLuef0x27/artex-detection-kit` | Sigma, KQL, SPL, Suricata, ModSecurity, AWS canaries | Late 2026 |
@@ -773,7 +773,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 ## 16. Consolidated table: stage, behaviour, artefact, evidence source, ATT&CK, reports
 
 | Stage | Observed behaviour | Exact artefact as published | Log / file | ATT&CK | Reports |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Recon | Enrichment probing (short GET, reads page title) | UA `artex-enrich/*` | Web server, AGW logs | T1594 | Microsoft Nov 25 |
 | Recon | Web-fetch requests from norma SDK | UA `norma/*` | Web server logs | T1594 | Microsoft Nov 25 |
 | Recon | Scanner UAs with ARTEX labels | `artex-pentest/1.0`, `artex-readonly/1.0`, `artex-audit/1.0`, `artex-verify/1.0`, `artex-spawn/1`, `ARTEX-worker/1.0`, `artex-i21861-canary`, `Mozilla/5.0 ARTeX`, `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ARTeX-authorized-pentest`, `Mozilla/5.0 (X11; Linux x86_64) artex-verify/1.0` | Web server logs, CloudTrail | T1595 | Datadog, SentinelOne |
@@ -816,7 +816,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 ## Sources
 
 | # | Publisher | Date | URL | Language | Read in full |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | Microsoft | 21 Oct 2026 | `https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/` | English | Yes |
 | 2 | Microsoft | 25 Nov 2026 | `https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/` | English | Yes |
 | 3 | Datadog Security Labs | 9 Nov 2026 | `https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/` | English | Yes |
@@ -855,7 +855,7 @@ A YARA rule (`artex_backdoor.yar`) detects the injected `verifyCaptcha` symbol.
 The following claims rest on sources whose primary pages were not read:
 
 | Claim | Source | Why not confirmed |
-|---|---|---|
+| --- | --- | --- |
 | VAPOR PANDA: 290 organisations in 60 countries; 9 confirmed post-exploitation; under $3,000 cost; DeepSeek as primary LLM | CrowdStrike | Host refused |
 | Sophos exposed-server IP `85.202.161[.]25` | Sophos | Sophos page not read (empty replies HTTP/1.1 and HTTP/2 stream errors; tried both protocols 16 Dec 2026); IP not found in any search result for the Sophos report; search summaries name a second operator host at `45.249.89[.]172` instead |
 | Sophos: 39 subdomains mapped in one engagement | Secondary aggregators | Not found in search summaries of the Sophos report |

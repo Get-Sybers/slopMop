@@ -9,7 +9,6 @@ full.
 
 Sources are listed in the table at the end.
 
-
 ## 1. What is read and from where
 
 An ASP.NET machine key consists of a **validation key** and a **decryption key**. These
@@ -45,7 +44,7 @@ sections containing machineKey (reported, Huntress; reported, CSA).
 When no explicit machineKey is configured, ASP.NET generates keys automatically and
 stores them in the Windows registry under:
 
-```
+```text
 HKLM\SOFTWARE\Microsoft\ASP.NET\4.0.30319.0\AutoGenKeys\<APP_POOL_SID>
 ```
 
@@ -54,7 +53,7 @@ InfoSec).
 
 Attackers read it with:
 
-```
+```text
 reg query "HKLM\SOFTWARE\Microsoft\ASP.NET\4.0.30319.0\AutoGenKeys\<SID>"
 ```
 
@@ -72,7 +71,6 @@ No published source in the material read describes specific .NET reflection call
 (such as `System.Web.Security.MachineKeySection`) used to read keys programmatically
 at runtime. This is a gap in the available reporting.
 
-
 ## 2. How the keys are used afterwards
 
 An attacker holding a server's validation key and decryption key can:
@@ -88,13 +86,12 @@ The forged ViewState contains a serialised .NET object (using
 is the classic ViewState deserialisation attack, documented independently of NemesIIS,
 but the stolen keys make it possible on a server that was previously secure.
 
-
 ## 3. Which logs show it
 
 ### 3.1 Machine-key discovery
 
 | Evidence | Log / field | Standing |
-|---|---|---|
+| --- | --- | --- |
 | `reg query` of `AutoGenKeys` by `w3wp.exe` | Sysmon Event 1 (command line); Security Event 4688 | reported, Recon InfoSec |
 | `appcmd list config /section:system.web/machineKey` | Sysmon Event 1; Security Event 4688 | reported, Guardz |
 | `findstr /s machineKey *.config` | Sysmon Event 1; Security Event 4688 | reported, Rapid7 |
@@ -106,7 +103,7 @@ line containing `AutoGenKeys` (reported, Recon InfoSec).
 ### 3.2 Forged ViewState being accepted or rejected
 
 | Evidence | Log / field | Standing |
-|---|---|---|
+| --- | --- | --- |
 | ViewState validation failure | Application Event ID 1316 | reported, CSA; reported, Huntress |
 | ASP.NET event code 4009 (paired with 1316) | Application log | not confirmed (cited by Field Effect, whose page was not read) |
 
@@ -121,9 +118,8 @@ CSA).
 ### 3.3 Key exfiltration
 
 | Evidence | Log / field | Standing |
-|---|---|---|
+| --- | --- | --- |
 | Outbound HTTP requests from `w3wp.exe` child processes carrying key material | Network logs; proxy logs; Sysmon Event 3 | reported, Guardz |
-
 
 ## 4. What the vendors prescribe
 
@@ -198,7 +194,6 @@ observations came from these hosts (reported, Huntress).
 before IIS was patched were compromised again within 5 to 15 minutes, sometimes several
 times in a row (reported, Huntress; reported, CSA).
 
-
 ## Not confirmed
 
 - Application Event ID 4009 paired with 1316: reported by Field Effect, whose page
@@ -208,14 +203,13 @@ times in a row (reported, Huntress; reported, CSA).
 - cloud-secure.ai "rotate before patching" procedure: page not read (host refused).
 - ThreatDefence hunting query for Event 1316: page not read (host refused).
 
-
 ## Sources
 
 | Short name | Publisher | Read in full | URL |
-|---|---|---|---|
-| Microsoft | Microsoft Threat Intelligence | Yes (2 blog posts, 2026-12-11) | https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/ |
-| Sophos | Sophos X-Ops | Yes | https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys |
-| Huntress | Huntress | Yes | https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet |
-| eSentire | eSentire TRU | Yes | https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity |
-| CSA | Cloud Security Alliance | Yes (2026-12-14) | https://labs.cloudsecurityalliance.org/research/csa-research-note-nemesiis-machine-key-persistence-20261214/ |
-| OffSeq | OffSeq (GitHub) | Yes (README) | https://github.com/offseq/nemesiis-check |
+| --- | --- | --- | --- |
+| Microsoft | Microsoft Threat Intelligence | Yes (2 blog posts, 2026-12-11) | <https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/> |
+| Sophos | Sophos X-Ops | Yes | <https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys> |
+| Huntress | Huntress | Yes | <https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet> |
+| eSentire | eSentire TRU | Yes | <https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity> |
+| CSA | Cloud Security Alliance | Yes (2026-12-14) | <https://labs.cloudsecurityalliance.org/research/csa-research-note-nemesiis-machine-key-persistence-20261214/> |
+| OffSeq | OffSeq (GitHub) | Yes (README) | <https://github.com/offseq/nemesiis-check> |

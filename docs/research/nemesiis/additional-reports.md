@@ -7,7 +7,6 @@ document first. The existing `campaign.md` records the Huntress NemesIIS exploit
 post, the Sophos, eSentire, Infrawatch, CSA, Bitdefender, Vectra, Picus, Rapid7, Arctic
 Wolf and Elastic reports in full.
 
-
 ## 1. Huntress: "ARTEX Intrusions: Noisy Signs Defenders Can Spot"
 
 **Publisher:** Huntress.
@@ -79,16 +78,14 @@ intent IDs, `artx` file names, Chinese labels, nonsensical echo commands) are re
 to identifying ARTEX-driven post-exploitation on NemesIIS-compromised hosts, and are
 recorded in full in the ARTEX `additional-reports.md`.
 
-
 ## Not confirmed
 
 No claim in this file rests on a source that was not read.
 
-
 ## Sources
 
 | # | Publisher | Date | URL | Read in full |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Huntress | 2026-12-07 | `https://www.huntress.com/blog/detecting-artex-intrusions` | Yes (no NemesIIS-specific content) |
 | 2 | Huntress | 2026-10-26 | `https://www.huntress.com/blog/connectwise-attack-ai` | Yes (pre-NemesIIS; ConnectWise only) |
 | 3 | GTIG / Mandiant | 2026-11-16 | `https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold` | Yes (no NemesIIS content) |

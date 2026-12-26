@@ -6,7 +6,6 @@ what action in the framework produced each artefact. Read from the repository
 at commit `2436796`; no publisher reports Decepticon in an intrusion, so
 every entry is built from the source alone.
 
-
 ## 1. The machine from the attacker's side
 
 ### 1.1 Engagement and planning
@@ -91,7 +90,6 @@ generates a default profile with operator `decepticon`, password
 `decepticon-havoc-c2`, listener `decepticon-https` on HTTPS port 443,
 and teamserver on port 40056
 (**read in source**: `containers/c2-havoc-entrypoint.sh:7-37`).
-
 
 ## 2. What the victim sees
 
@@ -311,7 +309,6 @@ No publisher reports Decepticon in an intrusion. Every entry below is
 | **Technique** | `T1580` Cloud Infrastructure Discovery; `T1087.004` Account Discovery: Cloud Account, Discovery. |
 | **In the framework's own folder** | Results feed the exploration graph via the knowledge-graph tools. |
 
-
 ## 3. The host that runs the framework
 
 These artefacts are on the operator's own machine or inside the Docker
@@ -351,7 +348,6 @@ used against a victim.
 | `User-Agent: Decepticon/1.0` on LiteLLM to Vercel AI Gateway | LiteLLM container (egress) | `config/litellm.yaml:622` |
 | `User-Agent: codex_cli_rs/0.0.0 (Unknown 0; unknown) unknown` on LiteLLM to chatgpt.com | LiteLLM container (egress) | `config/codex_chatgpt_handler.py:54` |
 
-
 ## 4. What cannot be traced back
 
 | Item | Reason |
@@ -362,7 +358,6 @@ used against a victim.
 | A mechanism in the source that no report shows on a victim | No publisher reports Decepticon in an intrusion, so no comparison between source mechanisms and published victim-side observations is possible. |
 | Whether Obscura (the browser provider built from `h4ckf0r0day/obscura` at commit `3bae609`) sends a distinctive user agent or TLS fingerprint | The binary is built from a pinned commit but its user-agent string and TLS characteristics were not read in the source. |
 | Exact Sliver listener profiles and implant configurations | The repository ships no Sliver profile file; the server uses compiled-in defaults whose network signatures are documented in Sliver's own project, not in Decepticon. |
-
 
 ## Not confirmed
 
@@ -378,7 +373,6 @@ used against a victim.
 - The content of specialist method skills loaded from Skillogy at runtime.
 - CVE-2026-61732 details (CVSS 10.0, fix in `decepticon-core` 1.1.17,
   CWE-74): NVD and GHSA-g5f9-3xfg-p9mf not read in full.
-
 
 ## Sources
 

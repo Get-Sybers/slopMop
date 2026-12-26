@@ -1,7 +1,7 @@
 # Conformance
 
 One sentence governs the rest: **a change is ready when `make conform` is green, and CI runs the
-same command.**
+same checks.**
 
 ## 1. The gate
 
@@ -9,7 +9,7 @@ same command.**
 
 | Target | Runs | Catches |
 | --- | --- | --- |
-| `fmt-check` | `gofmt -l` from the module's toolchain; `golangci-lint fmt --diff` | unformatted code, mis-grouped imports |
+| `fmt-check` | `gofmt -l` from the module's toolchain; `golangci-lint fmt --diff` | unformatted code, wrongly grouped imports |
 | `vet` | `go vet -tags integration ./...` | suspicious constructs, including the integration test |
 | `build` | `go build -o bin/slopmop ./cmd/slopmop` | a broken build |
 | `test` | `go test -count=1 -shuffle=on -cover ./...` | failing or order-dependent tests |
@@ -34,7 +34,7 @@ The build runs with `CGO_ENABLED=0` and `GOWORK=off`.
 | `generate` | runs `go generate ./...` |
 | `golden-update` | rewrites the golden files of every package whose tests use `internal/golden` |
 | `tools` | builds the pinned golangci-lint into `.cache/bin` |
-| `vuln` | runs govulncheck at its latest version; it needs the network and is a CI job of its own |
+| `vuln` | runs govulncheck at its latest version; it needs the network, and CI runs it in the job `go` |
 | `upgrade` | raises the Go directive and every dependency, then runs the gate |
 | `clean` | removes `bin` and `.cache` |
 
@@ -43,7 +43,7 @@ The build runs with `CGO_ENABLED=0` and `GOWORK=off`.
 `scripts/structlint.sh` checks what a compiler and golangci-lint do not.
 
 - The module path is `github.com/get-sybers/<lower-case repo>` and the `go` directive has a patch component.
-- A `replace` carries a reason and never names a sibling module. No assertion library is required.
+- A `replace` carries a reason and never names a sibling module. No assertion library is required directly.
 - `package main` lives only under `cmd/<name>/`; `cmd/<name>/main.go` declares only `main` and `run` in at most 60 lines.
 - No function is named `Get...` or `get...`.
 - No two files are byte-identical. Every JSON data file under `internal/` or `cmd/` is embedded by its package.
@@ -97,6 +97,7 @@ reads one of them only when it is named: `scripts/researchlint.sh . artex`.
 | Dependencies | `go.mod` and `go.sum` |
 | golangci-lint and the hooks | the `rev` of each entry in `.pre-commit-config.yaml` |
 | GitHub Actions | the commit SHA and version comment on each `uses:` line |
+| BalrogsGate | the release tag on each of its `uses:` lines in `ci.yml` and `update.yml` |
 | Version ceilings | `upgrade.limits` |
 
 `scripts/tools.sh` reads the golangci-lint version from `.pre-commit-config.yaml` and builds it with
@@ -105,20 +106,23 @@ rebuilds when either version changes.
 
 ## 6. CI
 
-`.github/workflows/ci.yml` runs on pull requests, on pushes to `main`, weekly and on demand, with
-read-only permissions.
+`.github/workflows/ci.yml` calls the reusable workflows of
+[BalrogsGate](https://github.com/Get-Sybers/BalrogsGate) at one release. It runs on pull requests, on
+pushes to `main`, weekly and on demand, with read-only permissions.
 
 | Job | Runs |
 | --- | --- |
-| `conform` | `make conform` |
-| `vuln` | `make vuln` |
-| `platform` | on Windows and macOS: `go test -count=1 -shuffle=on ./...`, then the integration test, which builds the binary and drives it through `os/exec` |
-| `all_green` | fails when any job failed or was cancelled; the one status check a branch rule requires |
+| `changes` | decides from the changed files whether the job `go` is needed; a change of documentation alone needs none |
+| `lint` | the hooks of `.pre-commit-config.yaml`, among them the structural lint, the research lint and the tests of both; gitleaks over the whole history; the share of comments in the code; the files a repository has to have; the title of the pull request |
+| `docs` | markdownlint, the links and anchors inside the repository, and the spelling of the documentation |
+| `go` | on Linux: the structure of the module, `gofmt`, `go vet`, `go mod tidy -diff`, golangci-lint and govulncheck. On Linux for amd64 and arm64, on Windows and on macOS: the build and the tests, both once more with the tag `integration`, which builds the binary and drives it through `os/exec`, the build for windows/arm64 and darwin/amd64, and `go generate` |
+| `verdict` | holds every job to what `changes` asked of it |
+| `all_green` | passes on that verdict; the one status check a branch rule requires |
 
-`conform` runs on Linux. `platform` runs no lint: it shows that the tests pass and the binary runs
-on the other two operating systems.
-
-Dependabot raises the GitHub Actions and Go module pins weekly, seven days after a release.
+`.github/workflows/update.yml` runs weekly. It moves the revisions in `.pre-commit-config.yaml` to the
+newest release that is seven days old, and the `go` directive to the newest Go or to its ceiling in
+`upgrade.limits`, in one pull request. Dependabot raises the Go modules, the GitHub Actions and the
+release of BalrogsGate weekly, seven days after a release.
 
 ## 7. Upgrade
 

@@ -11,7 +11,6 @@ No vendor or government publisher names Decepticon in a real intrusion. Two
 community detection repositories cover it from its source code, and one CVE
 (CVE-2026-61732) describes a prompt-injection flaw in the framework itself.
 
-
 ## Reports and surveys read
 
 ### CISA: "Defending Against Malicious Use of Agentic Offensive Frameworks"
@@ -139,7 +138,6 @@ community detection repositories cover it from its source code, and one CVE
   marks which ones attackers ran in real operations (**not confirmed**). Whether
   it lists Decepticon is unknown.
 
-
 ## Consolidated finding
 
 No publisher — CISA, GTIG, Elastic, Wiz, Huntress, Unit 42, CSA, Dragos,
@@ -152,7 +150,6 @@ CyberStrikeAI, Strix, Shannon, RedAmon (Elastic), Hermes Agent (Unit 42),
 Agent Zero and ZeroHollow (GTIG) among others. Decepticon is absent from
 all of them.
 
-
 ## Published behaviour on a target
 
 No vendor or CERT publishes what Decepticon does on a target host. The only
@@ -160,7 +157,7 @@ published accounts of its target-side behaviour come from two community
 detection repositories that read the source code statically.
 
 | Stage | Observed or documented behaviour | Exact artefact as published | Log or file | ATT&CK technique | Publisher |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Reconnaissance | Web fetch with Korean `Accept-Language` header and impersonated browser UA | `Accept-Language: ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7` | web / WAF / reverse-proxy logs | T1595 Active Scanning | ThreatDefence (source-code review at `6b15092d`) |
 | Reconnaissance | Platform probe with English `Accept-Language` | `Accept-Language: en-US,en;q=0.9,ko;q=0.8` | web / WAF logs | T1595 Active Scanning | ThreatDefence (source-code review at `6b15092d`) |
 | Reconnaissance | Passive subdomain discovery via crt.sh | `GET https://crt.sh/?q=%.<root>&output=json` with `User-Agent: decepticon-roe/1` | egress proxy logs (operator side) | T1596.002 Search Open Technical Databases: DNS/Passive DNS | d3c3p710n (source-code review at `57e6788cc1`) |
@@ -171,7 +168,6 @@ detection repositories that read the source code statically.
 
 Every row is **read in source** by the detection-repository authors from the
 Decepticon codebase, not observed in an intrusion.
-
 
 ## Published detections
 
@@ -213,7 +209,6 @@ Decepticon codebase, not observed in an intrusion.
 - No artefact for Decepticon. The exchange holds `NemesIISExposure` for
   ARTEX/NemesIIS.
 
-
 ## CVE-2026-61732
 
 - **Publisher:** NVD / GitLab Advisory Database. **Date:** 2026-09-24.
@@ -230,11 +225,10 @@ Decepticon codebase, not observed in an intrusion.
 - Fix: upgrade `decepticon-core` to 1.1.17 or later (**not confirmed** from
   primary page; consistent across GitLab advisory and aggregators).
 
-
 ## Not confirmed
 
 | Claim | Why |
-|---|---|
+| --- | --- |
 | CISA advisory names exactly five frameworks and not Decepticon | `www.cisa.gov` returns "Access Denied"; detail from secondary coverage only |
 | CVE-2026-61732 details (CVSS 10.0, fix in 1.1.17, CWE-74) | NVD and GHSA-g5f9-3xfg-p9mf not read in full; detail consistent across GitLab advisory, OSV, Debian tracker and secondary aggregators |
 | arXiv 2612.11607 does not mention Decepticon | Paper not read (`arxiv.org` refused by the proxy) |
@@ -242,11 +236,10 @@ Decepticon codebase, not observed in an intrusion.
 | explainx.ai claim that Decepticon is tied to a CISA warning and criminal misuse | No primary source found; likely unreliable aggregator content |
 | franksworld.com claim that "Decepticon and similar AI frameworks have been detected on the open internet" | No victim, date or primary source given |
 
-
 ## Sources
 
 | Source | Publisher | Read in full |
-|---|---|---|
+| --- | --- | --- |
 | `https://www.cisa.gov/news-events/alerts/2026/11/30/defending-against-malicious-use-agentic-offensive-frameworks` | CISA | no (Access Denied) |
 | `https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold` | Google GTIG | yes |
 | `https://www.elastic.co/security-labs/threat-command/agentic-offensive-frameworks-detection-artex` | Elastic Security Labs | yes |
