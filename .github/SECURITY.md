@@ -10,7 +10,9 @@
 ## Reporting a vulnerability
 
 Open a [private security advisory](https://github.com/Get-Sybers/slopMop/security/advisories/new),
-not a public issue. slopMop is a personal project, and an answer can take a while.
+not a public issue. You get a first answer within 14 days. A repair can take longer: this is a
+personal project, not a maintained product. Once the repair is released, the
+vulnerability is disclosed in a security advisory.
 
 ## Handling evidence
 
