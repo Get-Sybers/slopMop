@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   update:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-update.yml@d95a4570aa28b460b577db07f255ace6eafec7bddc9293a68fe1aabac91dc742
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-update.yml@v0.4.0
     permissions:
       contents: read
     with:

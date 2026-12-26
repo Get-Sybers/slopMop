@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   changes:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@d95a4570aa28b460b577db07f255ace6eafec7bddc9293a68fe1aabac91dc742
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-changes.yml@v0.4.0
     permissions:
       contents: read
     with:
@@ -63,7 +63,7 @@ jobs:
         upgrade.limits
 
   lint:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@d95a4570aa28b460b577db07f255ace6eafec7bddc9293a68fe1aabac91dc742
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-lint.yml@v0.4.0
     permissions:
       contents: read
     with:
@@ -71,10 +71,10 @@ jobs:
         AGENTS.md .golangci.yml Makefile .shellcheckrc upgrade.limits
         .github/pull_request_template.md .github/pinact.yaml .github/zizmor.yml
       # The docs tier runs markdownlint-cli2, and the Go gate golangci-lint.
-      skip-hooks: markdownlint-cli2,golangci-lint,pinact
+      skip-hooks: markdownlint-cli2,golangci-lint
 
   docs:
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@d95a4570aa28b460b577db07f255ace6eafec7bddc9293a68fe1aabac91dc742
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-docs.yml@v0.4.0
     permissions:
       contents: read
 
@@ -85,7 +85,7 @@ jobs:
       - docs
     # Runs unless the plan said in so many words that it is not needed.
     if: needs.changes.outputs.run != 'false'
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-go.yml@d95a4570aa28b460b577db07f255ace6eafec7bddc9293a68fe1aabac91dc742
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-go.yml@v0.4.0
     permissions:
       contents: read
     with:
@@ -102,7 +102,7 @@ jobs:
       - lint
       - docs
       - go
-    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@d95a4570aa28b460b577db07f255ace6eafec7bddc9293a68fe1aabac91dc742
+    uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-all-green.yml@v0.4.0
     permissions:
       contents: none
     with:
