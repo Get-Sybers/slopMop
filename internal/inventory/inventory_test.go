@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -668,5 +669,28 @@ func TestTextsLetGoOfTheOldest(t *testing.T) {
 	held.offer("d", strings.Repeat("d", 11))
 	if _, ok := held.of("d"); ok || held.size != 8 {
 		t.Errorf("a text over the whole budget is held, or took others with it: %d bytes held", held.size)
+	}
+}
+
+// halfTree lists a folder in part: what it could read stands beside the error.
+type halfTree struct{}
+
+func (halfTree) list(dir string) ([]node, error) {
+	if dir == "/" {
+		return []node{{name: "damaged", dir: true}}, nil
+	}
+	return []node{{name: "kept.sh", regular: true}}, errors.New("a part of the index cannot be read")
+}
+
+func (halfTree) open(string, node) (io.ReadCloser, facts, error) { return nil, facts{}, errNotRegular }
+
+func TestWalkKeepsWhatADamagedFolderLists(t *testing.T) {
+	r, err := newReader(maxTextBytes, Scope{Depth: MaxDepth})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = r.walk(&source{tree: halfTree{}, shown: func(at string) string { return at }}, "/", 0)
+	if err != nil || len(r.found) != 1 || r.found[0].path != "/damaged/kept.sh" || !slices.Equal(r.skipped, []string{"/damaged"}) {
+		t.Errorf("found %+v, skipped %q, %v; want /damaged/kept.sh, and /damaged among the skipped", r.found, r.skipped, err)
 	}
 }

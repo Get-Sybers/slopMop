@@ -427,12 +427,9 @@ type read struct {
 
 // walk lists one folder, level folders below the one named, collecting the
 // regular files to read. A symbolic link is never a folder here, so the walk
-// cannot loop or follow one.
+// cannot loop or follow one. What is listed beside an error is collected too.
 func (r *reader) walk(src *source, dir string, level int) error {
 	entries, err := src.tree.list(dir)
-	if err != nil {
-		return err
-	}
 	for _, e := range entries {
 		at := path.Join(dir, e.name)
 		if e.lost {
@@ -447,7 +444,7 @@ func (r *reader) walk(src *source, dir string, level int) error {
 			}
 		}
 	}
-	return nil
+	return err
 }
 
 // again reports a folder that was walked before, and notes one that was not.

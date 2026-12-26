@@ -107,7 +107,9 @@ func Open(path string) (*Image, error) {
 			if kind := v.fs.kind(); kind != "" {
 				v.Type = kind
 			}
-			_, v.Err = v.List("/")
+			if listed, err := v.List("/"); len(listed) == 0 {
+				v.Err = err
+			}
 		}
 		img.volumes = append(img.volumes, v)
 	}

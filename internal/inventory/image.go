@@ -189,7 +189,7 @@ func Describe(volumes []Volume) string {
 // without regard to case. A part may hold the wildcards of path.Match, and a
 // part of two stars stands for any number of folders, MaxDepth at most.
 func matched(t tree, pattern []string) ([]string, error) {
-	if _, err := t.list("/"); err != nil {
+	if listed, err := t.list("/"); err != nil && len(listed) == 0 {
 		return nil, err
 	}
 	var out []string
@@ -245,9 +245,6 @@ type volumeTree struct{ v *volume.Volume }
 
 func (t volumeTree) list(dir string) ([]node, error) {
 	entries, err := t.v.List(dir)
-	if err != nil {
-		return nil, err
-	}
 	out := make([]node, 0, len(entries))
 	seen := map[string]bool{}
 	for _, e := range entries {
@@ -264,7 +261,7 @@ func (t volumeTree) list(dir string) ([]node, error) {
 		}
 		out = append(out, n)
 	}
-	return out, nil
+	return out, err
 }
 
 func (t volumeTree) open(at string, listed node) (io.ReadCloser, facts, error) {
