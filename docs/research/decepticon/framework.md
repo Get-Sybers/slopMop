@@ -12,7 +12,6 @@ specialist LLM agents coordinated by a central orchestrator. It runs on
 LangGraph, uses Docker Compose to manage a two-network infrastructure stack,
 and delegates all offensive execution to a Kali Linux sandbox container.
 
-
 ## 1. The model of work
 
 ### 1.1 Engagement and planning documents
@@ -187,7 +186,6 @@ which framework writes an identifier in that form. No rule in `paths.json`
 matches Decepticon's `FIND-NNN`, `PATH-NNN`, or opaque objective-ID naming
 (**read in source**: `internal/intent/paths.json:1-31`).
 
-
 ## 2. Where the agents run and how they reach targets
 
 ### 2.1 Two-network architecture
@@ -313,7 +311,6 @@ detection. The tmux scrollback buffer is 20,000 lines
 ~500 lines via `capture-pane` and PS1-marker detection
 (**read in source**: `sandbox.Dockerfile:252-258`).
 
-
 ## 5. Quirks that identify Decepticon
 
 ### 5.1 Fixed strings and default names (in code)
@@ -360,7 +357,7 @@ variables: `DECEPTICON_VERSION`, `DECEPTICON_HOME` (defaults to
 
 An engagement workspace at `/workspace` has this structure:
 
-```
+```text
 plan/
   roe.json
   opplan.json
@@ -462,7 +459,6 @@ The `ObjectivePhase` enum uses a shorter set: `recon`, `initial-access`,
 `post-exploit`, `c2`, `exfiltration`, `reporting`
 (**read in source**: `engagement.py:40-46`).
 
-
 ## 6. Forks, renames and versions
 
 ### 6.1 PurpleAILAB origin
@@ -500,7 +496,6 @@ workspace is a free self-hosted Docker image
 
 No forks were examined beyond the main repository.
 
-
 ## What slopMop reads now and what it holds nothing for
 
 `internal/tooling/tools.json` names 21 tools that Decepticon's sandbox
@@ -532,7 +527,6 @@ would match some of what Decepticon's `cloud_hunter` and `postexploit`
 agents do. It holds no pattern specifically for Decepticon's engagement
 document structure, its finding naming, its workspace layout, or its
 planning hierarchy.
-
 
 ## 7. Operator-host and sandbox artefacts
 
@@ -577,7 +571,6 @@ expose engagement objectives, findings, credentials and attack paths.
 The BHCE Neo4j (`neo4j:4.4.48-community`) holds BloodHound AD topology
 (**read in source**: `docker-compose.yml:115-185, 765-789`).
 
-
 ## Not confirmed
 
 - The exact format of server-issued objective IDs in production (the test
@@ -593,7 +586,6 @@ The BHCE Neo4j (`neo4j:4.4.48-community`) holds BloodHound AD topology
 - The Obscura browser provider's default user agent (the binary is built
   from a pinned commit but its user-agent string was not read).
 - The desktop app's current state and what it changes on a host.
-
 
 ## Sources
 

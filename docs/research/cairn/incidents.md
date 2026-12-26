@@ -20,7 +20,7 @@ malware-analysis tool of the same name released by Cisco Talos" (reported: CSA, 
 ### Victims and scale
 
 | Item | As stated |
-|---|---|
+| --- | --- |
 | Operations | 25, against "at least 19 organizations" |
 | Period | August–September 2026 |
 | Sectors | semiconductor and advanced-manufacturing supply chain (seven organisations), defence and defence policy, human rights and civil society (four organisations), and others |
@@ -48,7 +48,7 @@ Reported outcomes (reported: Unit 42):
 ### Tooling and tasking
 
 | Component | As reported |
-|---|---|
+| --- | --- |
 | Framework | "a customized fork of Cairn" run from a server in Hong Kong (`154.44.31[.]4`, AS979, NetLab Global), with "an attack egress and staging node" in the US (`82.29.129[.]54`, AS142036, Hosteons Pte. Ltd.) |
 | Models | GLM 5.2 (thirteen operations), DeepSeek V4 Flash (eight), DeepSeek V4 Pro (four) |
 | Skill pack | "AIScan Runner Skills", which "does not appear in the upstream Cairn project" |
@@ -87,7 +87,7 @@ the product and a CVE stand under Not confirmed.
 ### Victims and scale
 
 | Item | As stated by Amazon |
-|---|---|
+| --- | --- |
 | Discovery | 2026-09-10: "a server with a publicly hosted instance of Cairn ... running without authentication" |
 | Campaign | "IP addresses associated with universities in East Asia outside mainland China over an approximately 48-hour period beginning September 8, 2026" |
 | Goal | "obtain shell access" |
@@ -96,7 +96,7 @@ the product and a CVE stand under Not confirmed.
 ### Operations
 
 | Operation | As reported |
-|---|---|
+| --- | --- |
 | Zero-day | "identified the application’s framework, mapped its API endpoints, and found an upload endpoint with a filename parameter. They tested that parameter for path traversal"; "In about 11 minutes, the agents went from mapping the application’s API to arbitrarily writing files on the server" |
 | Code execution | "In a later session, the agents used the same vulnerability to write a Python reverse shell payload to sitecustomize.py, a file Python automatically imports at interpreter startup. The agents then triggered a training API endpoint to spawn a new Python process. The new process imported the payload and established a reverse shell running as root" |
 | Second network | the actor "provided the agents with a proxy that tunneled into a second university network"; "we infer the actor had used the zero-day to compromise it and establish the tunnel" |
@@ -111,7 +111,7 @@ the product and a CVE stand under Not confirmed.
 ### Where the evidence is
 
 | Artefact | Where |
-|---|---|
+| --- | --- |
 | The upload with a traversal in its file name | the request log of the application or web server (inferred; Amazon names no log) |
 | `sitecustomize.py` | the server's file system; Amazon names no folder |
 | The reverse shell | an outbound connection from the server |
@@ -132,7 +132,7 @@ without Figure 1).
 ### Victims and scale
 
 | Item | As stated |
-|---|---|
+| --- | --- |
 | Targets | "over 50 organizations across diverse sectors, including government, cryptocurrency, aviation, and religion", "primarily in Taiwan and Southeast Asia" |
 | Period | "between September and November 2026" |
 | First targets | ministries of the interior, immigration, foreign affairs and defence in Asia-Pacific and the Americas; later cryptocurrency exchanges and trading bots |
@@ -141,7 +141,7 @@ without Figure 1).
 ### Tooling
 
 | Component | As reported |
-|---|---|
+| --- | --- |
 | Framework | Cairn "configured with Claude Code as the harness" |
 | Model | `DeepSeek-Flash-Cyber`, "not publicly available at the time of writing" |
 | Implants | SNOWLIGHT and VSHELL |
@@ -208,7 +208,7 @@ They are the operator's text, not observations of a victim's log:
 ### Published indicators
 
 | Type | Value | Description as published |
-|---|---|---|
+| --- | --- | --- |
 | SHA-256 | `5cbd8c7c0e461950b4c5570f190abb92b957ed57b88a6ac7bbf2a2280f5b1a87` | SNOWLIGHT (host indicator) |
 | SHA-256 | `8d7ac70542daeb27de4dd74ab606ccae3365fe619fbec42924f6d7ba44f50363` | VSHELL (host indicator) |
 | IPv4 | `170.205.30[.]211` | Cairn server |
@@ -221,7 +221,7 @@ exclusive to UNC5174", and does not attribute the campaign to it.
 ### Where the evidence is
 
 | Artefact | Where |
-|---|---|
+| --- | --- |
 | The forged `__VIEWSTATE` | the server's request log; that the requests are `POST`s in IIS's W3C extended log is inferred, as Zscaler states no method or log |
 | The web shells | the web server's file system; the upload and later requests in its log |
 | The dropper | the request that carries it to the web shell (inferred from `%7C`); an outbound request to port `8083` for `/slt` |
@@ -241,7 +241,7 @@ limited impact.
 ### AIA0001
 
 | Item | As the CSA states it |
-|---|---|
+| --- | --- |
 | Panels | 14 linked, "a Chinese-language cluster" |
 | Projects | "more than 1,100 attack projects against online shops in the United States, Canada, Japan, and Australia" |
 | Sites attempted; companies breached | 1,200+; 100+ |
@@ -284,7 +284,7 @@ read in full) states, citing Gambit.
 ### Victims and scale
 
 | Item | As the CSA states it |
-|---|---|
+| --- | --- |
 | Activity | "active since at least July 2026"; "105 attack projects in six days" |
 | Companies compromised | "at least 27" |
 | Cards | "more than 600,000 unexpired payment card records", "from two companies" |
@@ -295,7 +295,7 @@ read in full) states, citing Gambit.
 ### Tooling
 
 | Framework | Role | Model |
-|---|---|---|
+| --- | --- | --- |
 | Strix | vulnerability discovery | GLM 5.2, later DeepSeek V4 Pro |
 | Cairn | "autonomous exploitation toward objectives such as a shell or administrative access" | DeepSeek V4.1 Flash |
 | Hermes | orchestration and post-exploitation | Opus 4.6, "after newer models refused the operator’s requests" |
@@ -307,7 +307,7 @@ retailer, including backup tables." The operator used "IPRoyal, 711proxy, and 10
 ### Skimmer placements
 
 | Technique, as the CSA lists it from Gambit | Detection point the CSA gives |
-|---|---|
+| --- | --- |
 | Loader appended to legitimate JavaScript libraries, original file timestamps restored | Content-hash file integrity monitoring (not modification time) |
 | Foreign script tags on checkout pages pointing to lookalike CDN domains | Payment-page script inventory, Content Security Policy violation reports |
 | Loader hidden inside analytics tag blocks, padded with whitespace | Tag-manager change auditing and rendered-DOM monitoring |
@@ -332,7 +332,7 @@ on poorly administered equipment such as "環境設定ファイルやバック�
 configuration and backup files), and attempts against internet-facing WSUS servers.
 
 | Suspicious source address | Dates (JST) |
-|---|---|
+| --- | --- |
 | `31.59.92[.]155` | 10/4〜10/20 |
 | `31.56.206[.]187` | 9/27〜10/20 |
 | `38.244.50[.]120` | none given |
@@ -459,7 +459,7 @@ victim.
 ## Consolidated table
 
 | Stage | Observed behaviour | Value as published | Where a victim sees it | ATT&CK | Publisher |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Reconnaissance | Surface enumeration from a root domain | none | the access log | `T1595` Active Scanning | Unit 42 |
 | | API mapping of a medical-imaging application | none | the access log (inferred) | `T1595` Active Scanning | Amazon |
 | | ffuf, Nmap, Amass, dnsrecon, Playwright | none | the access log | `T1595.003` Wordlist Scanning; `T1595` | CSA citing NorForge |
@@ -489,7 +489,7 @@ What stands on the operator's host (the exposed instances, prompts, timestamps, 
 ## Not confirmed
 
 | Claim | Why |
-|---|---|
+| --- | --- |
 | MONAI Label, CVE-2026-133968, versions up to 0.8.5, CVSS 9.8, GHSA-qc22-rmgc-vg94, a CISA KEV addition on 2026-11-23, `PUT /datastore/image`, `PUT /datastore/label`, and the root cause in `LocalDatastore.add_image()`, as the Amazon case | On pages of Safe Security, ZeroPath, Corgea and Ostorlab alone, none read in full; Amazon names neither product nor CVE |
 | NorForge's AIA0002 staging addresses `199.247.25[.]25` and `199.247.27[.]2`, the web shell `confirm.php` "in a hidden folder", ASNs AS56594, AS20473, AS200019, and `move_uploaded_file` | On NorForge's report alone, which is not read; the CSA prints none of them |
 | Gambit's addresses, domains, script URLs, the loader `new Function(atob(`, the table prefix `ZQ`, DNS exfiltration to `medbooksource[.]com`, the shell `confirmation.php`, and a model cost of US$12,000–18,000 | On Gambit's report alone, which is not read; the CSA prints none of them (listed in `indicators.md`) |
@@ -504,7 +504,7 @@ What stands on the operator's host (the exposed instances, prompts, timestamps, 
 ## Sources
 
 | # | Publisher | Date | Address | Record | Read |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | 1 | Unit 42 | 2026-11-12 | <https://unit42.paloaltonetworks.com/cairn-framework-ai-autonomous-attacks/> | retrieved 2026-12-16; SHA-256 `56516df5cc334153c94afaaacaedf7c00cb978a7934bd6b6490f22eed4bbe92d` | in full, without Figures 1 and 2 |
 | 2 | Amazon Threat Intelligence | 2026-11-20 | <https://aws.amazon.com/blogs/security/chinese-nexus-actors-cairn-ai-agents-found-a-zero-day-on-their-own/> | retrieved 2026-12-16; SHA-256 `8f6d1365c627935cfbc3eb52c789d3be479453d5bf7baaa8aed4b9a53b503a56` | in full |
 | 3 | Zscaler ThreatLabz | 2026-12-09 | <https://www.zscaler.com/blogs/security-research/china-nexus-threat-actor-weaponizes-cairn-large-scale-ai-assisted-attack> | retrieved 2026-12-16; SHA-256 `a93478e08452f4f376fc8dce96afd5a111feb61ad4b75e11c62eb72eb94bff72`; prompt figure `16e3ec5335ed0db1c2afd523133473a7466e8cb2904960c66eaed99d29d519e8`; Figure 2 `ce647cd63a8201494f89aa365225bb19760f39c06b4cbfb1081671f6d0299940` | in full, without Figure 1 |

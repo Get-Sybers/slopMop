@@ -9,11 +9,10 @@ in the sources table at the end; each source states whether it was read in full.
 
 Sources are listed in the table at the end.
 
-
 ## 1. Timeline
 
 | Date (UTC) | Event | Source |
-|---|---|---|
+| --- | --- | --- |
 | 2026-12-08 | Microsoft publishes .NET Framework cumulative update fixing CVE-2026-142748 (Patch Tuesday) | CISA; Rapid7; multiple |
 | 2026-12-08 | Microsoft publishes .NET Framework cumulative update fixing CVE-2026-142748 (Patch Tuesday). VulnCheck publishes a PoC the same day (reported, CSA; reported, Huntress) | Microsoft; CSA |
 | 2026-12-09, 07:20 UTC approx. | Arctic Wolf observes the first exploitation attempt (reported, CSA citing Arctic Wolf) | CSA |
@@ -36,11 +35,10 @@ Sources are listed in the table at the end.
 | By 2026-12-15, 19:21 UTC | Huntress reports at least 3,722 servers in about 3,354 organisations (reported, Huntress) | Huntress |
 | 2026-12-14 | CSA publishes "Patched but Still Owned" research note (reported, CSA) | CSA |
 
-
 ## 2. Scale (every figure with its source)
 
 | Figure | Publisher | Standing |
-|---|---|---|
+| --- | --- | --- |
 | 3,722 servers across 3,354 organisations under 1,712 partners (by 2026-12-15 19:21 UTC) | Huntress | reported |
 | 3,395 servers across 3,066 organisations (by 2026-12-12 13:33 UTC) | Huntress | reported |
 | 3,247 servers in about 2,945 organisations under 1,656 partners (by 2026-12-10 21:16 UTC) | Huntress | reported |
@@ -62,7 +60,6 @@ Government Servers" (reported, Infrawatch). The working notes in the actor's reg
 are written partly in Chinese (reported, Infrawatch). Infrawatch does not state
 nationality or government affiliation; it treats the operator's working language as
 evidence.
-
 
 ## 3. Reporting publishers
 
@@ -234,7 +231,6 @@ sources:
 - 532 servers in 56 countries, 23 organisations, with hidden loaders (not confirmed).
 - Mass run against 25,405 IIS endpoints on 2026-12-10 (not confirmed).
 
-
 ## 4. Attack chain, stage by stage
 
 ### Stage 1: Initial access (T1190)
@@ -325,7 +321,7 @@ formats and staged for retrieval (reported, Huntress).
 **Command and control / payloads:**
 
 | Payload | Detail | Standing |
-|---|---|---|
+| --- | --- | --- |
 | Cobalt Strike | Beacon at `38.33.137[.]165` (AS 398993), hash `02ffab86...cae4`, decoded with XOR key 0x2E | reported, eSentire |
 | XMRig | Batch script `b.bat` from `180.71.194[.]241:5999`, SupportXMR pool, config `tesst.json` | reported, eSentire |
 | Sorry ransomware | `.sorry` extension, `FileEncryptor20.dll`, staged via scheduled task `DeviceHealth_<ID>` running MSBuild as SYSTEM; encrypts with custom AES-GCM; beacon to `198.211.104[.]54`; first observed 2026-12-12 on Windows Server 2012 R2 | reported, Huntress |
@@ -336,7 +332,6 @@ formats and staged for retrieval (reported, Huntress).
 | Competing cryptominers | Multiple miner campaigns fighting over the same servers; one disguised as Microsoft Edge updates (MyKings-style botnet); hidden PowerShell loops that restart the miner | reported, Huntress |
 | In-memory execution via Cloudflare Quick Tunnels | Encoded PowerShell used IEX to launch embedded Python 3.11.7 from `%TEMP%\EdgeComponentStaging\` | reported, Huntress |
 | Weaxor ransomware | Sophos recorded samples on 22 servers belonging to 21 organisations from 14:58 UTC on 2026-12-09; likely added NemesIIS as new initial access vector to existing Weaxor operations | reported, Sophos |
-
 
 ## 5. ARTEX markers in this campaign
 
@@ -399,7 +394,6 @@ What distinguishes framework activity from a person, per the sources:
 - **No published source** gives a definitive forensic test to distinguish ARTEX from
   another agentic framework or a manual operator using a model.
 
-
 ## 6. What the reports do not say
 
 - No published source attributes the campaign to a nation state or names a threat actor.
@@ -419,11 +413,10 @@ What distinguishes framework activity from a person, per the sources:
   observation) and Infrawatch's staging server are not detailed. No source describes the
   encoding or protocol used for bulk data exfiltration.
 
-
 ## 7. Consolidated artefact table
 
 | Stage | Observed behaviour | Exact artefact as published | Log or file | ATT&CK technique | Reports |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Initial access | Crafted GET to `.aspx` with Unicode injection | Path with U+2028, encoded quotes | IIS W3C `cs-uri-stem`; HTTPERR | T1190 | Sophos, Elastic, HoneyLabs |
 | Execution | `w3wp.exe` spawns `vbc.exe` | `vbc.exe` as child of `w3wp.exe` | Sysmon 1; Security 4688 | T1059 | Elastic, Bitdefender |
 | Execution | `w3wp.exe` spawns `cmd.exe` / `powershell.exe` | `cmd.exe`, `powershell.exe` child processes | Sysmon 1; Security 4688 | T1059.001, T1059.003 | Sophos, Elastic |
@@ -441,7 +434,6 @@ What distinguishes framework activity from a person, per the sources:
 | Compilation artefact | Injected source compiled | Files under `Temporary ASP.NET Files` | File system; Sysmon 11 | — | Huntress, OffSeq |
 | Command output | Output file | `C:\Windows\TEMP\o_[a-z0-9]{6}.txt` | File system | — | Huntress |
 
-
 ## Not confirmed
 
 - SOCRadar figures (532 servers, 25,405 endpoints): page not read (host refused).
@@ -452,22 +444,21 @@ What distinguishes framework activity from a person, per the sources:
   not read on the Bitdefender page directly (the Bitdefender page that loaded was
   the technical advisory, not the "AI Agents" post at the en-gb URL).
 
-
 ## Sources
 
 | Short name | Publisher | Read in full | URL |
-|---|---|---|---|
-| Microsoft | Microsoft Threat Intelligence | Yes (2 blog posts, 2026-12-11) | https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/ and https://www.microsoft.com/en-us/security/blog/2026/12/11/beyond-patching-protecting-your-business-against-ai-enabled-attacks-like-artex/ |
-| Sophos | Sophos X-Ops | Yes | https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys |
-| Huntress | Huntress | Yes | https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet |
-| eSentire | eSentire TRU | Yes | https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity |
-| Infrawatch | Infrawatch | Yes | https://infrawatch.com/blog/artex-us-government-servers-nemesiis |
-| CSA | Cloud Security Alliance | Yes (2026-12-14) | https://labs.cloudsecurityalliance.org/research/csa-research-note-nemesiis-machine-key-persistence-20261214/ |
-| Rapid7 | Rapid7 | Yes | https://www.rapid7.com/blog/post/etr-nemesiis-cve-2026-142748-critical-unauthenticated-remote-code-execution-in-microsoft-net-framework/ |
-| Arctic Wolf | Arctic Wolf | Yes | https://arcticwolf.com/resources/blog/nemesiis-cve-2026-142748-unauthenticated-remote-code-execution-in-asp-net-on-net-framework-exploited/ |
-| Vectra AI | Vectra AI | Yes | https://www.vectra.ai/blog/nemesiis-artex-ran-full-attack-chains-hours-after-the-first-exploit |
-| Elastic | Elastic Security Labs | Yes | https://www.elastic.co/security-labs/threat-command/nemesiis-iis2bleed-detection |
-| Bitdefender | Bitdefender | Partial (technical advisory only) | https://www.bitdefender.com/en-us/blog/businessinsights/technical-advisory-nemesiis-rce-in-iis-and-aspnet-framework-cve-2026-142748 |
-| CISA | CISA | No (access denied) | https://www.cisa.gov/news-events/alerts/2026/12/10/critical-vulnerabilities-impacting-aspnet-and-net-framework-require-immediate-patching |
+| --- | --- | --- | --- |
+| Microsoft | Microsoft Threat Intelligence | Yes (2 blog posts, 2026-12-11) | <https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/> and <https://www.microsoft.com/en-us/security/blog/2026/12/11/beyond-patching-protecting-your-business-against-ai-enabled-attacks-like-artex/> |
+| Sophos | Sophos X-Ops | Yes | <https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys> |
+| Huntress | Huntress | Yes | <https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet> |
+| eSentire | eSentire TRU | Yes | <https://www.esentire.com/blog/iis-it-over-yet-tracking-nemesiis-exploitation-and-post-compromise-activity> |
+| Infrawatch | Infrawatch | Yes | <https://infrawatch.com/blog/artex-us-government-servers-nemesiis> |
+| CSA | Cloud Security Alliance | Yes (2026-12-14) | <https://labs.cloudsecurityalliance.org/research/csa-research-note-nemesiis-machine-key-persistence-20261214/> |
+| Rapid7 | Rapid7 | Yes | <https://www.rapid7.com/blog/post/etr-nemesiis-cve-2026-142748-critical-unauthenticated-remote-code-execution-in-microsoft-net-framework/> |
+| Arctic Wolf | Arctic Wolf | Yes | <https://arcticwolf.com/resources/blog/nemesiis-cve-2026-142748-unauthenticated-remote-code-execution-in-asp-net-on-net-framework-exploited/> |
+| Vectra AI | Vectra AI | Yes | <https://www.vectra.ai/blog/nemesiis-artex-ran-full-attack-chains-hours-after-the-first-exploit> |
+| Elastic | Elastic Security Labs | Yes | <https://www.elastic.co/security-labs/threat-command/nemesiis-iis2bleed-detection> |
+| Bitdefender | Bitdefender | Partial (technical advisory only) | <https://www.bitdefender.com/en-us/blog/businessinsights/technical-advisory-nemesiis-rce-in-iis-and-aspnet-framework-cve-2026-142748> |
+| CISA | CISA | No (access denied) | <https://www.cisa.gov/news-events/alerts/2026/12/10/critical-vulnerabilities-impacting-aspnet-and-net-framework-require-immediate-patching> |
 | SOCRadar | SOCRadar | No (host refused) | — |
 | Corelight | Corelight | No (host refused) | — |

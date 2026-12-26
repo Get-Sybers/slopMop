@@ -7,7 +7,7 @@ repository: this file says where it is and how to tell that a copy is the one th
 `exaforce.md` in this folder holds what the page reports.
 
 | | |
-|---|---|
+| --- | --- |
 | Publisher | Exaforce |
 | Title | Inside ARTEX: a technical teardown of an AI pentest tool |
 | Address | <https://www.exaforce.com/blogs/inside-artex-technical-teardown> |
@@ -23,7 +23,7 @@ served again with other markup around the same article has another hash.
 ## Sections of the page
 
 | Section | Holds |
-|---|---|
+| --- | --- |
 | Intro | the release of ARTEX, its forks, and the fork and commit the page reads |
 | How does ARTEX work? | the planner loop, the workers, intents and the write-back, with a flow figure |
 | ARTEX high-level architecture | the services of the Compose file and the parts of the console |

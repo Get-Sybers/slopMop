@@ -14,13 +14,12 @@ intrusion; `evidence-formats.md` gives the layout of each file.
 No request in this document works as written: each code is given as its lines, without the
 session token, the traversal and the query that make a server read it.
 
-
 ## 1. Where the code lands, and the shape that forces on it
 
 ASP.NET turns a page into Visual Basic source the first time it is asked for, and marks which
 line of the page each generated line comes from with a line directive:
 
-```
+```text
 #ExternalSource("<path of the page on disk>",<line>)
     <generated statements>
 #End ExternalSource
@@ -35,7 +34,7 @@ written into source that the server compiles. Everything below follows from wher
 stands.
 
 | What the code has to do | Why | Standing and source |
-|---|---|---|
+| --- | --- | --- |
 | End the name with a quotation mark that is not the ASCII one | A string literal of Visual Basic begins and ends with `"`, U+201C or U+201D. The ASCII mark is no valid character of a path, so a request that holds one is answered 404 before anything is compiled; the curly marks are valid in a file name. `VBCodeProvider` itself treats U+201C, U+201D and the full-width U+FF02 as quotation marks, with the comment that `vbc.exe` reads them as one. | read in source, `dotnet/vblang` at `0712f0b`, `spec/lexical-grammar.md:561,568-572`; `VBCodeProvider.cs:431-441`; reported, Searchlight; read in source, `dinosn/CVE-2026-142748` at `6ac2dfe`, `poc.py:26-28`, `README.md:224-226` |
 | Finish the directive: a comma, a whole number, a closing bracket | The grammar of the directive is `#ExternalSource(` string `,` integer `)` and a line end. Every published request writes `,1)`. The grammar allows any integer literal, with a type character or in hexadecimal. | read in source, `spec/preprocessing-directives.md:210-212`; reported, Searchlight |
 | Start a new line with U+2028 or U+2029 | Visual Basic ends a line at CR, LF, U+2028 and U+2029. CR and LF are not valid in a file name; the two separators are. | read in source, `spec/lexical-grammar.md:46-53`; reported, Searchlight |
@@ -56,7 +55,7 @@ source, `System.Web/UI/PageHandlerFactory.cs:62`, `spec/type-members.md:1269,130
 are, as Searchlight gives them and the proof of concept, the nuclei template and the worm probe
 repeat them:
 
-```
+```text
 :”,1)
 #If P=0
 End Sub
@@ -70,7 +69,7 @@ Sub R(__ctrl)
 ```
 
 | Line | What it is for | Standing and source |
-|---|---|---|
+| --- | --- | --- |
 | `:”,1)` | Ends the name and the directive. The colon before it sends ASP.NET's check of the path down its weaker branch. | reported, Searchlight; read in source, `System.Web/Util/FileUtil.cs:229-244` |
 | `End Sub` | Closes the method the directive stands in. | reported, Searchlight |
 | `Shared Sub New` … `End Sub` | The shared constructor that holds the statements. It compiles to the method `.cctor`. | reported, Searchlight; read in source, `dotnet/runtime` at `677db20`, `src/coreclr/inc/corhdr.h:255` |
@@ -96,13 +95,12 @@ constructor "runs once per compiled page", so a request repeated with the same t
 answered 500, and each run "picks a fresh nonce, which compiles a fresh page"
 (`README.md:178-179`).
 
-
 ## 2. How the published requests write a command
 
 Seven publishers print injected code or say how it ran a command. Each row is one of them.
 
 | Publisher | The statements | What starts a command, and where the command line is |
-|---|---|---|
+| --- | --- | --- |
 | Searchlight, 2026-12-09 | `Dim r=HttpContext.Current.Response`, `r.Headers(“X-Marker”)=“hackedhacked”`, `r.End` | Nothing. A marker in a response header shows that code ran. |
 | `dinosn/CVE-2026-142748` (`poc.py:44-58`) | `Dim r=…Response`, `r.Write(…)` three times, `r.Headers(“X-NemesIIS”)=“<8 hex digits>”`, `r.Flush`, `r.End` | Nothing. The marker is written in two pieces, `“NEMESIIS-R”` and `“CE:”`. |
 | Worm probe (`exploit-probe.txt:6`) | `r.Write(“NEMESIIS-RCE:”&“0001d0a9”&“:”&System.Environment.MachineName)`, `r.End` | Nothing. Strings are joined with `&`. |
@@ -118,7 +116,7 @@ A command therefore reaches the server in one of four ways, and the log holds a 
 of each.
 
 | How the command line is written | What the request path holds | What it does not hold | Standing |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | A string literal handed to the call | The whole command line, between curly quotation marks, without `"`, `<`, `>`, `\|`, and with no slash of its own | Nothing | reported for a program by name (VulnCheck, Huntress); inferred for a longer line |
 | Joined of pieces | Each piece, joined with `&`, and a character the path cannot carry written by its number. The compiler joins constant pieces into one string: `&` on strings and `ChrW`, and `Chr` up to 128, are constant expressions. | The line in one piece | reported, Huntress (the marker split in the URL and whole in the process); read in source, `spec/expressions.md:213`; `Chr(47)` for a slash is inferred, and no publisher prints such a line |
 | Taken from the request when the code runs | The call, and the name of the header, the parameter or the user agent it reads | The command line itself: IIS logs no request header but those of its fields, and no body | reported, SANS ISC; reported, Arctic Wolf; reported, Unit 42; read in source, `honeypot-capture.txt:1-5` |
@@ -129,14 +127,13 @@ The command lines publishers print from process telemetry, such as
 A path carries none of the first two as they stand, so such a line is in the log joined of
 pieces, or it came in a header or a body and is not in the log (inferred from section 1).
 
-
 ## 3. Names, values and calls
 
 Injected code is ordinary Visual Basic, bound by section 1 and by nothing else. No name in it
 is fixed.
 
 | What | How the published code writes it | Standing and source |
-|---|---|---|
+| --- | --- | --- |
 | A name for a value | `Dim r=…`, `Dim o=…`, with no type. `r` and `o` are the publishers' choices. With `Option Explicit On` a name that is used and not declared is a compile error. | reported, Searchlight, SANS ISC; read in source, `CompilationSection.cs:112` |
 | The request and the response | Through `HttpContext.Current`, since a shared constructor has no page of its own to ask: `HttpContext.Current.Response`, `HttpContext.Current.Request.Headers(“X-Cmd”)`. | reported, Searchlight, SANS ISC |
 | A type by a short name | `Diagnostics.Process`, `Net.WebClient`, `HttpRuntime`: the namespaces a page imports make the full name unnecessary. `Microsoft.VisualBasic` is always imported in a Visual Basic page, which makes `CreateObject`, `Shell`, `Chr` and `ChrW` available by name. | reported, VulnCheck, SANS ISC, Arctic Wolf; read in source, `BaseCodeDomTreeGenerator.cs:306-308`; the namespaces of the sample configuration in `System.Web/Configuration/PagesSection.cs:57-75` |
@@ -145,18 +142,16 @@ is fixed.
 | A call on a value of no declared type | `o.StdOut.ReadAll()` on what `Exec` returns. With `Option Strict Off` the member is looked up when the code runs. | reported, SANS ISC; read in source, `spec/expressions.md:224` |
 | A quotation mark inside a string | Written twice. | read in source, `spec/lexical-grammar.md:561` |
 
-
 ## 4. What the IIS log holds of it
 
 | What the investigator sees | Cause | Standing and source |
-|---|---|---|
+| --- | --- | --- |
 | `cs-uri-stem` holds the path decoded: the curly quotation marks and U+2028 as the characters, a space as `+`. A reader that splits lines at U+2028 cuts the request in pieces. | IIS logs the path after HTTP.sys decodes it. | reported, Huntress ("IIS logs spaces as +"); reported, Arctic Wolf ("IIS logs the decoded path"); read in source, `offseq/nemesiis-check` at `741792f`, `tests/hunter/fixtures/w3c_lab.log` |
 | The stem starts `/:”,1)`, or with a token before the colon. The session token `/(X(A))/` is absent. | The token is stripped before the request is logged. | reported, Huntress; read in source, `dinosn/CVE-2026-142748` `README.md:205-206`; reported, SANS ISC |
 | The code is readable in the stem, line by line. | The code is the path. | reported, Huntress (the initialiser and the response object are "visible in the logged request path") |
 | A command taken from a header or a body is absent. The name of the header is present, in the code. | A W3C log records the fields of its `#Fields` line. | reported, Huntress citing SANS ISC |
 | A request with `%u` before the number of a character, or with an encoded CR, LF or NUL, is in the error log of HTTP.sys with the reason `URL`, as the client sent it, and in no access log. | HTTP.sys refuses it before IIS reads it. | read in source, `offseq/nemesiis-check`, `tests/hunter/fixtures/httperr_2025.log:5-6`, `README.md` |
 | The status does not say whether the code ran. | The code runs before the error the request ends with, and can end the response itself. | reported, Huntress; reported, Searchlight |
-
 
 ## 5. What the compiled page holds of it
 
@@ -167,7 +162,7 @@ page of its own and leaves files of its own (read in source, `dinosn/CVE-2026-14
 `README.md:178-179,200-201`).
 
 | In the assembly | Where | Standing and source |
-|---|---|---|
+| --- | --- | --- |
 | The whole injected text, as written | The constructor of the page sets `AppRelativeVirtualPath` to the path of the page, which holds the code. It is one string of the `#US` heap, in UTF-16, with the curly quotation marks and U+2028 as the characters. | read in source, `System.Web/Compilation/TemplateControlCodeDomTreeGenerator.cs:62-75`; `dotnet/runtime` at `677db20`, `src/libraries/System.Reflection.Metadata/src/System/Reflection/Metadata/Internal/UserStringHeap.cs:17-28`; `expl_nemesiis_cve_2026_142748.yar:199-201` |
 | Each string literal of the code | A string of its own in `#US`, in UTF-16: the name of a header, `WScript.Shell`, a command line the code writes. Pieces joined by `&` with constants are one string. | reported, Huntress (its rule for a compiled proof of concept looks for `NEMESIIS-RCE:` and `X-NemesIIS`, which the request writes as `“NEMESIIS-R”` and `“CE:”`); read in source, `spec/expressions.md:213` |
 | The names of the framework members the code calls | The `#Strings` heap, in UTF-8: Huntress's rule looks for `MachineName` and `HttpResponse`. A member called on a value of no declared type is looked up by name when the code runs, so its name is a string the code passes. | reported, Huntress; read in source, `COR20Constants.cs:13-16`; the place of a late-bound name is inferred from `spec/expressions.md:224` |
@@ -182,11 +177,10 @@ escapes, where a quotation mark is written twice and U+2028 as
 `VBCodeProvider.cs:419-468,507-511,1694-1701`).
 The preservation file holds the path as `virtualPath` (`evidence-formats.md`, section 8).
 
-
 ## 6. What slopMop reads of it
 
 | Fact above | In slopMop |
-|---|---|
+| --- | --- |
 | The opening is a quotation mark, a comma, an integer literal, a bracket and a line end | The `opens` of the form `NemesIIS` in `internal/injection/injections.json`, on text where `readable` has written each quotation mark as `"` and `breaks` each line end. What stands before it is not read. |
 | The lines that hold the code in place | `scaffold`: left out of the code, so two requests whose statements agree are one code. |
 | The rest of the path is a comment, or a directive opened again | `closes`: the last line, where it begins so, is no code, and the page is read from it by `page`. |
@@ -197,7 +191,6 @@ The preservation file holds the path as `virtualPath` (`evidence-formats.md`, se
 | The path as one string of `#US` | `wideStrings` in `internal/inventory/strings.go` reads it by the marks of the form; `trace` ties the file to the requests whose code reads the same. |
 | The other strings of `#US`, `#Strings` and the instructions of `.cctor` | Not read: the path holds the code they are compiled from. |
 | A literal that reads a key by reflection | `s_autogenKeys` in the patterns of `MachineKeyRead`. |
-
 
 ## Not confirmed
 
@@ -223,14 +216,13 @@ The preservation file holds the path as `virtualPath` (`evidence-formats.md`, se
   are allowed by the grammar and named by rules (`expl_nemesiis_cve_2026_142748.yar`); no
   publisher prints a request that was sent with one.
 
-
 ## Sources
 
 Retrieved 2026-12-17. A page is given with the SHA-256 of what its address returned;
 `cited-resources.md` holds the record of each source, with its title and the day it was posted.
 
 | Source | Read | Address or repository |
-|---|---|---|
+| --- | --- | --- |
 | Searchlight Cyber, "NemesIIS: The Path to RCE in Microsoft IIS", 2026-12-09 | in full | `https://www.slcyber.io/research/nemesiis-writeup`, `8ccd566a5284db96cbf3e992766766a36e619e5e1a603059628921f9fa4d51b3` |
 | VulnCheck, "CVE-2026-142748: Microsoft .NET Framework RCE Analysis" | in full | `https://www.vulncheck.com/blog/cve-2026-142748-nemesiis`, `e824218e9293d64dec88f7d69b0f9c400b561273882ae1aec22e92bb2b92273d` |
 | SANS Internet Storm Center, diary 33616, 2026-12-11 | in full | `https://isc.sans.edu/diary/NemesIIS+Exploits+Using+CmdX+Headers+For+Command+Execution+Moving+back+to+Infocon+Green/33616/`, `4830ef9a52baf21b889ea10a4e734498f97cff10627b94ba93eb9db1ae82be94` |

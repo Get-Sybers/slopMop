@@ -58,7 +58,7 @@ server (reported, Dragos).
 The attacker's tooling progressed over three weeks of observation:
 
 | Phase | Tooling | CloudTrail user agent |
-|---|---|---|
+| --- | --- | --- |
 | Initial | Script impersonating Chrome on Windows | Chrome-on-Windows UA |
 | Second | Boto3 running inside OrbStack | Boto3 UA |
 | Third | AWS CLI on Kali Linux | `aws-cli` UA identifying Kali |
@@ -77,7 +77,7 @@ Dragos publishes two user-agent strings associated with ARTEX that "don't appear
 public indicator list that we could find" (reported, Dragos):
 
 | User agent | Context | Evidence source |
-|---|---|---|
+| --- | --- | --- |
 | `artex-agent` | Sent during ARTEX calls against stolen AWS keys | CloudTrail `userAgent` field |
 | `artex-judge-r121` | Sent during ARTEX calls against stolen AWS keys | CloudTrail `userAgent` field |
 
@@ -114,7 +114,7 @@ Dragos).
 CSA synthesises the Dragos study with the provider disclosure notices it triggered:
 
 | Provider | What happened | Period | Source |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Phala | Attacker chained a legacy internet-facing service with management interfaces that relied on loopback trust; gained control of a GPU inference server serving production traffic before full hardening; DeepSeek V4 Flash 0731 requests via OpenRouter should be treated as exposed | 21 Oct – 8 Nov 2026 | CSA citing Phala |
 | Together AI | Stored prompt samples in a private Hugging Face repository; an AI coding agent committed a credential granting access; attacker downloaded samples and tested credentials, five of which were Dragos canaries; affected models include MiniMax M3, GLM-5.2, Kimi K2.6 | Primarily 4 Jul, 8 Jul, 14 Jul 2026 | CSA citing Together AI |
 | Novita | Routing misconfiguration forwarded some MiniMax requests to MiniMax's official API rather than Novita-hosted infrastructure for more than five months; observed URL access but no use of AWS test keys | 28 May – 11 Nov 2026 | CSA citing Novita |
@@ -132,7 +132,7 @@ Bedrock configuration (reported, CSA).
 ## 3. Stage-by-stage chain: what the attacker did with stolen keys
 
 | Stage | Observed behaviour | Exact artefact as published | Log or file it is found in | ATT&CK technique |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Credential theft | Attacker copies prompt traffic at the ingress of three AI providers; extracts AWS keys, URLs, passwords, SSH credentials and git repository references from prompts | Canary AWS keys, URLs, DNS names, passwords, git refs | Provider-side request logs (not available to the victim) | T1552 Unsecured Credentials |
 | Credential validation | Tests each stolen AWS key; some within hours | `GetCallerIdentity` API call | CloudTrail | T1078.004 Valid Accounts: Cloud Accounts |
 | Credential validation (ARTEX) | ARTEX rechecks whether keys are still live | UA `artex-agent`, UA `artex-judge-r121` | CloudTrail `userAgent` field | T1078.004 |
@@ -202,7 +202,7 @@ Checked against the data tables at the current commit.
 ### What slopMop reads that the Dragos study describes
 
 | Observed artefact | slopMop coverage | File checked |
-|---|---|---|
+| --- | --- | --- |
 | `GetCallerIdentity` as a CloudTrail event name | `AccountEnumeration` (`T1087`) matches `getcalleridentity` after `eventName` | `activities.json` |
 | `aws s3api list-buckets` CLI command | Pattern in `CloudInfrastructureDiscovery` matches `s3api list-buckets` | `activities.json` |
 | `aws sts get-caller-identity` CLI command | `CloudAccountEnumeration` (`T1087.004`) matches it | `activities.json` |
@@ -215,7 +215,7 @@ Checked against the data tables at the current commit.
 ### What slopMop does not read that the Dragos study describes
 
 | Observed artefact | Gap | File checked |
-|---|---|---|
+| --- | --- | --- |
 | ARTEX user agents `artex-agent` and `artex-judge-r121` as indicators | `indicators.json` holds no ARTEX-specific user-agent patterns. Its type `UserAgent` takes a product followed by `/` and a version, which neither value has; only in a web-server log is the user agent of a request whose client is shown an indicator as it stands, cut to 200 bytes | `indicators.json`, `internal/trace/trace.go` |
 | CloudTrail records as records | slopMop has no reader of a cloud audit trail, by its design (`AGENTS.md`, rule 5); a web-server log is the one exception. `formats.json` reads a `.json`, `.jsonl` or `.ndjson` file as JSON, each string value a text value, so the values of a CloudTrail record are searched for activities and indicators; it names no field of CloudTrail, and none of `eventName`, `userAgent` or `sourceIPAddress` is a command field | `formats.json` |
 | AWS Secrets Manager enumeration (`secretsmanager:ListSecrets`, `secretsmanager:GetSecretValue`) | `activities.json` holds no pattern for Secrets Manager API calls or CLI commands | `activities.json` |
@@ -229,7 +229,7 @@ Checked against the data tables at the current commit.
 ## Not confirmed
 
 | Claim | Why not confirmed |
-|---|---|
+| --- | --- |
 | Whether `artex-judge-r121` is a model-generated user agent or compiled into an ARTEX fork | Dragos does not elaborate on the origin of the `r121` suffix |
 | Whether the ARTEX instance used in this incident carried intent identifiers in its calls | Dragos does not publish intent numbers |
 | The identity of the three compromised providers beyond Phala | Dragos and CSA do not name all three; Together AI's incident involved stored samples rather than live prompt interception |
@@ -241,7 +241,7 @@ Checked against the data tables at the current commit.
 ## Sources
 
 | # | Publisher | Date | URL | Read in full |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Dragos Inc. (HD Moore) | 19 Nov 2026 | `https://www.dragos.com/blog/ai-supply-chain-security-canary-tokens` | Yes |
 | 2 | Cloud Security Alliance, AI Safety Initiative | 23 Nov 2026 | `https://labs.cloudsecurityalliance.org/research/csa-research-note-inference-provider-prompt-theft-zdr-canary/` | Yes |
 | 3 | Dragos Inc. | undated (Nov 2026) | `https://www.dragos.com/blog/ai-assisted-ics-attack-water-utility` | Yes |

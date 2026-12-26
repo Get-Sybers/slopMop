@@ -1,7 +1,6 @@
-#!/usr/bin/env python3
 """Write internal/mitre/catalogue.json from the two upstream files.
 
-    scripts/mitre.py enterprise-attack.json ATLAS.yaml > internal/mitre/catalogue.json
+    python3 scripts/mitre.py enterprise-attack.json ATLAS.yaml > internal/mitre/catalogue.json
 
 The first is the ATT&CK enterprise STIX bundle of mitre-attack/attack-stix-data,
 the second a v6 ATLAS file of mitre-atlas/atlas-data. It needs PyYAML.

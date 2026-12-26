@@ -40,7 +40,7 @@ if [[ -f go.mod ]]; then
   done < <(grep -n '=>' go.mod || true)
   while IFS=: read -r line _; do
     fail "go.mod:${line}: assertion library"
-  done < <(grep -nE 'stretchr/testify|onsi/(gomega|ginkgo)|matryer/is|alecthomas/assert|frankban/quicktest|gotest\.tools' go.mod || true)
+  done < <(grep -nE 'stretchr/testify|onsi/(gomega|ginkgo)|matryer/is|alecthomas/assert|frankban/quicktest|gotest\.tools' go.mod | grep -v '// indirect$' || true)
 else
   fail "go.mod: missing"
 fi

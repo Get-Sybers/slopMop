@@ -22,7 +22,7 @@ counter only increases and does not reset between tasks or restarts (read in sou
 The worker reads the intent number in three places on every turn:
 
 | Place | How | Source |
-|---|---|---|
+| --- | --- | --- |
 | Run folder | `tasks/<task>/i<N>/`, set as the working directory | `agent/worker.go:405-413` |
 | Session name | `exp<E>-worker-i<N>` | `agent/worker.go:111-112` |
 | First user message | `Intent id: <N> (pass it when writing back record_fact / report_finding)` | `agent/worker.go:570-572` |
@@ -64,7 +64,7 @@ no victim, file name or folder.
 ### Table of published values
 
 | Value (exactly as published) | Kind of value | Log or field it appears in | Framework | Publisher and standing |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `i3694canary` | Account name (username) at registration | Bitrise application log; `account created` event | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
 | `i3694canary` registered "with a new personal Gmail address" | Account-plus-email: the account carries an email address whose local part is not published | Bitrise sign-up endpoint | ARTEX | Bitrise, 19 Nov 2026 (reported, read in full) |
 | `artex-i21861-canary` | User-Agent string | Cognito `SignUp` and subsequent API calls; CloudTrail `userAgent` field | ARTEX | Datadog Security Labs, 9 Nov 2026 (reported, read in full) |
@@ -186,7 +186,7 @@ mailboxes" (reported).
 ## 4. Cairn identifiers beside ARTEX identifiers
 
 | Property | ARTEX | Cairn |
-|---|---|---|
+| --- | --- | --- |
 | Format | `i<N>`, unpadded, e.g. `i3694`, `i21861` | `i<NNN>`, zero-padded to three digits, e.g. `i001`, `i003` |
 | Scope | Global to the database instance; shared across all tasks | Per-project; restarts at 1 for each new project |
 | Counter shared with | Facts, findings, hints, digests (all node types) | Intent counter is separate; facts are `f001`, hints `h001` |
@@ -205,7 +205,7 @@ mailboxes" (reported).
 `internal/intent/paths.json` holds four rules (read in source):
 
 | Rule | Pattern | What it matches |
-|---|---|---|
+| --- | --- | --- |
 | `file name` | `i` followed by 1-19 digits, bounded by non-alphanumeric characters or start/end, in a file name component | `i3694`, `i21861`, `i001` |
 | `run folder` | `tasks/<task>/i<N>/` | ARTEX run-folder convention only |
 | `session` | `exp<E>-worker-i<N>` | ARTEX session-name convention only |
@@ -236,6 +236,7 @@ attributes nothing (read in source).
 address such as `i3694canary@mailbox.example` matches this pattern.
 
 `internal/exposure/exposures.json` has a kind `email` with:
+
 - `account: true` and `targeted` with title "Email addresses" (read in source).
 - Under `accounts`, the shape `{"activity": "EmailAccountDiscovery", "technique": "T1087.003",
   "value": "@"}` matches any exposed value that contains `@` (read in source).
@@ -308,7 +309,7 @@ one.
 ## Not confirmed
 
 | Claim | Why not confirmed |
-|---|---|
+| --- | --- |
 | Whether the Gmail address used to register `i3694canary` carries `i3694` or `3694` in its local part | Bitrise withholds the address |
 | The specific email subjects that GTIG says carry "incremental numeric markers" | GTIG gives no example |
 | Whether `nonexistent-i3185` in the Unit 42 indicator list is an ARTEX intent identifier | Unit 42 does not explicitly state so; inferred from its position in the same list as ARTEX-attributed traffic |
@@ -320,7 +321,7 @@ one.
 ## Sources
 
 | # | Publisher | Date | URL | Read in full |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Wiz (R. McCarthy, H. Ramati) | 25 Nov 2026 | `https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn` | Yes |
 | 2 | Wiz (R. McCarthy, H. Ramati) | 23 Nov 2026 | `https://www.wiz.io/blog/agentic-attacks-artex-offensive-ai-frameworks` | Yes |
 | 3 | Bitrise | 19 Nov 2026 | `https://bitrise.io/artex-incident-report` | Yes |

@@ -5,7 +5,6 @@ Google Cloud Security on ARTEX in the wild. `trace-back.md` is the document to
 open first. Read from the publisher pages listed in the sources table; The DFIR Report has published no full case study on ARTEX as of
 2026-12-16 and is noted separately.
 
-
 ## 1. Huntress: "Fast (Loud) and Furious: ARTEX Intrusions Leave Behind a Noisy Trail"
 
 **Publisher:** Huntress.
@@ -46,7 +45,7 @@ request for AWS instance role credentials. Further investigation found:
   directories (reported, Huntress).
 - Chinese characters leaked into commands as section labels:
 
-```
+```text
 -c cd /usr/local/tomcat/logs; ls -la --time-style=+%H:%M access_log* 2>/dev/null \
 | tail -5; echo '--- 各文件含 zz 的行数'; for f in access_log*.txt; do \
 printf '%s: ' "$f"; grep -c 'zz' "$f" 2>/dev/null; done; echo '--- 最新行'; \
@@ -81,7 +80,7 @@ Huntress).
 ### Artefact patterns across incidents
 
 | Pattern | Detail | Where found |
-|---|---|---|
+| --- | --- | --- |
 | `zz` prefix | JSP files (`/tmp/zz*.jsp`), SQL Agent job names (`zz201_*`), strings in Tomcat access logs | File system; SQL Server Agent log (Event ID 208); web server access logs |
 | `artx` file naming | `C:\Windows\Temp\artx_*`, `C:\Users\Public\artx*.ps1` | File system |
 | Leaked intent IDs | `i34211` in a command | EDR process events, command-line logs |
@@ -100,7 +99,7 @@ offensive framework (reported, Huntress).
 ### IOCs (from Huntress)
 
 | Item | Description |
-|---|---|
+| --- | --- |
 | `C:\Windows\Temp\artx_*` | Files with the `artx_` prefix, November 15 incident |
 | `C:\Users\Public\artx*.ps1` | PowerShell scripts, November 15 incident |
 | `/tmp/zz*.jsp` | `zz`-prefixed JSP files, November 26 Tomcat intrusion |
@@ -155,7 +154,7 @@ low-to-medium on its own telemetry; medium-to-high with Microsoft's attribution
 ### IOCs (from Huntress)
 
 | Item | Description |
-|---|---|
+| --- | --- |
 | `144.172.64[.]128` | Application sign-ins and Graph activity |
 | `144.172.64[.]99` | Cross-tenant password spray, 10–14 Oct |
 | `194.165.16[.]21` | Possible link (reuse of `python-requests/2.31` in spray) |
@@ -261,13 +260,12 @@ mass exploitation operation using Claude Code and OpenClaw, but this relates to 
 different framework (Bissa Scanner / React2Shell CVE-2025-55182) and does not name
 ARTEX, Cairn or NemesIIS (reported, The DFIR Report; read in full).
 
-
 ---
 
 ## 6. Consolidated table: stage, behaviour, artefact, evidence source, ATT&CK, publisher
 
 | Stage | Observed behaviour | Exact artefact as published | Log or file | ATT&CK | Publisher |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Execution | Encoded PowerShell from `sqlservr.exe` child | `powershell -NoProfile -EncodedCommand` | PowerShell Event Log (Event ID 600) | T1059.001 | Huntress |
 | Execution | SQL Server spawns `cmd.exe` as SYSTEM | `sqlservr.exe` → `cmd.exe` as `NT AUTHORITY\SYSTEM` | Sysmon 1; Security 4688 | T1059.003 | Huntress |
 | Discovery | Tomcat commands with Chinese labels | `各文件含 zz 的行数`, `最新行`, `9099 是否关闭` | EDR command-line logs | T1082 | Huntress |
@@ -287,7 +285,6 @@ ARTEX, Cairn or NemesIIS (reported, The DFIR Report; read in full).
 | AI-agent signal | 270+ commands in under an hour | 82 in one 10-minute interval | EDR process events | — | Huntress |
 | AI-agent signal | User agent truncation (`2.31` vs `2.31.0`) | `python-requests/2.31` (library sends `2.31.0`) | Entra sign-in logs | — | Huntress |
 | AI-agent signal | Fire-after-gone: 22 min of rejected requests | Requests to deleted SP every 4–8 s | Entra sign-in logs | — | Huntress |
-
 
 ## 7. What slopMop reads now and what it holds nothing for
 
@@ -319,21 +316,19 @@ Checked against the data tables at the commits in this repository:
   (`AGENTS.md`, rule 5), a web-server log the one exception (read in source,
   `internal/structured/formats.json`, `docs/03-Architecture.md` section 10).
 
-
 ## Not confirmed
 
 | Claim | Reason |
-|---|---|
+| --- | --- |
 | The DFIR Report posted ARTEX logs naming `gpt-5-mini` and `DeepSeek-V4-Flash` | From Frank Ully's timeline citing a social-media post; no published DFIR Report page |
 | PRC-nexus group developing custom attack framework | GTIG reports evidence; no indicators or campaign detail published |
 | `exploit_agent` victims | GTIG says French media, entertainment, education; no IOCs or specific victims named |
 | Huntress December 1 intent ID `i34211` as ARTEX-specific | Huntress assesses the incident as likely linked to ARTEX; not independently confirmed |
 
-
 ## Sources
 
 | # | Publisher | Date | URL | Read in full |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Huntress | 2026-12-07 | `https://www.huntress.com/blog/detecting-artex-intrusions` | Yes |
 | 2 | Huntress | 2026-10-26 | `https://www.huntress.com/blog/connectwise-attack-ai` | Yes |
 | 3 | GTIG / Mandiant | 2026-11-16 | `https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold` | Yes |

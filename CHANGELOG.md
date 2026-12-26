@@ -49,6 +49,23 @@ All notable changes to this project are recorded in this file. The format follow
 - The section `Use` of `README.md` is `Quick start`. It shows two commands, one that reads a
   folder of an image and one that reads a folder, each with `-start` and `-outdir`, and a
   picture of the HTML report, `docs/report-html.png`, where it showed the printed report.
+- CI calls the reusable workflows of [BalrogsGate](https://github.com/Get-Sybers/BalrogsGate) at one
+  release and runs the checks of `make conform` through them. New among its checks are the tests
+  on Linux for arm64, the linters of the scripts and of the workflows, the style, the internal
+  links and the spelling of the documentation, and gitleaks over the whole history.
+  `docs/04-Conformance.md` describes the jobs.
+- `.github/workflows/update.yml` moves the hooks and the `go` directive to their newest versions
+  every week, in one pull request.
+- gomount is v0.6.0, where it was v0.4.1.
+- `scripts/structlint.sh` passes an assertion library that `go.mod` names as `// indirect`: a
+  dependency of slopMop tests with it, and slopMop does not.
+- `scripts/mitre.py` is run with `python3`, as its help says. It had a shebang and no mode to run.
+
+### Fixed
+
+- Ten rows of tables in `docs/research` lost a part of what they hold when they were shown,
+  behind a `|` that was not escaped or in a cell too many, and an eleventh had its last cells one
+  column to the left. Each has the columns of its table.
 
 ### Removed
 

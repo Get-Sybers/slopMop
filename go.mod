@@ -3,12 +3,13 @@ module github.com/get-sybers/slopmop
 go 1.27.5
 
 require (
-	github.com/Get-Sybers/gomount v0.4.1
+	github.com/Get-Sybers/gomount v0.6.0
 	modernc.org/sqlite v1.64.0
 	www.velocidex.com/golang/go-ntfs v0.2.1
 )
 
 require (
+	github.com/Get-Sybers/gopinfo v0.5.1 // indirect
 	github.com/Velocidex/go-ewf v0.0.0-20260301075014-ed09cb7887b6 // indirect
 	github.com/Velocidex/json v0.0.0-20220224052537-92f3c0326e5a // indirect
 	github.com/Velocidex/ordereddict v0.0.0-20250821063524-02dc06e46238 // indirect
@@ -20,7 +21,9 @@ require (
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	github.com/stretchr/testify v1.11.1 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/tools v0.53.0 // indirect
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect

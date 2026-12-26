@@ -60,8 +60,8 @@ BaaRai) instructs it to:
 2. Judge whether goals are met, using `prove_goal`.
 3. Dispatch new exploration intents via `add_intent` (batch, at most four per round).
 
-Each intent is "one natural-language sentence describing the direction (full target address
-+ what to do + why)" (read in source: `agent/planner.go:575`). The planner prompt
+Each intent is "one natural-language sentence describing the direction (full target address +
+what to do + why)" (read in source: `agent/planner.go:575`). The planner prompt
 prioritises depth over coverage, demands diverse routes ("2-3 routes with different
 mechanisms in parallel"), requires serial exploit chains to be dispatched step by step
 rather than in parallel, and enforces a discovery quality gate before declaring a route
@@ -152,7 +152,7 @@ The `egress` package (`egress/egress.go`, BaaRai) implements a noise governor wi
 profiles (read in source: `egress/egress.go:55-58`):
 
 | Profile | RPS/host | Burst | MaxPerHost | MaxGlobal | Jitter | CacheTTL |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | off | - | - | - | - | - | - |
 | quiet | 2 | 4 | 1 | 8 | 0.5 | 1 min |
 | balanced | 5 | 10 | 2 | 16 | 0.2 | 30 s |
@@ -188,6 +188,7 @@ caller that enqueues this probe with the assessment identity context.
 
 Common probe behaviour across all four checkouts (read in source:
 `enrich/enrich.go:454-489`, BaaRai; `:232-257` icebergn2026):
+
 - Method: GET
 - Reads up to 1 MiB of response body
 - Extracts the HTML `<title>` with a regex
@@ -210,7 +211,7 @@ proxy.
 ### 2.5 User agents visible on a target
 
 | User agent | Source | Forks | On-target visibility |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `artex-enrich/1.0` | `enrich/enrich.go` | 3 of 4 (panda0x123, icebergn2026, bdg9412) | target web server logs |
 | `ARTEX-Assessment/1.0` (optionally with `(engagement=<ref>)`) | `intercept/assessment_identification.go`, `config/task_user_agents.go` | BaaRai only (replaces `artex-enrich/1.0`) | target web server logs, only when a `task_user_agents` entry is configured |
 | `Go-http-client/1.1` | Go default HTTP transport | BaaRai enrichment probe without `task_user_agents` | target web server logs |
@@ -233,7 +234,7 @@ of 4.
 ### 3.1 Marker strings (in code, stable across forks)
 
 | Marker | Where | Forks |
-|---|---|---|
+| --- | --- | --- |
 | Run folder `tasks/<task>/i<N>/` | `agent/worker.go:317` | all 4 |
 | Session name `exp<E>-worker-i<N>` | `agent/worker.go:101` | all 4 |
 | `ARTEX_EXEC_TASK` env var on worker subprocesses | `agent/worker.go:276` | all 4 |
@@ -246,7 +247,7 @@ of 4.
 ### 3.2 Control-framing marker (in code, varies by fork)
 
 | Variant | Forks |
-|---|---|
+| --- | --- |
 | `【ARTEX 平台管控·非目标防御】` | all 4 (panda0x123, icebergn2026, bdg9412, BaaRai) |
 
 The `systemBlockMessage` function in `guard/guard.go` prepends `【ARTEX 平台管控·非目标防御】`
@@ -262,6 +263,7 @@ prompt text, not the guard audit marker.
 ### 3.3 Proof-of-concept conventions (in prompts, model-dependent)
 
 The worker prompt instructs the model to:
+
 - Write scripts, payloads, captured response bodies and temporary data into the intent's
   run folder (`tasks/<task>/i<N>/`) and not in `/tmp`.
 - Name finding evidence with verbatim quotes from tool output.
@@ -296,7 +298,7 @@ anti-forensics.
 ### 3.5 Credential-handling tools
 
 | Tool | Forks | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `save_task_credential` | BaaRai only (1 of 4 at the commits read) | records a test account the agent registered on the target |
 | `record_credential` | icebergn2026/artex-ld only | records a credential with type, source, target |
 | `mark_credential_verified` | icebergn2026/artex-ld only | marks a credential confirmed to work |
@@ -306,7 +308,7 @@ anti-forensics.
 ## 4. Differences between the four checkouts
 
 | Feature | BaaRai e9d4217 | panda0x123 48adc7f | icebergn2026 f89a374 | bdg9412 556495c |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Skills count | 16 | 12 | 3 | 4 |
 | `artex-enrich/1.0` UA in code | absent (replaced by `ARTEX-Assessment/1.0`) | present | present | present |
 | `norma/0.4` UA | absent (does not vendor norma) | present | present | absent |
@@ -332,6 +334,7 @@ The `detections/` folder in bdg9412/artex-ko-plus (read in source:
 names these artefacts:
 
 **Indicators** (that fork's claims):
+
 - `artex-enrich/1.0` HTTP User-Agent (target-side, high)
 - `artex-selfupdate` HTTP User-Agent (forensic/host-side, medium)
 - `【ARTEX 平台管控·非目标防御】` guard audit marker (forensic, high)
@@ -341,6 +344,7 @@ names these artefacts:
 - `exploration_nodes` PostgreSQL table (forensic, host triage)
 
 **Sigma rules**:
+
 - `artex_enrich_user_agent.yml`: inbound `artex-enrich/1.0` User-Agent (webserver logs)
 - `artex_guard_audit_framing.yml`: control-framing marker in application logs
 - `artex_recording_proxy_ca.yml`: creation of `_ca/mitmproxy-ca-cert.pem` (file events)
@@ -349,6 +353,7 @@ names these artefacts:
   guard-marker-then-destructive-command sequences
 
 **Suricata rules**:
+
 - sid 1000001: `artex-enrich/` prefix in HTTP User-Agent (single request)
 - sid 1000002: same with detection_filter for high-rate enumeration (30 in 300 s)
 - sid 1000003: `norma/` prefix in HTTP User-Agent
@@ -391,7 +396,7 @@ Checked against the data tables at the commits in this repository:
 ## Sources
 
 | Source | Type | Commit/line |
-|---|---|---|
+| --- | --- | --- |
 | BaaRai/ARTEX `agent/promptcatalog.go` | read in source | e9d4217 |
 | BaaRai/ARTEX `agent/worker.go:286-324` | read in source | e9d4217 |
 | BaaRai/ARTEX `agent/planner.go:525-579` | read in source | e9d4217 |

@@ -19,7 +19,7 @@ Markdown prompt and returns JSON.
 The graph is held on the Cairn Server (`README.md:51-57`):
 
 | Concept | Meaning |
-| ------- | ------- |
+| --- | --- |
 | **Fact** | a confirmed finding written to the board (identifier `f<NNN>`, or the reserved `origin` and `goal`) |
 | **Intent** | a declared direction of exploration that no worker has carried out |
 | **Hint** | human judgement injected at any time, read by agents on their next read |
@@ -32,7 +32,7 @@ Workers coordinate only through the board; there is no direct communication betw
 All three run on the same worker (`README.md:72-78`):
 
 | Task | Trigger | Input | Output |
-| ---- | ------- | ----- | ------ |
+| --- | --- | --- | --- |
 | **Bootstrap** | the project holds only `origin` and `goal` | `{origin}`, `{goal}`, `{hints}` (`prompts/default/bootstrap.md:26-39`) | a fact, and `complete` if the goal is met |
 | **Reason** | the graph has changed | the graph snapshot, the fact identifiers, the open intents, `{max_intents}` (`reason.md:36-54`) | `complete`, new intents, or nothing |
 | **Explore** | an open intent exists | the graph snapshot, the intent's identifier and description (`explore.md:24-37`) | one fact |
@@ -103,7 +103,7 @@ gaps" (reported: Wiz). The ARTEX side is held in `docs/research/artex/intent-ide
 identifier in a path, never in text, and two forms that name the frameworks whose form it has:
 
 | Rule | What it matches | A Cairn identifier such as `i001` |
-| ------- | --------------- | ---------------------------------- |
+| --- | --- | --- |
 | `file name` | `i` and 1 to 19 digits as a token of a file name | yes, in a file name |
 | `run folder` | `tasks/<task>/i<N>/`, ARTEX's run folder | no |
 | `session` | `exp<E>-worker-i<N>`, ARTEX's session name | no |
@@ -253,7 +253,7 @@ All stand on the operator's host.
 ### 4.1 In code
 
 | Quirk | Where | Source |
-| ----- | ----- | ------ |
+| --- | --- | --- |
 | Container name prefix `cairn-dispatch-` | container manager | `containers.py:20` |
 | Graph snapshot `/tmp/cairn-prompts/<phase>-<12 hex>/graph.yaml` | task module | `tasks/common.py:17`, `:63` |
 | Pi folder `/tmp/cairn-pi/<worker>/` with `models.json` and `sessions/` | Pi adapter | `workers/adapters/pi.py:161-170`, `:192-197` |
@@ -270,7 +270,7 @@ All stand on the operator's host.
 ### 4.2 In prompts
 
 | Quirk | Where | Source |
-| ----- | ----- | ------ |
+| --- | --- | --- |
 | The intent identifier and description as `{intent_id}` and `{intent_description}` | explore and explore conclude prompts | `explore.md:30-37`; `explore_conclude.md:35`, `:40`; `tasks/explore.py:98-99` |
 | Open intents as a JSON array with `"id"`, `"from"`, `"description"`, `"worker"` | reason prompt | `tasks/reason.py:83-92` |
 | "Return only one raw JSON object" | every prompt | `bootstrap.md:5`, `bootstrap_conclude.md:7`, `explore.md:6`, `explore_conclude.md:7`, `reason.md:8` |
@@ -352,7 +352,7 @@ scheme (reported: Wiz, 2026-11-25).
 ## Sources
 
 | # | Source | Version or record | Read |
-| - | ------ | ------ | ------ |
+| --- | --- | --- | --- |
 | 1 | `https://github.com/oritera/Cairn`: `README.md`, `Dockerfile`, `docker-compose.yaml`, `dispatch.example.yaml`, `.github/workflows/build-container-ghcr.yml`, `container/Dockerfile`, `container/AGENTS.md`, `container/.agents/skills/tsec-actions/SKILL.md`, `docs/specs/dispatcher-design.md`, `cairn/src/cairn/server/` (`app.py`, `models.py`, `services.py`, `routers/export.py`), `cairn/src/cairn/dispatcher/` (`config.py`, `prompting.py`, `prompts/default/*.md`, `scheduler/loop.py`, `tasks/*.py`, `workers/base.py`, `workers/adapters/*.py`, `runtime/containers.py`) | `8e7e0ea67552383851dfcabfba0c4e9c8d007878` | in full |
 | 2 | Wiz, "Inside Agentic Offensive Frameworks: Intent IDs", 2026-11-25, `https://www.wiz.io/blog/agentic-offensive-frameworks-intent-ids-artex-cairn` | retrieved 2026-12-16; SHA-256 `76f06ca49cdb2001a98f9f286cdcc143d259e2c82629709431656eade793ae20` | in full, without its figure |
 | 3 | `internal/tooling/tools.json`, `internal/tactic/tactics.json`, `internal/intent/paths.json`, `internal/intent/intent.go`, `internal/command/intents.go`, `docs/03-Architecture.md` of this repository | the commit of this document | the entries named |

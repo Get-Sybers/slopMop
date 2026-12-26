@@ -12,7 +12,7 @@ plainly.
 none of the 12 is "the original" — they are mirrors and forks taken after the fact.
 
 | checkout | commit | skills |
-|---|---|---|
+| --- | --- | --- |
 | BaaRai_ARTEX | 278de8b | 10 |
 | Core-RCE_ARTEX-original-version | 2bea670 | 3 |
 | Hinln_ARTEX | f3e3f54 | 3 |
@@ -123,7 +123,7 @@ indicator CSV (`detections/indicators/artex_indicators.csv`), written by that fo
 maintainers, not generated. Checking the generator's output against it line by line:
 
 | their row | in the generated output? |
-|---|---|
+| --- | --- |
 | `artex-enrich/1.0` (UA) | yes — `ArtexUserAgent` |
 | `artex-selfupdate` (token) | yes — `ArtexToken` |
 | `【ARTEX 平台管控·非目标防御】` (marker) | yes — `ArtexMarker` |

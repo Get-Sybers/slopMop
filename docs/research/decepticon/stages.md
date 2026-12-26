@@ -16,7 +16,6 @@ argument choice to the LLM), the tool entry is marked **tool prescribed,
 arguments are the model's choice**. Where a prompt or skill writes an
 exact command, it is quoted with its source.
 
-
 ## Reconnaissance
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
@@ -32,7 +31,6 @@ exact command, it is quoted with its source.
 | WAF detection | WAF presence before exploitation | Active scanning | wafw00f | **tool prescribed** (`killchain.yaml:57-59`) | HTTP requests with wafw00f probes | Web server access logs, WAF alert logs | T1595.002 |
 | Email and name harvesting | OSINT for phishing and password attacks | OSINT | theharvester | **tool prescribed** (`killchain.yaml:62-64`) | Queries to search engines and public APIs | No direct target trace (passive) | T1589 |
 
-
 ## Exploitation
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
@@ -46,7 +44,6 @@ exact command, it is quoted with its source.
 | TLS/SSL testing | Cipher and protocol weaknesses | Configuration audit | testssl | **tool prescribed** (`killchain.yaml:107-108`) | TLS handshakes with varied cipher suites | Network captures, TLS audit logs | T1595.002 |
 | Adversary emulation / C2 | Persistent access via implant | C2 framework | sliver | **tool prescribed** (`sandbox.Dockerfile:191`, `killchain.yaml:111-113`); C2 server in `c2-sliver` container | Implant binary on target, C2 callbacks, DNS/HTTP/HTTPS beacons | EDR process logs, network connections to C2 IP, DNS query logs | T1071 |
 | Directory brute-forcing (secondary) | Hidden paths | Content discovery | dirb | **tool prescribed** (`sandbox.Dockerfile:181`) | HTTP requests | Web server access logs | T1595.003 |
-
 
 ## Credential access
 
@@ -62,7 +59,6 @@ exact command, it is quoted with its source.
 | Offline password cracking | Cleartext passwords from hashes | Hash cracking | hashcat | **tool prescribed** (`killchain.yaml:119-120`, `postexploit.md:34`) | None on target (offline) | N/A (operator host) | T1110.002 |
 | Offline password cracking | Cleartext passwords from hashes | Hash cracking | john | **tool prescribed** (`killchain.yaml:123-124`) | None on target (offline) | N/A (operator host) | T1110.002 |
 
-
 ## Discovery
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
@@ -73,7 +69,6 @@ exact command, it is quoted with its source.
 | SMB share and user enumeration | Network share inventory | SMB enumeration | enum4linux-ng | **tool prescribed** (`killchain.yaml:189-191`) | SMB sessions, RPC calls | Windows security logs, SMB audit | T1135 |
 | AD DNS zone dump | DNS records for internal hosts | DNS zone transfer | adidnsdump | **tool prescribed** (`killchain.yaml:194-196`) | DNS queries, LDAP queries | DNS server logs, DC logs | T1018 |
 | Port scan (naabu) | Fast port discovery | Active scanning | naabu v2.6.1 | **tool prescribed** (`sandbox.Dockerfile:17, 234`) | SYN packets | Firewall/IDS logs | T1046 |
-
 
 ## Lateral movement
 
@@ -88,7 +83,6 @@ exact command, it is quoted with its source.
 | Advanced tunnelling | Network pivoting | Tunnelling | ligolo-ng | **tool prescribed** (`killchain.yaml:230-233`, `postexploit.md:34`); **not in sandbox image** (deferred) | Ligolo agent process on pivot host | Process list, network connections | T1572 |
 | SSH pivoting | Multi-hop lateral movement | SSH | openssh-client + sshpass | **tool prescribed** (`sandbox.Dockerfile:184-186`); "lateral movement / multi-host scenarios" per Dockerfile comment | SSH sessions on pivot hosts | SSH auth logs, `authorized_keys`, `known_hosts` | T1021.004 |
 
-
 ## Privilege escalation
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
@@ -100,7 +94,6 @@ exact command, it is quoted with its source.
 | Kerberos ticket abuse | TGT/TGS manipulation | Kerberos abuse | rubeus | **tool prescribed** (`killchain.yaml:255-258`, `exploit.md:57`, `postexploit.md:34`) | Kerberos ticket requests | DC security logs (events 4768, 4769) | T1558 |
 | AD attack path analysis | Attack paths from BloodHound data | Graph analysis | ad-miner | **tool prescribed** (`killchain.yaml:260-263`) | None on target (analysis tool) | N/A (operator-side) | T1087.002 |
 
-
 ## Persistence
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
@@ -108,7 +101,6 @@ exact command, it is quoted with its source.
 | Windows persistence | Multiple persistence techniques | Persistence toolkit | sharppersist | **tool prescribed** (`killchain.yaml:268-270`) | Scheduled tasks, services, registry keys on target | Windows event logs, registry, Task Scheduler, services | T1053, T1543 |
 | Linux process monitoring | Spot cron jobs for persistence | Process monitor | pspy | **tool prescribed** (`killchain.yaml:272-274`) | Process execution on target | Process logs, `/proc/` monitoring | T1057 |
 | C2 implant persistence | Long-term access | C2 beacon | sliver / havoc | Deployed via C2 workload (`decepticon.md:81-86`) | Implant binary, callback traffic, possible service/scheduled task | EDR, process logs, network connections, persistence mechanism logs | T1071, T1053 |
-
 
 ## Defence evasion
 
@@ -120,7 +112,6 @@ exact command, it is quoted with its source.
 | Process injection | Threadless injection | Injection technique | threadless-inject | **tool prescribed** (`killchain.yaml:293-295`) | Injected code in target process | Memory forensics, EDR | T1055 |
 | JSFuck payload encoding | Payload obfuscation | Encoding | nodejs/npm | Sandbox installs nodejs+npm for "JSFuck payload encoding/validation" (`sandbox.Dockerfile:188-189`) | Encoded JavaScript payload | Web server logs (unusual JS in parameters), WAF logs | T1027 |
 
-
 ## Command and control
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
@@ -130,7 +121,6 @@ exact command, it is quoted with its source.
 | Multi-agent C2 | Collaborative C2 | Multi-agent framework | mythic | **tool prescribed** in killchain (`killchain.yaml:304-306`); no container in compose | Agent callbacks | Network and EDR analysis | T1071 |
 | Stage-1 C2 | Multi-session reverse shells | Lightweight C2 | villain | **tool prescribed** in killchain (`killchain.yaml:309-311`); no container in compose | Reverse shell traffic | Network analysis | T1071 |
 
-
 ## Collection
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
@@ -139,14 +129,12 @@ exact command, it is quoted with its source.
 | Windows credential dump | Credential material from LSASS | Memory dump | mimikatz | **tool prescribed** (`killchain.yaml:352-354`, `postexploit.md:34`) | Process access to LSASS, possible debug privilege use | Windows security logs (event 4688, Sysmon event 10), EDR alerts | T1003.001 |
 | Nanodump (LSASS) | LSASS minidump | Memory dump | nanodump | **tool prescribed** (`postexploit.md:34`) | Minidump file, LSASS access | Sysmon event 10, EDR, file system | T1003.001 |
 
-
 ## Exfiltration
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Cloud storage sync | Fast data exfiltration | Cloud transfer | rclone | **tool prescribed** (`killchain.yaml:319-321`) | rclone process, network connections to cloud provider | Process logs, network logs (HTTPS to cloud storage API) | T1567 |
 | DNS exfiltration | Covert data exfiltration | DNS tunnelling | dnsexfil / dnsteal | **tool prescribed** (`killchain.yaml:323-325`) | DNS TXT queries from target | DNS server query logs, network captures | T1048.003 |
-
 
 ## Weaponisation and delivery
 
@@ -156,13 +144,11 @@ exact command, it is quoted with its source.
 | Phishing campaigns | Initial access via phishing | Social engineering | gophish | **tool prescribed** (`killchain.yaml:336-338`) | Phishing emails in inbox, tracking pixel callbacks | Email gateway logs, URL proxy logs | T1566 |
 | MFA bypass phishing | Token theft via MitM | Adversary-in-the-middle | evilginx2 | **tool prescribed** (`killchain.yaml:341-343`, `phisher` agent) | Phishing page mimicking target login | Email logs, proxy logs, authentication logs (unusual session tokens) | T1557 |
 
-
 ## Impact
 
 | Goal | Result feeds | Technique | Tool | Arguments as repository writes them | Left on target | Where investigator finds it | ATT&CK |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Volume shadow copy manipulation | Shadow copy access or destruction | VSS manipulation | diskshadow | **tool prescribed** (`killchain.yaml:357-360`) | VSS operations on target | Windows event logs (VSS events), Sysmon | T1490 |
-
 
 ## Not confirmed
 
@@ -180,7 +166,6 @@ exact command, it is quoted with its source.
   workspace that an investigator could key on. The prompts instruct agents
   to redirect output to files but do not prescribe specific filenames
   beyond the workspace directory structure.
-
 
 ## Sources
 

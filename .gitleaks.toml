@@ -4,3 +4,7 @@ useDefault = true
 [[allowlists]]
 description = "synthetic evidence fixtures"
 paths = ['''(^|/)testdata/''']
+
+[[allowlists]]
+description = "synthetic credentials in the tests of what reads credentials"
+paths = ['''^internal/(command|exposure|indicator)/[a-z_]+_test\.go$''']

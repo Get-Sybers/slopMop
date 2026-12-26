@@ -44,7 +44,7 @@ disk image or a UAC collection, and it never executes anything it reads.
 
 IYKYK, if you're here, you know the volume of data to analyse is enormous. You probably also know
 the range and scope these campaigns touch. If you don't, don't worry you can find collated and
-derived research [here](https://github.com/Get-Sybers/slopMop/tree/main/docs/research).
+derived research in [docs/research](https://github.com/Get-Sybers/slopMop/tree/main/docs/research).
 
 ## Offered outputs
 

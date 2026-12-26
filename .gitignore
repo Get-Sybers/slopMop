@@ -1,4 +1,5 @@
 .cache/
+.lycheecache
 bin/
 coverage.out
 *.test

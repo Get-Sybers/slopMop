@@ -7,7 +7,6 @@ For what a victim sees and how each observable ties back to its cause, open
 `trace-back.md` first. Read from `BitterSecurity/Decepticon` at commit `2436796`
 and slopMop's data files.
 
-
 ## Tools installed in the sandbox image
 
 These are present in the Kali sandbox container at build time.
@@ -91,7 +90,6 @@ These are present in the Kali sandbox container at build time.
 
 (**read in source**: `containers/sandbox.Dockerfile:341-377`)
 
-
 ## Tools prescribed by agent prompts but not in the sandbox image
 
 These are named in specialist agent prompts or the role roster and are expected to
@@ -131,7 +129,6 @@ be installed at runtime via `apt-get install` or `pip install`.
 | Volatility3 | `forensicator` (implied) | No | No |
 
 (**read in source**: agent prompts throughout, `role_roster.json` descriptions)
-
 
 ## Tools in kill-chain reference only (not in sandbox image or agent prompts)
 
@@ -184,7 +181,6 @@ are not specifically named in agent prompts (though agents may choose them).
 
 (**read in source**: `killchain.yaml:1-360`)
 
-
 ## C2 frameworks as infrastructure
 
 | Framework | Compose service | Profile | Network | In `tools.json` |
@@ -194,7 +190,6 @@ are not specifically named in agent prompts (though agents may choose them).
 | BloodHound CE | `bhce` | `ad` | `decepticon-net` | (BloodHound.py is in tools.json) |
 
 (**read in source**: `docker-compose.yml:625-854`, `docker-compose.havoc.yml:1-35`)
-
 
 ## Summary: slopMop coverage
 
@@ -225,7 +220,6 @@ tools it files `nuclei` and `nikto` under `T1595.002` and `gobuster`, `dirb`,
 but does not name Decepticon-specific tools or structures
 (**read in source**: `internal/activity/activities.json`).
 
-
 ## Not confirmed
 
 - Default user agents for nuclei, sqlmap, gobuster, nikto, httpx, katana, naabu,
@@ -238,7 +232,6 @@ but does not name Decepticon-specific tools or structures
   in the apt install list.
 - Exact tool versions for apt-installed packages (Kali rolling pins only by
   repository state at build time).
-
 
 ## Sources
 
