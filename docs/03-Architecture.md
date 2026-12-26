@@ -66,7 +66,7 @@ progress    -> render
 
 Two packages import another module. `volume` imports
 [gomount](https://github.com/Get-Sybers/gomount), with the readers of NTFS and of EWF images it
-is built on, and go-ntfs itself for the index of a folder. `store` imports
+is built on. `store` imports
 [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), SQLite as Go code, so the build
 stays `CGO_ENABLED=0`. Every other package uses the standard library alone.
 
@@ -260,15 +260,15 @@ folder lists, and a file opened to be read. Everything after the read is the sam
   goroutine as before, between the reads.
 - A fault inside a reader of gomount is caught and given as an error of the volume or of the
   file: an image is evidence, and what it holds does not stop the run.
-- `ntfsfs` of gomount lists a name of a folder only where the record it names can be read, and
-  says nothing of the others. `volume` opens an NTFS volume a second time with go-ntfs, over
-  the same reader, and reads the index of each folder it lists: a name whose record cannot be
-  read is an `Entry` marked `Lost`, a file or a folder as the index says. `inventory` lists
+- `ntfsfs` of gomount says of a name of a folder when the record it names cannot be read. In
+  `volume` that is an `Entry` marked `Lost`, a file or a folder as the index says. `inventory` lists
   such a file as `unreadable`, has such a folder among the skipped, and counts both in
   `Volume.Lost`; `report` fails after its output is written when a volume has any.
-- The readers of ext4, XFS and APFS in gomount leave an entry they cannot read out of a listing
-  in the same way, and give no other means to see what a folder names. Such an entry of
-  those file systems is not listed and not counted.
+- A folder of NTFS whose index is damaged in part is read as far as it can be, and is among the
+  skipped.
+- The readers of ext4, XFS and APFS in gomount leave an entry they cannot read out of a listing,
+  and give no means to see what a folder names. Such an entry of those file systems is not listed
+  and not counted.
 - `Scope.ReadImage` finds the folders a pattern names in each volume, without regard to case,
   and walks each as a folder is walked. A name an image gives that is no single part of a path
   is left out, a name a folder lists twice is read once, and a folder a volume lists under two

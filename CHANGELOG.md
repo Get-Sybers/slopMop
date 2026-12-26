@@ -6,11 +6,23 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-26
+
 ### Added
 
 - **The practices of the [OpenSSF](https://openssf.org/).** Its Scorecard runs every
   week and shows what it finds under *Security, Code scanning*. `SECURITY.md` says by
   when a report is answered, and GitHub's form for a private report is switched on.
+
+### Changed
+
+- gomount is v0.7.1 (was v0.6.1). A file of an NTFS volume that Windows compressed or packed is
+  read whole: it was empty, cut or zeros. A file is listed under each of its names.
+- `volume` no longer reads NTFS a second time with go-ntfs, because gomount says which names of a
+  folder lead to no record.
+- A folder of NTFS that is damaged in part is read as far as it can be, and is among the folders
+  not read.
+- CI calls BalrogsGate v0.8.0 (was v0.5.0).
 
 ## [0.8.0] - 2026-12-26
 
