@@ -1,10 +1,10 @@
 package command
 
 import (
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/get-sybers/slopmop/internal/assess"
 	"github.com/get-sybers/slopmop/internal/evidence"
@@ -62,6 +62,8 @@ type exposed struct {
 	// read from them.
 	within []string
 	named  []cite
+	// inFiles and forServices remember what within and services hold.
+	inFiles, forServices members
 	// decoded is what an encoded secret says once it is decoded: the claims
 	// of a token, the text of base64, the type of a key block.
 	decoded string
@@ -245,33 +247,20 @@ func mergeOwned(all []exposed) []exposed {
 		}
 		return e.kind.Name + "\x00" + e.value + "\x00" + e.form
 	}
-	same := map[string][]int{}
+	at := places{}
 	for i, e := range all {
-		same[key(e)] = append(same[key(e)], i)
-	}
-	// covers reports whether b says all that a says of whose a value is and what it is for.
-	covers := func(a, b exposed) bool {
-		if a.account != "" && a.account != b.account {
-			return false
+		if e.kind.Secret {
+			at.fileSecret(key(e), e.account, i)
+		} else {
+			at.fileOther(key(e), e, i)
 		}
-		return !slices.ContainsFunc(a.services, func(of string) bool { return !slices.Contains(b.services, of) })
-	}
-	// folds reports whether the value at i is the one at j, which stands for both.
-	folds := func(i, j int) bool {
-		a, b := all[i], all[j]
-		if a.kind.Secret {
-			return (sameAccount(a.account, b.account) && j < i) || (a.account == "" && b.account != "")
-		}
-		return covers(a, b) && (!covers(b, a) || j < i)
 	}
 	into := make([]int, len(all))
 	for i, e := range all {
-		into[i] = -1
-		for _, j := range same[key(e)] {
-			if j != i && folds(i, j) {
-				into[i] = j
-				break
-			}
+		if e.kind.Secret {
+			into[i] = at.ofSecret(key(e), e.account, i)
+		} else {
+			into[i] = at.ofOther(key(e), e, i)
 		}
 	}
 	kept := make([]exposed, 0, len(all))
@@ -301,29 +290,118 @@ func mergeOwned(all []exposed) []exposed {
 	return kept
 }
 
-// sameAccount reports whether two names are one account: the same name, or
-// a bare name and the same name with its domain after it.
-func sameAccount(a, b string) bool {
-	if strings.EqualFold(a, b) {
-		return true
+// places files each value by what its place says of it, the first two under
+// each key: the one that says as much and more is found without a look at
+// every other, and a password that is tried on a network has thousands.
+type places map[string][]int
+
+func (p places) file(key string, place int) {
+	if len(p[key]) < 2 {
+		p[key] = append(p[key], place)
 	}
-	if a == "" || b == "" {
-		return false
+}
+
+// of returns the first place under a key that is not the one that asks, or -1.
+func (p places) of(key string, asks int) int {
+	for _, place := range p[key] {
+		if place != asks {
+			return place
+		}
 	}
-	bare := func(name, full string) bool {
-		local, _, qualified := strings.Cut(full, "@")
-		return qualified && !strings.Contains(name, "@") && strings.EqualFold(name, local)
+	return -1
+}
+
+const (
+	// ofAccount, ofLocal and ofSomeone end the key of a secret of an account,
+	// of one whose name before its domain is given, and of any account at all.
+	ofAccount = "\x00="
+	ofLocal   = "\x00@"
+	ofSomeone = "\x00+"
+)
+
+func (p places) fileSecret(key, account string, place int) {
+	p.file(key+ofAccount+caseless(account), place)
+	if account != "" {
+		p.file(key+ofSomeone, place)
 	}
-	return bare(a, b) || bare(b, a)
+	if local, _, qualified := strings.Cut(account, "@"); qualified {
+		p.file(key+ofLocal+caseless(local), place)
+	}
+}
+
+// ofSecret returns the place that stands for a secret at another: an earlier
+// one of the same account, which is a name or the same name with its domain
+// after it, or one of any account where this place names none.
+func (p places) ofSecret(key, account string, place int) int {
+	earlier := []int{p.of(key+ofAccount+caseless(account), place)}
+	local, _, qualified := strings.Cut(account, "@")
+	switch {
+	case account == "":
+	case !qualified:
+		earlier = append(earlier, p.of(key+ofLocal+caseless(account), place))
+	case local != "":
+		earlier = append(earlier, p.of(key+ofAccount+caseless(local), place))
+	}
+	first := -1
+	for _, at := range earlier {
+		if at >= 0 && at < place && (first < 0 || at < first) {
+			first = at
+		}
+	}
+	if at := p.of(key+ofSomeone, place); account == "" && at >= 0 && (first < 0 || at < first) {
+		first = at
+	}
+	return first
+}
+
+// sayings lists the keys of a value that is no secret: by its account or by
+// any, and by what it is for or by anything. A value just read is for one thing at most.
+func sayings(key string, e exposed) (account, service [2]string) {
+	return [2]string{key + ofSomeone, key + ofAccount + e.account}, [2]string{ofSomeone, ofAccount + strings.Join(e.services, "\x00")}
+}
+
+func (p places) fileOther(key string, e exposed, place int) {
+	accounts, services := sayings(key, e)
+	for _, account := range accounts {
+		for _, service := range services {
+			p.file(account+service, place)
+		}
+	}
+}
+
+// ofOther returns the first place that says all that another says of whose a
+// value is and what it is for; -1 where none does.
+func (p places) ofOther(key string, e exposed, place int) int {
+	accounts, services := sayings(key, e)
+	account, service := accounts[1], services[1]
+	if e.account == "" {
+		account = accounts[0]
+	}
+	if len(e.services) == 0 {
+		service = services[0]
+	}
+	return p.of(account+service, place)
+}
+
+// caseless writes a text the one way every text strings.EqualFold takes for
+// it is written, so that a map finds it in any case.
+func caseless(text string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			least = min(least, f)
+		}
+		return least
+	}, text)
 }
 
 // fold adds to a value what another place says of the same value: its
 // lines, its files and what it is for.
 func (e *exposed) fold(other exposed) {
 	e.count += other.count
-	e.within = union(e.within, other.within)
+	e.within = e.inFiles.union(e.within, other.within)
 	e.named = append(e.named, other.named...)
-	e.services = union(e.services, other.services)
+	e.services = e.forServices.union(e.services, other.services)
 	for _, c := range other.cites {
 		if len(e.cites) < maxCites && !containsCite(e.cites, c) {
 			e.cites = append(e.cites, c)
@@ -331,22 +409,28 @@ func (e *exposed) fold(other exposed) {
 	}
 }
 
+// members remembers what a list holds, so that a list that is added to a
+// thousand times is read once.
+type members map[string]bool
+
 // union adds to a list the items of another that it lacks.
-func union(files, more []string) []string {
+func (m *members) union(list, more []string) []string {
 	if len(more) == 0 {
-		return files
+		return list
 	}
-	have := make(map[string]bool, len(files))
-	for _, f := range files {
-		have[f] = true
-	}
-	for _, f := range more {
-		if !have[f] {
-			have[f] = true
-			files = append(files, f)
+	if *m == nil {
+		*m = make(members, len(list))
+		for _, item := range list {
+			(*m)[item] = true
 		}
 	}
-	return files
+	for _, item := range more {
+		if !(*m)[item] {
+			(*m)[item] = true
+			list = append(list, item)
+		}
+	}
+	return list
 }
 
 // mergeKinds folds a secret or an account that two kinds hold into the kind

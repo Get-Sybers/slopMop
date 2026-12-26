@@ -165,9 +165,9 @@ func (t Table) Classify(id string) []string {
 // is the one any rule finds beside that intent.
 func (t Table) Of(path string) (Ref, bool) {
 	for _, r := range t.rules {
-		found := r.rx.FindAllStringSubmatch(path, -1)
+		found := r.named(path)
 		for i := len(found) - 1; i >= 0; i-- {
-			if id := found[i][r.id]; !slices.Contains(t.reject, id) {
+			if id := found[i].ID; !slices.Contains(t.reject, id) {
 				return Ref{ID: id, Task: t.taskOf(path, id)}, true
 			}
 		}
@@ -180,12 +180,36 @@ func (t Table) taskOf(path, id string) string {
 		if r.task < 0 {
 			continue
 		}
-		found := r.rx.FindAllStringSubmatch(path, -1)
+		found := r.named(path)
 		for i := len(found) - 1; i >= 0; i-- {
-			if found[i][r.id] == id {
-				return found[i][r.task]
+			if found[i].ID == id {
+				return found[i].Task
 			}
 		}
 	}
 	return ""
+}
+
+// named lists the intents a rule finds in a path, in its order. What ends one
+// name may begin the next, as the slash between two folders does, so the search
+// goes on from the last digit of a name and not from behind what ends it.
+func (r rule) named(path string) []Ref {
+	var found []Ref
+	for {
+		m := r.rx.FindStringSubmatchIndex(path)
+		if m == nil {
+			return found
+		}
+		from, to := m[2*r.id], m[2*r.id+1]
+		ref := Ref{ID: path[from:to]}
+		if r.task >= 0 && m[2*r.task] >= 0 {
+			ref.Task = path[m[2*r.task]:m[2*r.task+1]]
+		}
+		found = append(found, ref)
+		// A match that ends the path leaves nothing, and one of no length would never end the search.
+		if m[1] == len(path) || to-1 <= 0 {
+			return found
+		}
+		path = path[to-1:]
+	}
 }

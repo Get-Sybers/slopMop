@@ -22,6 +22,7 @@
   {"type": "EncodedCommand", "pattern": "(?i)-(?:EncodedCommand|enc)\\s+[A-Za-z0-9+/=]{20,}"},
   {"type": "UserAgent", "pattern": "--user-agent[= ][\\t ]*[\"']?([A-Za-z][a-z][\\w.-]{0,39}/\\d+(?:\\.\\d+){0,5})", "value_group": 1},
   {"type": "UserAgent", "pattern": "\\bcurl\\b[^\\n]*[\\t ]-A[\\t ]+[\"']?([A-Za-z][a-z][\\w.-]{0,39}/\\d+(?:\\.\\d+){0,5})", "value_group": 1},
+  {"type": "UserAgent", "pattern": "\\bcurl\\b[^\\n]*?[\\t ]-A[\\t ]+[\"']?([A-Za-z][a-z][\\w.-]{0,39}/\\d+(?:\\.\\d+){0,5})", "value_group": 1},
   {"type": "UserAgent", "pattern": "\"userAgent\"[\\t ]*:[\\t ]*\"([A-Za-z][a-z][\\w.-]{0,39}/\\d+(?:\\.\\d+){0,5})", "value_group": 1},
   {"type": "UserAgent", "pattern": "(?i:User-Agent:)[\\t ]*([A-Za-z][a-z][\\w.-]{0,39}/\\d+(?:\\.\\d+){0,5})", "value_group": 1}
 ]

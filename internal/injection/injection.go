@@ -5,6 +5,7 @@ package injection
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -33,19 +34,19 @@ const (
 const (
 	// MaxText is how many bytes of a text are read for code.
 	MaxText = 64 << 10
-	// maxCode is how many bytes of the code are kept, and maxLines how many lines of it are read.
-	maxCode  = 4 << 10
-	maxLines = 512
+	// maxCode is how many bytes of the code are kept.
+	maxCode = 4 << 10
 	// maxCommand is how many bytes of one command are kept, and maxCommands how many commands.
 	maxCommand  = 2 << 10
 	maxCommands = 32
 	// maxTakes is how many fields of the request are named.
 	maxTakes = 16
 	// maxDepth is how far a value is followed through names and brackets,
-	// maxParts how many parts it keeps and maxSteps how many expressions one code has read.
+	// maxParts how many parts it keeps, and maxRead how many bytes of expressions
+	// one code has read: a name can stand for a long one again and again.
 	maxDepth = 8
 	maxParts = 64
-	maxSteps = 4096
+	maxRead  = 1 << 20
 	// maxWritten is how many bytes are kept of an expression given as the code writes it.
 	maxWritten = 96
 )
@@ -464,8 +465,7 @@ func (t Table) read(text string, plus bool) (Code, []string, bool) {
 			continue
 		}
 		c := Code{Form: f.name}
-		lines := strings.SplitN(lined[at[1]:], "\n", maxLines+1)
-		lines = lines[:min(len(lines), maxLines)]
+		lines := strings.Split(lined[at[1]:], "\n")
 		// The page stands in what is left of the path, where a line holds it.
 		rest := lined[at[1]:]
 		if last := len(lines) - 1; f.closes.MatchString(strings.TrimSpace(lines[last])) {
@@ -483,7 +483,10 @@ func (t Table) read(text string, plus bool) (Code, []string, bool) {
 		whole := strings.Join(statements, t.breaks.to)
 		c.Commands, c.Fed = t.started(statements, whole)
 		c.Takes = t.taken(whole)
-		c.Text = cut(whole, maxCode, ellipsis)
+		// A code that is cut names the whole of it, so that two that begin alike are two.
+		if c.Text = whole; len(whole) > maxCode {
+			c.Text = cut(whole, maxCode, fmt.Sprintf("%s (%d bytes, SHA-256 %x)", ellipsis, len(whole), sha256.Sum256([]byte(whole))))
+		}
 		return c, lines, true
 	}
 	return Code{}, nil, false
@@ -552,17 +555,26 @@ type piece struct {
 // each line it does not write comes from. Arguments set apart from their
 // program, as a property on another statement is, join the program that has none.
 func (t Table) started(statements []string, whole string) (commands, fed []string) {
-	names := known{vars: map[string]string{}, steps: maxSteps}
+	names := known{vars: map[string]string{}, room: maxRead}
 	vars := names.vars
+	var starts []start
+	for _, s := range t.starts {
+		if s.with == nil || s.with.MatchString(whole) {
+			starts = append(starts, s)
+		}
+	}
 	var pieces []piece
 	for _, s := range statements {
-		pieces = append(pieces, t.starting(s, whole, &names)...)
+		pieces = append(pieces, t.starting(s, starts, &names)...)
 		if m := t.assigns.FindStringSubmatch(s); m != nil {
 			name, value := strings.ToLower(m[t.assigns.SubexpIndex(groupName)]), m[t.assigns.SubexpIndex(groupValue)]
 			if adds := t.assigns.SubexpIndex(groupAdds); adds > 0 && m[adds] != "" && vars[name] != "" {
 				value = "(" + vars[name] + ")&(" + value + ")"
 			}
-			vars[name] = value
+			// Every write of a name copies its value, so one that has grown long grows no more.
+			if len(value) <= MaxText {
+				vars[name] = value
+			}
 		}
 	}
 	var lines [][]part
@@ -627,17 +639,14 @@ func object(expr string) bool {
 }
 
 // starting returns what one statement gives of the programs code starts, in
-// the order the statement writes them.
-func (t Table) starting(statement, whole string, names *known) []piece {
+// the order the statement writes them, by the ways that count in the code.
+func (t Table) starting(statement string, starts []start, names *known) []piece {
 	type found struct {
 		at int
 		p  piece
 	}
 	var all []found
-	for _, s := range t.starts {
-		if s.with != nil && !s.with.MatchString(whole) {
-			continue
-		}
+	for _, s := range starts {
 		rx := s.call
 		if rx == nil {
 			rx = s.set
@@ -688,10 +697,10 @@ func arguments(after string) []string {
 }
 
 // known is what the statements read so far give a name, and how many more
-// expressions may be read: code that names itself over and over ends.
+// bytes of expressions may be read: code that names itself over and over ends.
 type known struct {
-	vars  map[string]string
-	steps int
+	vars map[string]string
+	room int
 }
 
 // value reads an expression as far as the code writes what it gives: a
@@ -702,7 +711,7 @@ func (t Table) value(expr string, names *known, depth int) []part {
 	if expr == "" {
 		return nil
 	}
-	if names.steps--; depth > maxDepth || names.steps < 0 {
+	if names.room -= 16 + len(expr); depth > maxDepth || names.room < 0 {
 		return []part{{open: true, written: expr}}
 	}
 	if joined := split(expr, "&+", false); len(joined) > 1 {

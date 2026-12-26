@@ -33,8 +33,7 @@ func (p pipeline) listInjected(steps []trace.Step) []*finding {
 	for _, s := range steps {
 		for _, in := range s.Injections {
 			f := of(in.Form, in.Code, in.Commands, in.Fed, in.Takes, in.Tools)
-			f.files = appendUnique(f.files, s.File.Path)
-			f.files = appendUnique(f.files, in.Held...)
+			f.files = f.inFiles.union(f.files, append([]string{s.File.Path}, in.Held...))
 			f.pages = appendUnique(f.pages, in.Pages...)
 			f.wrote = appendUnique(f.wrote, in.Wrote...)
 			f.requests += in.Requests.Count
@@ -57,8 +56,8 @@ func (p pipeline) listInjected(steps []trace.Step) []*finding {
 	for _, s := range steps {
 		for _, h := range s.Holds {
 			f := of(h.Form, h.Code, h.Commands, h.Fed, h.Takes, h.Tools)
-			f.files = appendUnique(f.files, s.File.Path)
-			f.held = appendUnique(f.held, s.File.Path)
+			f.files = f.inFiles.union(f.files, []string{s.File.Path})
+			f.held = f.inHeld.union(f.held, []string{s.File.Path})
 			f.seen(s.FileTime())
 			if h.Page != "" {
 				f.pages = appendUnique(f.pages, h.Page)

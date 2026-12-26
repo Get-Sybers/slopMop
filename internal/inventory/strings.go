@@ -77,11 +77,17 @@ func wideBounds(data []byte, mark, after int) (start, end int) {
 	for start-2 >= 0 && mark-start < maxWide && plain(data[start-2], data[start-1]) {
 		start -= 2
 	}
-	// The walk back may take the length before the string for a character.
-	for _, from := range []int{start, start + 2} {
-		if length, ok := blobLength(data, from); ok && from+length-1 >= after && from <= mark {
-			return from, from + length - 1
+	// The walk back may take what stands before the string for characters of it,
+	// so the string begins where a length says that it holds the mark. Of two
+	// such places the one that gives more is taken, so that nothing is cut off.
+	begins := -1
+	for from := start; from <= mark; from += 2 {
+		if length, ok := blobLength(data, from); ok && from+length-1 >= max(after, end+1) {
+			begins, end = from, from+length-1
 		}
+	}
+	if begins >= 0 {
+		return begins, end
 	}
 	end = after
 	for end+1 < len(data) && end-start < maxWide && plain(data[end], data[end+1]) {
@@ -100,10 +106,10 @@ func plain(low, high byte) bool {
 
 // blobLength reads the length that stands before a string of the user
 // strings of a .NET assembly (ECMA-335, II.24.2.4): one, two or four bytes,
-// then the string and one more byte. It is false where none fits.
+// then the string and one more byte, which is 0 or 1. It is false where none fits.
 func blobLength(data []byte, start int) (int, bool) {
 	fits := func(length int) bool {
-		return length >= 3 && length%2 == 1 && length-1 <= maxWide && start+length <= len(data)
+		return length >= 3 && length%2 == 1 && length-1 <= maxWide && start+length <= len(data) && data[start+length-1] <= 1
 	}
 	if start >= 2 && data[start-2]&0xc0 == 0x80 {
 		if length := int(data[start-2]&0x3f)<<8 | int(data[start-1]); fits(length) {

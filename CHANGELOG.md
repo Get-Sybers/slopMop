@@ -11,6 +11,44 @@ All notable changes to this project are recorded in this file. The format follow
 - **The practices of the [OpenSSF](https://openssf.org/).** Its Scorecard runs every
   week and shows what it finds under *Security, Code scanning*. `SECURITY.md` says by
   when a report is answered, and GitHub's form for a private report is switched on.
+- Fuzz tests for `activity`, `exposure`, `indicator`, `injection`, `intel`, `intent`, `inventory`,
+  `nametime`, `parse`, `sift`, `structured`, `vars` and `weblog`, and for how `command` merges the
+  places of a secret. Each states what holds for any input: no line hides another, what is written
+  in one way is read as in another, and a run ends.
+
+### Changed
+
+- gomount is v0.7.0. Files of an NTFS volume that Windows compressed or packed are read whole; they
+  were empty or zeros. `volume` no longer reads NTFS a second time with go-ntfs.
+- A folder of an image that can be read in part is read as far as it can be, and is among the
+  skipped.
+
+### Fixed
+
+- Commands that a shell script held and the trace did not show: one after a line that names a
+  here-document in quotes or in a comment, one after a here-document whose word holds a hyphen, the
+  last line when it ends in a backslash or a caret, one in process substitution or in `coproc`, one
+  after a redirection, and one whose name stands in quotes.
+- Tools that were none: the user of `sudo -u` and `doas -u`, the signal of `timeout -s`, the
+  password of `sshpass -p`, the file of `xargs -a` and of `proxychains -f`, `null` of
+  `&>/dev/null`, a label of `case` and the name of a function.
+- PowerShell and cmd.exe: a native command after a comment on its line, one after a string that
+  ends in `@`, the command after `else`, and one written with carets.
+- A file without an extension that opens with `#!/usr/bin/env bash` is a script.
+- JSON: a key that stands twice in an object hid its first value, the command in it too.
+- HTML and XML: an address in angle brackets and the address of an external entity were lost.
+- An `EXECVE` record of auditd gives an argument whole that the kernel wrote in pieces.
+- The line of a command in an encoded payload is not taken for a line of the file.
+- A web-server log stays a log with a request of the greatest length a server takes in it, 256 KiB
+  as it is logged. One such request hid every other. A user name that holds a time forges none.
+- A file belongs to the intent of the folder nearest to it: in `i1/i2/run.sh` it was `i1`.
+- Each user agent of a line of commands is an indicator, not the last alone.
+- Two injected codes that begin alike for 4 KiB are two, and lines before a code do not hide it.
+- A folder of an image that names one above it is searched once.
+- Files of a few hundred bytes to 200 KB that held a run for seconds to minutes, or filled up to
+  2.2 GiB of memory: `find -exec` nested 80 times, a long value that a script names thousands of
+  times, a request that names `WScript.Shell`, one letter outside ASCII in a file, a password tried
+  for thousands of accounts, and a watchlist of thousands. The time grows with their size now.
 
 ## [0.8.0] - 2026-12-26
 

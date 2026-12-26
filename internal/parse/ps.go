@@ -56,7 +56,7 @@ var (
 	rxBxor        = regexp.MustCompile(`(?i)-bxor\b`)
 	rxCharArray   = regexp.MustCompile(`(?i)\.ToCharArray\s*\(`)
 	rxArrReverse  = regexp.MustCompile(`(?i)\[array\]::Reverse\b`)
-	rxPsAssign    = regexp.MustCompile(`^(?:\[[^\]]+\]\s*)*\$[\w:.]+(?:\[[^\]]*\])?\s*[-+*/]?=\s*(.*)$`)
+	rxPsAssign    = regexp.MustCompile(`^(?:\[[^\]]+\]\s*)*\$[\w:.]+(?:\[[^\]]*\])?\s*[-+*/]?=\s*`)
 	rxPsStart     = regexp.MustCompile(`(?i)\b(?:start-process|saps)\s+(?:-FilePath\s+)?['"]?([^\s'";|)]+)`)
 	rxPsProcStart = regexp.MustCompile(`(?i)Process\]::Start\(\s*["']([^"']+)["']\s*(?:,\s*["']([^"']*)["'])?`)
 	rxPsWord      = regexp.MustCompile(`^[A-Za-z0-9_.:\\/%~-]+`)
@@ -70,40 +70,85 @@ var (
 func ExtractPowerShell(text string) Script {
 	var s Script
 	seen := map[string]bool{}
-	lines := strings.Split(text, "\n")
 	// A here-string holds data and a block comment holds prose; neither is code.
 	hereString, comment := false, false
 
-	for i, raw := range lines {
+	for i, raw := range strings.Split(text, "\n") {
 		lineNo := i + 1
-		line := strings.TrimRight(raw, "\r")
-		trimmed := strings.TrimSpace(line)
-		if comment {
-			comment = !strings.Contains(trimmed, "#>")
+		line := strings.TrimSpace(raw)
+		code := ""
+		switch ended := strings.HasPrefix(line, `"@`) || strings.HasPrefix(line, "'@"); {
+		case !hereString:
+			line, comment = psUncommented(line, comment)
+			code, hereString = line, opensHereString(line)
+		case ended:
+			// What follows the end of a here-string is code again.
+			code, comment = psUncommented(line[2:], false)
+			hereString = opensHereString(code)
+		}
+		if line == "" {
 			continue
 		}
-		if strings.HasPrefix(trimmed, "<#") {
-			comment = !strings.Contains(trimmed, "#>")
-			continue
-		}
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-
-		extractPsVars(trimmed, lineNo, &s)
-		extractPsCmds(trimmed, lineNo, &s, seen)
-		extractPsIO(trimmed, lineNo, &s, seen)
-		extractPsTransforms(trimmed, lineNo, &s)
-		switch {
-		case hereString:
-			hereString = !strings.HasPrefix(trimmed, `"@`) && !strings.HasPrefix(trimmed, "'@")
-		case strings.HasSuffix(trimmed, `@"`) || strings.HasSuffix(trimmed, "@'"):
-			hereString = true
-		default:
-			extractPsNative(trimmed, lineNo, &s, seen)
-		}
+		extractPsVars(line, lineNo, &s)
+		extractPsCmds(line, lineNo, &s, seen)
+		extractPsIO(line, lineNo, &s, seen)
+		extractPsTransforms(line, lineNo, &s)
+		extractPsNative(code, lineNo, &s, seen)
 	}
 	return s
+}
+
+// psUncommented takes the comments out of a line. inside says that one between
+// <# and #> is open where the line begins, and open that one is where it ends.
+func psUncommented(line string, inside bool) (code string, open bool) {
+	var b strings.Builder
+	for {
+		if inside {
+			_, after, ended := strings.Cut(line, "#>")
+			if !ended {
+				return strings.TrimSpace(b.String()), true
+			}
+			// A comment parts the words around it.
+			b.WriteByte(' ')
+			line = after
+		}
+		at := psPlace(line, func(i int) bool {
+			return strings.HasPrefix(line[i:], "<#") || line[i] == '#' && (i == 0 || strings.IndexByte(" \t;(){}|", line[i-1]) >= 0)
+		})
+		b.WriteString(line[:at])
+		if inside = strings.HasPrefix(line[at:], "<#"); !inside {
+			return strings.TrimSpace(b.String()), false
+		}
+		line = line[at+2:]
+	}
+}
+
+// opensHereString reports whether a line ends in the opening of a here-string.
+// The @ and the quotation mark that end the string "admin@" open none.
+func opensHereString(line string) bool {
+	at := len(line) - 2
+	return at >= 0 && line[at] == '@' && (line[at+1] == '"' || line[at+1] == '\'') && psPlace(line, func(i int) bool { return i == at }) == at
+}
+
+// psPlace returns the first place outside quotes that ends the search, and
+// the length of the line where none does. A backtick escapes the byte after it.
+func psPlace(line string, ends func(i int) bool) int {
+	var quote byte
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case c == '`' && quote != '\'':
+			i++
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case ends(i):
+			return i
+		case c == '"' || c == '\'':
+			quote = c
+		}
+	}
+	return len(line)
 }
 
 // extractPsNative records the native commands a line runs: a bare name at
@@ -121,8 +166,9 @@ func extractPsNative(line string, lineNo int, s *Script, seen map[string]bool) {
 	}
 	for _, seg := range psSegments(line) {
 		seg = strings.TrimSpace(seg)
-		if m := rxPsAssign.FindStringSubmatch(seg); m != nil {
-			seg = strings.TrimSpace(m[1])
+		// One value may be given to several names: $a = $b = whoami.
+		for head := rxPsAssign.FindString(seg); head != ""; head = rxPsAssign.FindString(seg) {
+			seg = seg[len(head):]
 		}
 		called := strings.HasPrefix(seg, "&")
 		if called {
@@ -170,35 +216,22 @@ func isPsNative(word, seg string) bool {
 	return !psKeywords[name] && !psNoise[name]
 }
 
-// psSegments cuts a line into statements at ; | { } ( && and || outside
-// quotes, and drops a trailing comment.
+// psSegments cuts a line into statements at ; | { } ( && and || outside quotes.
 func psSegments(line string) []string {
 	var segs []string
-	start := 0
-	var quote byte
-	for i := 0; i < len(line); i++ {
-		c := line[i]
-		switch {
-		case quote != 0:
-			if c == quote {
-				quote = 0
-			}
-		case c == '`':
-			i++
-		case c == '"' || c == '\'':
-			quote = c
-		case c == '#' && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t'):
-			return append(segs, line[start:i])
-		case c == ';' || c == '|' || c == '{' || c == '}' || c == '(':
-			segs = append(segs, line[start:i])
-			start = i + 1
-		case c == '&' && i+1 < len(line) && line[i+1] == '&':
-			segs = append(segs, line[start:i])
-			i++
-			start = i + 1
+	for {
+		at := psPlace(line, func(i int) bool {
+			return strings.IndexByte(";|{}(", line[i]) >= 0 || strings.HasPrefix(line[i:], "&&")
+		})
+		segs = append(segs, line[:at])
+		if at == len(line) {
+			return segs
 		}
+		if strings.HasPrefix(line[at:], "&&") {
+			at++
+		}
+		line = line[at+1:]
 	}
-	return append(segs, line[start:])
 }
 
 func extractPsVars(line string, lineNo int, s *Script) {
@@ -267,9 +300,15 @@ func extractPsCmds(line string, lineNo int, s *Script, seen map[string]bool) {
 	}
 }
 
+// maxBefore is how many bytes before the name of a program say what it is.
+const maxBefore = 1 << 10
+
 // isArgument reports whether the .exe name at pos is plainly not a command:
 // part of an address, or the file an output option names.
 func isArgument(line string, pos int) bool {
+	// What says so stands close by; a long line is not read again from its start for each name.
+	line = line[max(0, pos-maxBefore):]
+	pos = min(pos, maxBefore)
 	start := strings.LastIndexAny(line[:pos], " \t\"'(") + 1
 	token := strings.ToLower(line[start:pos])
 	if strings.Contains(token, "://") || strings.HasPrefix(token, "/out:") || strings.HasPrefix(token, "-out:") {

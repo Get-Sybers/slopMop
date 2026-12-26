@@ -177,8 +177,9 @@ func ncsaRequest(n int, line string) (Request, bool, bool) {
 	return r, true, true
 }
 
-// userAndTime finds the first " [time] " that holds a valid time: the user
-// stands before it, and a server does not escape a space in a user.
+// userAndTime finds the first " [time] " that holds a valid time and is followed
+// by a quotation mark: the user stands before it. A server escapes that mark in a
+// user, and no space or bracket, so a user that holds a time forges none.
 func userAndTime(rest string, r *Request) (string, string, bool) {
 	for from := 0; ; {
 		j := strings.Index(rest[from:], " [")
@@ -187,7 +188,7 @@ func userAndTime(rest string, r *Request) (string, string, bool) {
 		}
 		j += from
 		end := j + 2 + len(ncsaTime)
-		if j > 0 && len(rest) >= end+2 && rest[end:end+2] == "] " {
+		if j > 0 && end <= len(rest) && strings.HasPrefix(rest[end:], `] "`) {
 			if t, err := time.Parse(ncsaTime, rest[j+2:end]); err == nil {
 				r.Time = t.UTC()
 				return rest[:j], rest[end+2:], true

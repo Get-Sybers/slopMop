@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -152,17 +153,18 @@ func fromUTF16(raw []byte) (string, bool) {
 	return s, readable(s)
 }
 
-// readable reports whether nearly all of s is printable ASCII or white
-// space, which a script is and a binary is not.
+// readable reports whether nearly all of s is printable or white space and
+// some of it ASCII, which a script is in any language and a binary is not.
 func readable(s string) bool {
-	if len(s) < 4 {
-		return false
-	}
-	plain := 0
+	plain, ascii := 0, 0
 	for _, r := range s {
-		if r == '\n' || r == '\r' || r == '\t' || (r >= ' ' && r < 0x7f) {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t' || r >= ' ' && r < 0x7f:
+			plain++
+			ascii++
+		case r != utf8.RuneError && unicode.IsPrint(r):
 			plain++
 		}
 	}
-	return plain*10 >= utf8.RuneCountInString(s)*9
+	return ascii >= 4 && plain*10 >= utf8.RuneCountInString(s)*9
 }

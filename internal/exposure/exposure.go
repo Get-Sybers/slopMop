@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/get-sybers/slopmop/internal/sift"
+	"github.com/get-sybers/slopmop/internal/structured"
 	"github.com/get-sybers/slopmop/internal/vars"
 )
 
@@ -592,8 +593,11 @@ type scanner struct {
 	vars  vars.Set
 	items []Item
 	seen  map[Item]bool
-	// account is the last username read from a field, accountLine its line
-	// and accountPrefix what its field name began with.
+	// read counts the lines read so far: the strings of a JSON document are
+	// lines apart from one another, however the document is laid out.
+	read int
+	// account is the last username read from a field, accountLine which of the
+	// lines read it stands on, and accountPrefix what its field name began with.
 	account       string
 	accountLine   int
 	accountPrefix string
@@ -634,12 +638,13 @@ type asked struct {
 // is JSON is read by its fields; any other is read line by line, and by its
 // columns when its first line is a header.
 func (t Table) Extract(text string) []Item {
-	s := &scanner{t: t, vars: vars.Read(text), seen: map[Item]bool{}, services: map[asked]string{}, accounts: map[string]bool{}}
+	s := t.scan(vars.Read(text))
 	if first := strings.TrimLeft(text, " \t\r\n\ufeff"); strings.HasPrefix(first, "{") || strings.HasPrefix(first, "[") {
 		if s.json(text) {
 			return s.items
 		}
-		s.items, s.seen, s.accounts = nil, map[Item]bool{}, map[string]bool{}
+		// Nothing of a text that is no JSON after all is kept, the last account it named among it.
+		s = t.scan(s.vars)
 	}
 	lines := strings.Split(text, "\n")
 	s.columns(lines)
@@ -648,6 +653,10 @@ func (t Table) Extract(text string) []Item {
 		s.line(line, i+1)
 	}
 	return t.ungrouped(s.items, lines)
+}
+
+func (t Table) scan(set vars.Set) *scanner {
+	return &scanner{t: t, vars: set, seen: map[Item]bool{}, services: map[asked]string{}, accounts: map[string]bool{}}
 }
 
 // source is what the rule that found a value says of it: whose it is, what
@@ -800,7 +809,7 @@ func (s *scanner) clean(value string) string {
 // line reads the fields and the patterns of one line. A secret is recorded
 // when the whole line is read, so it takes the account and the host the line names.
 func (s *scanner) line(line string, number int) {
-	if len(line) < 4 {
+	if s.read++; len(line) < 4 {
 		return
 	}
 	if len(line) > maxLine {
@@ -1023,9 +1032,9 @@ func (s *scanner) pairs(line string, number int) {
 		switch {
 		case !ok:
 		case f.rule.kind == s.t.user:
-			s.account, s.accountLine, s.accountPrefix = value, number, f.rule.prefix
+			s.account, s.accountLine, s.accountPrefix = value, s.read, f.rule.prefix
 		case f.rule.kind == s.t.app:
-			s.client, s.clientLine = value, number
+			s.client, s.clientLine = value, s.read
 		}
 	}
 	for _, f := range fields {
@@ -1034,9 +1043,9 @@ func (s *scanner) pairs(line string, number int) {
 			related := s.accountPrefix == "" || f.rule.prefix == "" || s.accountPrefix == f.rule.prefix
 			account := ""
 			switch {
-			case s.account != "" && number-s.accountLine <= near && related:
+			case s.account != "" && s.read-s.accountLine <= near && related:
 				account = s.account
-			case s.client != "" && number-s.clientLine <= near && len(s.users) == 0:
+			case s.client != "" && s.read-s.clientLine <= near && len(s.users) == 0:
 				account = s.client
 			}
 			s.waiting = append(s.waiting, waiting{f.rule.kind, f.value, source{account: account, form: f.rule.form, key: f.key}})
@@ -1087,23 +1096,31 @@ const (
 // rxHashPair is an NT hash, with or without the LM hash and the colon before it.
 var rxHashPair = regexp.MustCompile(`^(?:[0-9a-fA-F]{0,32}:)?([0-9a-fA-F]{32})$`)
 
+// cell is one field of a record, with the line it stands on.
+type cell struct {
+	key, value string
+	line       int
+}
+
 // record reads one set of fields that belong together: an object of JSON or
 // a row under a header. Its secrets are of its account: its username, else
 // another account it names, else its application.
-func (s *scanner) record(keys, values []string, line int) {
+func (s *scanner) record(cells []cell) {
+	// Who the line before named says nothing of a record, and a table of many rows names many.
+	s.users, s.apps, s.hosts = s.users[:0], s.apps[:0], s.hosts[:0]
 	beside := map[string]bool{}
-	for _, key := range keys {
-		beside[normalise(key)] = true
+	for _, c := range cells {
+		beside[normalise(c.key)] = true
 	}
 	var user, other, app string
-	rules := make([]rule, len(keys))
-	known := make([]bool, len(keys))
-	for i, key := range keys {
-		rules[i], known[i] = s.t.lookup(key, beside)
+	rules := make([]rule, len(cells))
+	known := make([]bool, len(cells))
+	for i, c := range cells {
+		rules[i], known[i] = s.t.lookup(c.key, beside)
 		if !known[i] || s.t.kinds[rules[i].kind].Secret {
 			continue
 		}
-		value, ok := s.emit(rules[i].kind, values[i], source{form: rules[i].form, key: keys[i]}, line)
+		value, ok := s.emit(rules[i].kind, c.value, source{form: rules[i].form, key: c.key}, c.line)
 		switch {
 		case !ok:
 		case rules[i].kind == s.t.user:
@@ -1115,9 +1132,9 @@ func (s *scanner) record(keys, values []string, line int) {
 		}
 	}
 	account := or(user, or(other, app))
-	for i := range keys {
+	for i, c := range cells {
 		if known[i] && s.t.kinds[rules[i].kind].Secret {
-			s.emit(rules[i].kind, values[i], source{account: account, form: rules[i].form, key: keys[i]}, line)
+			s.emit(rules[i].kind, c.value, source{account: account, form: rules[i].form, key: c.key}, c.line)
 		}
 	}
 }
@@ -1146,10 +1163,11 @@ func (s *scanner) columns(lines []string) {
 		}
 		for i, line := range lines[1:] {
 			values := split(strings.TrimRight(line, "\r"), delimiter)
-			if len(values) > len(keys) {
-				values = values[:len(keys)]
+			row := make([]cell, min(len(values), len(keys)))
+			for n := range row {
+				row[n] = cell{key: keys[n], value: values[n], line: i + 2}
 			}
-			s.record(keys[:len(values)], values, i+2)
+			s.record(row)
 		}
 		return
 	}
@@ -1166,53 +1184,47 @@ func split(line, delimiter string) []string {
 // json reads every document of a text that is JSON; it reports false, and
 // the text is then read by its lines, when one is malformed.
 func (s *scanner) json(text string) bool {
-	dec := json.NewDecoder(strings.NewReader(text))
-	dec.UseNumber()
-	line, counted := 1, 0
-	for {
-		var doc any
-		err := dec.Decode(&doc)
-		if errors.Is(err, io.EOF) {
-			return true
+	var breaks []int
+	for at, c := range []byte(text) {
+		if c == '\n' {
+			breaks = append(breaks, at)
 		}
-		if err != nil {
-			return false
-		}
-		// A document is named by the line it ends on, which is its own line in JSON Lines.
-		end := int(dec.InputOffset())
-		line += strings.Count(text[counted:end], "\n")
-		counted = end
-		s.walk(doc, line)
 	}
+	// No string of JSON holds a line break as it stands, so a value ends on the line it begins on.
+	line := func(n structured.Node) int { return sort.SearchInts(breaks, n.End) + 1 }
+	return structured.Documents(text, func(doc structured.Node) { s.walk(doc, line) }) == nil
 }
 
-func (s *scanner) walk(v any, line int) {
-	switch x := v.(type) {
-	case []any:
+func (s *scanner) walk(n structured.Node, line func(structured.Node) int) {
+	switch x := n.Value.(type) {
+	case []structured.Node:
 		for _, item := range x {
 			s.walk(item, line)
 		}
-	case map[string]any:
-		keys := make([]string, 0, len(x))
-		for k := range x {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		var fields, values []string
-		for _, k := range keys {
-			switch value := x[k].(type) {
-			case string:
-				fields, values = append(fields, k), append(values, value)
-				// A string that holds a command or a message is read as a line of its own.
-				if strings.ContainsAny(value, " =:") {
-					s.line(value, line)
-				}
-			default:
-				s.walk(value, line)
+	case []structured.Member:
+		var cells []cell
+		for _, m := range x {
+			value, plain := m.Value.(string)
+			if !plain {
+				s.walk(m.Node, line)
+				continue
+			}
+			cells = append(cells, cell{key: m.Name, value: value, line: line(m.Node)})
+			// A string that holds a command or a message is read as a line of its own.
+			if strings.ContainsAny(value, " =:") {
+				s.lines(value, line(m.Node))
 			}
 		}
-		s.record(fields, values, line)
+		s.record(cells)
 	case string:
-		s.line(x, line)
+		s.lines(x, line(n))
+	}
+}
+
+// lines reads a string of a document: a line of its own, or as many as it
+// holds, as the output of a command does.
+func (s *scanner) lines(text string, number int) {
+	for line := range strings.SplitSeq(text, "\n") {
+		s.line(line, number)
 	}
 }

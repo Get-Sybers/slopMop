@@ -44,6 +44,14 @@ func (t Table) extractXML(text string) (Report, error) {
 			}
 		case xml.Comment:
 			r.addValue(string(x))
+		case xml.Directive:
+			// A document type names the address an external entity is fetched from.
+			r.addValue(string(x))
+		case xml.ProcInst:
+			if x.Target != "xml" {
+				// The decoder cuts an address that stands first at its colon.
+				r.addValue(strings.ReplaceAll(x.Target+" "+string(x.Inst), ": //", "://"))
+			}
 		}
 	}
 }

@@ -84,7 +84,7 @@ func Audited(text string) []string {
 func auditedArguments(record string, plain bool) string {
 	marks := rxAuditArg.FindAllStringSubmatchIndex(record, -1)
 	var order []string
-	pieces := map[string]string{}
+	pieces := map[string][]string{}
 	for i, m := range marks {
 		end := len(record)
 		if i+1 < len(marks) {
@@ -98,11 +98,11 @@ func auditedArguments(record string, plain bool) string {
 		if _, known := pieces[n]; !known {
 			order = append(order, n)
 		}
-		pieces[n] += value
+		pieces[n] = append(pieces[n], value)
 	}
 	args := make([]string, 0, len(order))
 	for _, n := range order {
-		if arg := auditedValue(pieces[n], false, plain); arg != "(null)" {
+		if arg := auditedValue(strings.Join(pieces[n], ""), false, plain); arg != "(null)" {
 			args = append(args, arg)
 		}
 	}

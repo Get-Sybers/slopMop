@@ -86,15 +86,17 @@ func (t Table) MayIdentify(lower string) bool {
 func (t Table) Identified(line string) []Found {
 	lower := strings.ToLower(line)
 	var out []Found
+	have := map[string]bool{}
 	for _, f := range t.identifiers {
 		if !slices.ContainsFunc(f.needs, func(need string) bool { return strings.Contains(lower, need) }) {
 			continue
 		}
 		for _, m := range f.rx.FindAllStringSubmatch(line, -1) {
 			value := m[f.found]
-			if value == "" || slices.ContainsFunc(out, func(have Found) bool { return strings.EqualFold(have.Value, value) }) {
+			if value == "" || have[strings.ToLower(value)] {
 				continue
 			}
+			have[strings.ToLower(value)] = true
 			out = append(out, Found{Shown: f.Shown, Value: value, Plain: f.plain, Group: f.group})
 		}
 	}

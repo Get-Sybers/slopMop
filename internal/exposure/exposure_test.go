@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func load(t *testing.T) Table {
+func load(t testing.TB) Table {
 	t.Helper()
 	table, err := Load()
 	if err != nil {

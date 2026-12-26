@@ -217,9 +217,16 @@ func TestReadIsBounded(t *testing.T) {
 	if _, ok = table.Read(strings.Repeat("a", MaxText)+long, false); ok {
 		t.Error("code past the first MaxText bytes of a text is read")
 	}
-	lines := open + guard + strings.Repeat("x()"+sep, maxLines) + "Shell(" + lit("ver") + ")" + sep + "End Sub"
-	if got, ok = table.Read(lines, false); !ok || len(got.Commands) != 0 {
-		t.Errorf("a statement past the first %d lines is read: %q", maxLines, got.Commands)
+	lines := open + guard + strings.Repeat("x()"+sep, 5000) + strings.Repeat(sep, 5000) + "Shell(" + lit("ver") + ")" + sep + "End Sub"
+	if got, ok = table.Read(lines, false); !ok || !slices.Equal(got.Commands, []string{"ver"}) {
+		t.Errorf("a statement behind 10,000 others is hidden by them: %q", got.Commands)
+	}
+	// Two codes that differ behind what is kept of them are two.
+	other := open + guard + "Shell(" + lit(strings.Repeat("a", 2*maxCode)+"b") + ")" + sep + "End Sub"
+	one, _ := table.Read(long, false)
+	two, _ := table.Read(other, false)
+	if one.Text == two.Text || len(two.Text) != maxCode {
+		t.Errorf("two long codes are kept as one: %q", two.Text[maxCode-120:])
 	}
 	// A name that is given itself, and brackets inside brackets, end.
 	loop := open + guard + "Dim a=" + lit("x") + sep + strings.Repeat("a=a&a"+sep, 40) + "Shell(" + strings.Repeat("(", 4*maxDepth) + "a" +

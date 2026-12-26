@@ -1,14 +1,55 @@
 package parse
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 const maxText = 200
 
+// truncate cuts a text to maxText bytes, never inside a rune.
 func truncate(s string) string {
 	if len(s) <= maxText {
 		return s
 	}
-	return s[:maxText]
+	end := maxText
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	return s[:end]
+}
+
+// joint puts a command together that runs over several lines, each but the
+// last ending in a mark: a backslash in a shell, a caret in a batch file.
+type joint struct {
+	line   strings.Builder
+	first  int
+	open   bool
+	spaced bool
+}
+
+// add takes in a line and its number. It returns the command and the number of
+// its first line once a line without the mark, or the last of the text, ends it.
+func (j *joint) add(raw string, number int, mark string, last bool) (line string, first int, whole bool) {
+	if !j.open {
+		j.line.Reset()
+		j.first, j.spaced = number, false
+	}
+	raw = strings.TrimSuffix(raw, "\r")
+	// A mark that another escapes is a character of the line.
+	marked := (len(raw)-len(strings.TrimRight(raw, mark)))%2 == 1
+	if marked {
+		raw = raw[:len(raw)-len(mark)]
+	}
+	j.open = marked && !last
+	text := strings.TrimSpace(raw)
+	// The words at the joint are one word, as the shell reads them, where no space parts them.
+	if j.line.Len() > 0 && text != "" && (j.spaced || !strings.HasPrefix(raw, text)) {
+		j.line.WriteByte(' ')
+	}
+	j.line.WriteString(text)
+	j.spaced = !strings.HasSuffix(raw, text) || text == "" && (j.spaced || raw != "")
+	return j.line.String(), j.first, !j.open
 }
 
 func stripQuotes(s string) string {

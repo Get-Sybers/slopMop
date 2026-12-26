@@ -31,6 +31,7 @@ type intentRun struct {
 	techniques
 	// tools are what its files run, and hits their watchlist matches.
 	tools, hits []string
+	inHits      members
 	level       tactic.Severity
 	// asked is how the requests of the logs use its files.
 	asked
@@ -120,9 +121,7 @@ func (p pipeline) collectIntents(folder string, steps []trace.Step) ([]intentRun
 			r.activities = appendUnique(r.activities, hit.Name)
 		}
 		r.run(p, s.Tools)
-		for _, h := range s.IntelHits {
-			r.hits = appendUnique(r.hits, h.Attribution+": "+h.Value)
-		}
+		r.hits = r.inHits.union(r.hits, attributed(s.IntelHits))
 		r.ask(s.Requests)
 		// A web-server log gives a period no time: its requests are dated, not its file.
 		made, recorded := s.File.Made()

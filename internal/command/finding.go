@@ -65,6 +65,8 @@ type finding struct {
 	// pages are the pages the code is compiled as, held the files that hold
 	// it and wrote the files among the evidence that its commands write.
 	pages, held, wrote []string
+	// inFiles and inHeld remember what files and held hold.
+	inFiles, inHeld members
 	// readBack are the requests that use a file the code wrote and do not
 	// carry the code: those that fetched what a command put out.
 	readBack []dated

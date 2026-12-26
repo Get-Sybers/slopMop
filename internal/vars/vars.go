@@ -90,16 +90,23 @@ func Refers(text string) bool {
 // rxInside is a variable that stands inside a longer text.
 var rxInside = regexp.MustCompile(`\$\{?([A-Za-z_]\w*)\}?`)
 
+// maxGrown is how many bytes the values written into a text add to it at
+// most: one line can name a long value thousands of times.
+const maxGrown = 64 << 10
+
 // Expand writes the value of each variable the text sets into s, and leaves
-// a variable it does not know as it stands.
+// a variable it does not know as it stands, and one there is no more room for.
 func (s Set) Expand(text string) string {
 	if !strings.Contains(text, "$") {
 		return text
 	}
+	room := maxGrown
 	return rxInside.ReplaceAllStringFunc(text, func(ref string) string {
-		if value, ok := s[strings.ToLower(strings.Trim(ref, "${}"))]; ok {
-			return value
+		value, ok := s[strings.ToLower(strings.Trim(ref, "${}"))]
+		if !ok || len(value) > room {
+			return ref
 		}
-		return ref
+		room -= len(value)
+		return value
 	})
 }

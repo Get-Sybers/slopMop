@@ -66,6 +66,11 @@ func (s *htmlScan) flush() {
 // readTag consumes the tag that opens text and returns what follows it.
 func (t Table) readTag(s *htmlScan, text string) string {
 	tag := scanTag(text)
+	// What no element is named, as "<bob@corp.example>", is text in angle brackets.
+	if !named(tag.name) {
+		s.report.addValue(html.UnescapeString(strings.TrimSuffix(text[1:len(text)-len(tag.rest)], ">")))
+		return tag.rest
+	}
 	for _, v := range tag.values {
 		s.report.addValue(html.UnescapeString(v))
 	}
@@ -87,6 +92,13 @@ func (t Table) readTag(s *htmlScan, text string) string {
 		s.inside = tag.name
 	}
 	return rest
+}
+
+// named reports whether a name is one an element, a document type or a
+// processing instruction can have. One that ends in a colon begins an address.
+func named(name string) bool {
+	other := strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789-_:!?[")
+	return other == "" && !strings.HasSuffix(name, ":")
 }
 
 type htmlTag struct {
@@ -115,8 +127,14 @@ func scanTag(text string) htmlTag {
 			i++
 			continue
 		}
+		begins := i
 		for i < len(text) && !isSpace(text[i]) && text[i] != '=' && text[i] != '>' {
 			i++
+		}
+		// What no attribute is named, such as an address, is a value itself. The
+		// document type of a page is fixed text, and names nothing that is fetched.
+		if attribute := text[begins:i]; !named(strings.ToLower(attribute)) && tag.name != "!doctype" {
+			tag.values = append(tag.values, attribute)
 		}
 		for i < len(text) && isSpace(text[i]) {
 			i++

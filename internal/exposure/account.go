@@ -65,10 +65,22 @@ func shapes(entries []accountEntry) ([]shape, error) {
 	return out, nil
 }
 
+// Line is a line of evidence as the shapes of an account are tried on it. It
+// is searched once for each shape, however many accounts it names.
+type Line struct {
+	text  string
+	stand map[*regexp.Regexp]map[string]bool
+}
+
+// NewLine takes a line that names a collected account.
+func NewLine(text string) Line {
+	return Line{text: text, stand: map[*regexp.Regexp]map[string]bool{}}
+}
+
 // Collected returns what a line that names a collected account shows: the
 // first shape that fits the account by itself, by what it is of or by how it
 // stands on the line. Plain says the shape fits any account; no other kind fits.
-func (t Table) Collected(kind, value string, services []string, line string) (shown Shown, plain, ok bool) {
+func (t Table) Collected(kind, value string, services []string, line Line) (shown Shown, plain, ok bool) {
 	if !slices.ContainsFunc(t.kinds, func(k compiledKind) bool { return k.Name == kind && k.Account }) {
 		return Shown{}, false, false
 	}
@@ -79,7 +91,7 @@ func (t Table) Collected(kind, value string, services []string, line string) (sh
 		switch {
 		case s.service && !served:
 		case s.value != nil && !s.value.MatchString(value):
-		case s.line != nil && !s.stands(line, value):
+		case s.line != nil && !line.holds(s, value):
 		default:
 			return s.Shown, s.value == nil && s.line == nil && !s.service, true
 		}
@@ -87,14 +99,17 @@ func (t Table) Collected(kind, value string, services []string, line string) (sh
 	return Shown{}, false, false
 }
 
-// stands reports whether the account stands on the line where the shape says one does.
-func (s shape) stands(line, value string) bool {
-	for _, m := range s.line.FindAllStringSubmatch(line, -1) {
-		if strings.EqualFold(m[s.account], value) {
-			return true
+// holds reports whether the account stands on the line where the shape says one does.
+func (l Line) holds(s shape, value string) bool {
+	accounts, tried := l.stand[s.line]
+	if !tried {
+		accounts = map[string]bool{}
+		for _, m := range s.line.FindAllStringSubmatch(l.text, -1) {
+			accounts[strings.ToLower(m[s.account])] = true
 		}
+		l.stand[s.line] = accounts
 	}
-	return false
+	return accounts[strings.ToLower(value)]
 }
 
 // Shows lists what an account or an identifier can show, each activity once,

@@ -2,6 +2,7 @@ package parse
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -12,15 +13,20 @@ var (
 		"do": true, "done": true, "for": true, "while": true,
 		"until": true, "case": true, "esac": true, "fi": true,
 		"in": true, "function": true, "{": true, "}": true,
-		"!": true, "time": true, "select": true,
+		"!": true, "select": true,
 	}
-	wrappers = map[string]bool{
-		"sudo": true, "nohup": true, "env": true, "timeout": true,
-		"xargs": true, "exec": true, "command": true,
-		"proxychains": true, "proxychains4": true, "torsocks": true,
-		"stdbuf": true, "nice": true, "sshpass": true,
-		"doas": true, "setsid": true, "watch": true, "ionice": true,
+	// wrappers run the command after them. Each stands with its options that take a value.
+	wrappers = map[string]string{ //nolint:gosec // G101: sshpass is the name of a program.
+		"sudo":  "-u -g -h -p -C -D -R -r -t -T -U --user --group --host --prompt --chdir --chroot --other-user",
+		"nohup": "", "env": "-u -C --unset --chdir", "timeout": "-s -k --signal --kill-after",
+		"xargs": "-a -d -E -I -L -n -P -s --arg-file --delimiter --max-args --max-lines --max-procs",
+		"exec":  "-a", "command": "", "coproc": "", "time": "-f -o",
+		"proxychains": "-f", "proxychains4": "-f", "torsocks": "-u -p -a -P",
+		"stdbuf": "-i -o -e", "nice": "-n", "sshpass": "-p -f -d -P",
+		"doas": "-u -C", "setsid": "", "watch": "-n --interval", "ionice": "-c -n",
 	}
+	// alone are the wrappers that are a command of their own where they run no other.
+	alone = map[string]bool{"env": true, "sudo": true, "doas": true}
 	noise = map[string]bool{
 		"echo": true, "printf": true, "cd": true, "set": true,
 		"shopt": true, "true": true, "false": true, "test": true,
@@ -28,10 +34,8 @@ var (
 		"shift": true, "return": true, "exit": true, "break": true,
 		"continue": true, "let": true, "read": true,
 		"mapfile": true, "readarray": true, ":": true, "unset": true,
-	}
-	declKeywords = map[string]bool{
-		"export": true, "declare": true, "typeset": true,
-		"local": true, "readonly": true,
+		// What follows these is a name.
+		"export": true, "declare": true, "typeset": true, "local": true, "readonly": true,
 	}
 	outFlags = map[string]bool{
 		"-o": true, "-oN": true, "-oG": true, "-oX": true, "-oA": true,
@@ -45,8 +49,15 @@ var (
 	}
 
 	rxAssign  = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)(\+?=)(.*)$`)
-	rxHereDoc = regexp.MustCompile(`(?:^|[^<])<<-?[ \t]*['"]?(\w+)['"]?\s*(?:>\s*(\S+))?`)
 	rxInputRe = regexp.MustCompile(`<\s+(\S+)`)
+	// rxFunction is the head of a function, and rxLeads the words that lead a command in.
+	rxFunction = regexp.MustCompile(`^(?:function\s+[^\s(){}]+\s*(?:\(\s*\))?|[A-Za-z_][\w.:-]*\s*\(\s*\))\s*`)
+	rxLeads    = regexp.MustCompile(`^(?:(?:if|then|else|elif|do|while|until|coproc|!|time(?:\s+-p)?)\s+)+`)
+	// rxArray is an array that is given items, from its opening bracket.
+	rxArray = regexp.MustCompile(`^(?:(?:export|declare|typeset|local|readonly)\s+(?:-\w+\s+)*)?[A-Za-z_]\w*\+?=\(`)
+	// rxDirects is a redirection a word begins with, and rxName a name that quotes may stand around.
+	rxDirects = regexp.MustCompile(`^(?:[0-9]*|&|\{\w+\})(?:<<<|<<-?|<>|>>|>\||[<>]&|[<>])`)
+	rxName    = regexp.MustCompile(`^[\w./+-]+$`)
 
 	bashTransformCmds = map[string]string{
 		"base64":  "Base64",
@@ -73,12 +84,11 @@ func ExtractBash(text string) Script {
 	seen := map[string]bool{}
 	lines := strings.Split(text, "\n")
 	var hereEnd string
-	// held is a command whose lines so far each ended in a backslash.
-	var held string
-	heldNo := 0
+	var command joint
+	// listing says that the lines are the items of an array.
+	listing := false
 
 	for i, raw := range lines {
-		lineNo := i + 1
 		line := strings.TrimSpace(raw)
 		if hereEnd != "" {
 			if line == hereEnd {
@@ -86,57 +96,33 @@ func ExtractBash(text string) Script {
 			}
 			continue
 		}
-		if held != "" {
-			line, lineNo, held = held+" "+line, heldNo, ""
-		}
-		if line == "" || strings.HasPrefix(line, "#") {
+		if !command.open && (line == "" || strings.HasPrefix(line, "#")) {
 			continue
 		}
-		if strings.HasSuffix(line, `\`) && !strings.HasSuffix(line, `\\`) {
-			held, heldNo = strings.TrimSpace(strings.TrimSuffix(line, `\`)), lineNo
+		line, lineNo, whole := command.add(raw, i+1, `\`, i == len(lines)-1)
+		if !whole {
 			continue
 		}
-		if m := matchHereDoc(line); m != nil {
-			hereEnd = m[1]
-		}
+		line = uncommented(line)
+		hereEnd = hereDelimiter(line)
 
 		extractBashVars(line, lineNo, &s)
-		extractBashRedirections(line, lineNo, &s, seen)
-		extractBashReads(line, lineNo, &s, seen)
+		extractBashRedirections(line, &s, seen)
+		extractBashReads(line, 0, &s, seen)
+		if start := len(rxArray.FindString(line)); listing || start > 0 {
+			// The items of an array are data; what is run to make one is not.
+			end := closing(line, start, '(')
+			_, inners := substitutions(line[start:end])
+			for _, inner := range inners {
+				bashCommands(inner, lineNo, 1, &s)
+			}
+			listing = end == len(line)
+			line = strings.TrimSpace(line[min(end+1, len(line)):])
+		}
 		extractBashCommands(line, lineNo, &s)
 		extractBashTransforms(line, lineNo, &s)
 	}
 	return s
-}
-
-// matchHereDoc ignores "<<" inside arithmetic, where it is a shift.
-func matchHereDoc(line string) []string {
-	return rxHereDoc.FindStringSubmatch(blankArithmetic(line))
-}
-
-func blankArithmetic(line string) string {
-	out := []byte(line)
-	for i := 0; i+1 < len(out); i++ {
-		if out[i] != '(' || out[i+1] != '(' {
-			continue
-		}
-		depth := 0
-		j := i
-		for ; j < len(out); j++ {
-			switch out[j] {
-			case '(':
-				depth++
-			case ')':
-				depth--
-			}
-			out[j] = ' '
-			if depth == 0 {
-				break
-			}
-		}
-		i = j
-	}
-	return string(out)
 }
 
 func extractBashVars(line string, lineNo int, s *Script) {
@@ -168,7 +154,7 @@ func extractBashVars(line string, lineNo int, s *Script) {
 	s.Variables = append(s.Variables, Variable{Line: lineNo, Name: name, Value: val})
 }
 
-func extractBashRedirections(line string, _ int, s *Script, seen map[string]bool) {
+func extractBashRedirections(line string, s *Script, seen map[string]bool) {
 	addWrite := func(f string) {
 		f = stripQuotes(f)
 		f = trimVarExpansion(f)
@@ -178,38 +164,19 @@ func extractBashRedirections(line string, _ int, s *Script, seen map[string]bool
 		}
 	}
 
-	inSQ := false
-	inDQ := false
-	for j := 0; j < len(line); j++ {
-		c := line[j]
-		if c == '\'' && !inDQ {
-			inSQ = !inSQ
-			continue
-		}
-		if c == '"' && !inSQ {
-			inDQ = !inDQ
-			continue
-		}
-		if inSQ || inDQ {
-			continue
-		}
-		if c == '>' {
-			rest := strings.TrimPrefix(line[j+1:], ">")
-			rest = strings.TrimSpace(rest)
-			if rest == "" {
-				continue
+	var q shell
+	for i := 0; i < len(line); {
+		next, bare := q.step(line, i)
+		if bare && line[i] == '>' {
+			// The file is the word after the operator, whatever space stands between.
+			for next < len(line) && strings.IndexByte(">| \t", line[next]) >= 0 {
+				next++
 			}
-			if strings.HasPrefix(rest, "&") {
-				continue
-			}
-			f := firstWord(rest)
-			addWrite(f)
+			file := bareWord(line[next:])
+			addWrite(file)
+			next += len(file)
 		}
-	}
-
-	m := matchHereDoc(line)
-	if m != nil && m[2] != "" {
-		addWrite(m[2])
+		i = next
 	}
 
 	for _, seg := range splitPipe(line) {
@@ -236,7 +203,10 @@ func extractBashRedirections(line string, _ int, s *Script, seen map[string]bool
 	}
 }
 
-func extractBashReads(line string, _ int, s *Script, seen map[string]bool) {
+func extractBashReads(line string, depth int, s *Script, seen map[string]bool) {
+	if depth > maxNesting {
+		return
+	}
 	addRead := func(f string) {
 		f = stripQuotes(f)
 		f = trimVarExpansion(f)
@@ -246,66 +216,39 @@ func extractBashReads(line string, _ int, s *Script, seen map[string]bool) {
 			s.Reads = append(s.Reads, f)
 		}
 	}
-
-	scanForReads := func(text string) {
-		m := rxInputRe.FindStringSubmatch(text)
-		if m != nil {
-			addRead(m[1])
+	if m := rxInputRe.FindStringSubmatch(line); m != nil {
+		addRead(m[1])
+	}
+	for _, seg := range splitPipe(line) {
+		seg = strings.TrimSpace(seg)
+		words := shellWords(seg)
+		if len(words) < 2 {
+			continue
 		}
-		for _, seg := range splitPipe(text) {
-			seg = strings.TrimSpace(seg)
-			words := shellWords(seg)
-			if len(words) < 2 {
+		cmd := strings.ToLower(BaseName(words[0]))
+		if !readCmds[cmd] {
+			continue
+		}
+		skip := map[int]bool{}
+		for k := 1; k < len(words); k++ {
+			if strings.HasPrefix(words[k], "-") && k+1 < len(words) && !strings.HasPrefix(words[k+1], "-") {
+				skip[k+1] = true
+				k++
+			}
+		}
+		for k := 1; k < len(words); k++ {
+			if skip[k] || strings.HasPrefix(words[k], "-") {
 				continue
 			}
-			cmd := strings.ToLower(BaseName(words[0]))
-			if !readCmds[cmd] {
-				continue
-			}
-			skip := map[int]bool{}
-			for k := 1; k < len(words); k++ {
-				if strings.HasPrefix(words[k], "-") && k+1 < len(words) && !strings.HasPrefix(words[k+1], "-") {
-					skip[k+1] = true
-					k++
-				}
-			}
-			for k := 1; k < len(words); k++ {
-				if skip[k] || strings.HasPrefix(words[k], "-") {
-					continue
-				}
-				if looksLikeFile(words[k]) {
-					addRead(words[k])
-				}
+			if looksLikeFile(words[k]) {
+				addRead(words[k])
 			}
 		}
 	}
-
-	scanForReads(line)
-	for _, sub := range extractSubstitutions(line) {
-		scanForReads(sub)
+	_, inners := substitutions(line)
+	for _, inner := range inners {
+		extractBashReads(inner, depth+1, s, seen)
 	}
-}
-
-func extractSubstitutions(line string) []string {
-	var subs []string
-	for i := 0; i < len(line)-1; i++ {
-		if line[i] == '$' && line[i+1] == '(' {
-			depth := 1
-			start := i + 2
-			for j := start; j < len(line); j++ {
-				if line[j] == '(' {
-					depth++
-				} else if line[j] == ')' {
-					depth--
-					if depth == 0 {
-						subs = append(subs, line[start:j])
-						break
-					}
-				}
-			}
-		}
-	}
-	return subs
 }
 
 func extractBashCommands(line string, lineNo int, s *Script) {
@@ -318,11 +261,16 @@ func bashCommands(line string, lineNo, depth int, s *Script) {
 	if depth > maxNesting {
 		return
 	}
-	for _, seg := range splitSegments(line) {
-		seg = strings.TrimSpace(seg)
-		if inner, ok := unwrapGroup(seg); ok {
+	for _, seg := range splitSegments(unlabelled(line)) {
+		seg = unlabelled(strings.TrimSpace(seg))
+		body := strings.TrimPrefix(seg, rxLeads.FindString(seg))
+		if head := rxFunction.FindString(body); head != "" {
+			body = body[len(head):]
+			seg = body
+		}
+		if inner, rest, ok := unwrapGroup(body); ok {
 			bashCommands(inner, lineNo, depth+1, s)
-			continue
+			seg = rest
 		}
 		if seg == "" {
 			continue
@@ -339,62 +287,75 @@ func bashCommands(line string, lineNo, depth int, s *Script) {
 	}
 }
 
-// unwrapGroup returns what a subshell "( ... )" or a group "{ ...; }" holds;
-// a redirection may follow the closing bracket.
-func unwrapGroup(seg string) (string, bool) {
-	switch {
-	case len(seg) >= 2 && seg[0] == '(' && seg[1] != '(':
-		if end := strings.LastIndexByte(seg, ')'); end > 0 {
-			return seg[1:end], true
-		}
-	case strings.HasPrefix(seg, "{ "):
-		if end := strings.LastIndexByte(seg, '}'); end > 0 {
-			return strings.TrimRight(strings.TrimSpace(seg[1:end]), ";"), true
-		}
+// unlabelled takes the label of a case off a command: one word, or several
+// with "|" between them, before a closing bracket that nothing opened.
+func unlabelled(line string) string {
+	if !strings.Contains(line, ")") {
+		return line
 	}
-	return "", false
+	var q shell
+	for i := 0; i < len(line); {
+		free := q.free()
+		next, bare := q.step(line, i)
+		if bare && line[i] == ')' && free {
+			label := strings.TrimSpace(line[:i])
+			label = strings.TrimPrefix(label, rxLeads.FindString(label))
+			label = strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(label, rxCase.FindString(label))), "(")
+			if bareWord(strings.ReplaceAll(label, "|", "_")) != strings.ReplaceAll(label, "|", "_") {
+				return line
+			}
+			return strings.TrimSpace(line[next:])
+		}
+		i = next
+	}
+	return line
 }
 
-// substitutions returns the commands a segment runs for their output: the
-// inside of each $( ... ) and of each pair of backticks, outside single quotes.
-// masked is the segment with each one cut down to "$_", so no word of it is read as a tool.
+// unwrapGroup returns what a subshell "( ... )" or a group "{ ...; }" holds, and
+// what follows it: a redirection may. One that is not closed runs to the end of the line.
+func unwrapGroup(seg string) (inner, rest string, ok bool) {
+	if (!strings.HasPrefix(seg, "(") || strings.HasPrefix(seg, "((")) && !strings.HasPrefix(seg, "{ ") {
+		return "", "", false
+	}
+	end := closing(seg, 1, seg[0])
+	return strings.TrimSpace(seg[1:end]), strings.TrimSpace(seg[min(end+1, len(seg)):]), true
+}
+
+// substitutions returns the commands a segment runs for what they put out or
+// take in: the inside of each $( ... ), <( ... ) and >( ... ) and of each pair of
+// backticks. masked is the segment with "$_" for each, so no word of one is read as a tool.
 func substitutions(seg string) (masked string, found []string) {
 	var b strings.Builder
-	inSingle, from := false, 0
-	cut := func(start, end int) {
+	inSingle, inDouble, from := false, false, 0
+	take := func(start, open, end int) (next int) {
 		b.WriteString(seg[from:start])
 		b.WriteString("$_")
-		from = end
+		found = append(found, seg[open:end])
+		from = min(end+1, len(seg))
+		return from
 	}
-	for i := 0; i < len(seg); i++ {
+	for i := 0; i < len(seg); {
+		next, bracket := i+1, i+1 < len(seg) && seg[i+1] == '('
 		switch c := seg[i]; {
-		case c == '\\':
-			i++
-		case c == '\'':
-			inSingle = !inSingle
 		case inSingle:
+			inSingle = c != '\''
+		case c == '\\':
+			next = i + 2
+		case c == '\'' && !inDouble:
+			inSingle = true
+		case c == '"':
+			inDouble = !inDouble
 		case c == '`':
-			if end := strings.IndexByte(seg[i+1:], '`'); end >= 0 {
-				found = append(found, seg[i+1:i+1+end])
-				cut(i, i+end+2)
-				i += end + 1
+			end := len(seg)
+			if n := strings.IndexByte(seg[i+1:], '`'); n >= 0 {
+				end = i + 1 + n
 			}
-		case c == '$' && i+2 < len(seg) && seg[i+1] == '(' && seg[i+2] != '(':
-			depth, j := 1, i+2
-			for ; j < len(seg) && depth > 0; j++ {
-				switch seg[j] {
-				case '(':
-					depth++
-				case ')':
-					depth--
-				}
-			}
-			if depth == 0 {
-				found = append(found, seg[i+2:j-1])
-				cut(i, j)
-				i = j - 1
-			}
+			next = take(i, i+1, end)
+		// "$((" is arithmetic, and a command that is not closed runs to the end of the line.
+		case c == '$' && bracket && !strings.HasPrefix(seg[i+1:], "(("), (c == '<' || c == '>') && bracket && !inDouble:
+			next = take(i, i+2, closing(seg, i+2, '('))
 		}
+		i = next
 	}
 	if len(found) == 0 {
 		return seg, nil
@@ -433,16 +394,19 @@ func bashLaunched(tool string, args []string, lineNo, depth int, s *Script) {
 	case tool == "ssh":
 		bashCommands(remoteCommand(args), lineNo, depth+1, s)
 	case tool == "find":
-		for i, a := range args {
-			if a == "-exec" || a == "-execdir" || a == "-ok" || a == "-okdir" {
-				bashCommands(untilTerminator(args[i+1:]), lineNo, depth+1, s)
+		for i := 0; i < len(args); i++ {
+			if a := args[i]; a == "-exec" || a == "-execdir" || a == "-ok" || a == "-okdir" {
+				// What one -exec runs is not read again as a -exec of the same find.
+				run := untilTerminator(args[i+1:])
+				bashCommands(requoted(run), lineNo, depth+1, s)
+				i += len(run)
 			}
 		}
 	case tool == "kubectl" || tool == "docker" || tool == "podman":
 		bashCommands(containerCommand(args), lineNo, depth+1, s)
-	case strings.HasPrefix(tool, "python"):
+	case strings.HasPrefix(tool, "python") && depth < maxNesting:
 		if code := after(func(a string) bool { return a == "-c" }); code != "" {
-			inline := ExtractPython(statements(code))
+			inline := extractPython(code, depth+1)
 			for _, c := range inline.Commands {
 				c.Line = lineNo
 				s.Commands = append(s.Commands, c)
@@ -451,32 +415,24 @@ func bashLaunched(tool string, args []string, lineNo, depth int, s *Script) {
 	}
 }
 
-// statements puts each statement of one line of Python on a line of its
-// own: the code after -c is often written with semicolons.
-func statements(code string) string {
-	out := []byte(code)
-	var quote byte
-	for i, c := range out {
-		switch {
-		case quote != 0:
-			if c == quote {
-				quote = 0
-			}
-		case c == '"' || c == '\'':
-			quote = c
-		case c == ';':
-			out[i] = '\n'
-		}
-	}
-	return string(out)
-}
-
+// unquoted joins words as ssh and eval do, which read them again as one line.
 func unquoted(words []string) string {
 	plain := make([]string, len(words))
 	for i, w := range words {
 		plain[i] = stripQuotes(w)
 	}
 	return strings.Join(plain, " ")
+}
+
+// requoted joins words that are handed on as they are, each still one word.
+func requoted(words []string) string {
+	whole := make([]string, len(words))
+	for i, w := range words {
+		if whole[i] = stripQuotes(w); strings.ContainsAny(whole[i], " \t;&|<>()'\"`$\\#") {
+			whole[i] = `"` + quoting.Replace(whole[i]) + `"`
+		}
+	}
+	return strings.Join(whole, " ")
 }
 
 // remoteCommand returns what ssh is asked to run: the words after the host.
@@ -493,14 +449,14 @@ func remoteCommand(args []string) string {
 	return ""
 }
 
-// untilTerminator returns the command find runs, up to its ";" or "+".
-func untilTerminator(args []string) string {
+// untilTerminator returns the words of the command find runs, up to its ";" or "+".
+func untilTerminator(args []string) []string {
 	for i, a := range args {
 		if a == ";" || a == "+" {
-			return unquoted(args[:i])
+			return args[:i]
 		}
 	}
-	return unquoted(args)
+	return args
 }
 
 // containerCommand returns the command run inside a container: what
@@ -508,7 +464,7 @@ func untilTerminator(args []string) string {
 func containerCommand(args []string) string {
 	for i, a := range args {
 		if a == "--" {
-			return unquoted(args[i+1:])
+			return requoted(args[i+1:])
 		}
 	}
 	for i, a := range args {
@@ -517,7 +473,7 @@ func containerCommand(args []string) string {
 		}
 		for j := i + 1; j < len(args); j++ {
 			if !strings.HasPrefix(args[j], "-") {
-				return unquoted(args[j+1:])
+				return requoted(args[j+1:])
 			}
 		}
 	}
@@ -531,42 +487,78 @@ func findTool(words []string) string {
 
 // findToolAt returns the command a list of words runs and its position.
 func findToolAt(words []string) (string, int) {
-	// The words of "for NAME in LIST" are data, not a command.
-	if len(words) > 0 && (words[0] == "for" || words[0] == "select") {
+	// The words of "for NAME in LIST" are data, not a command, and those of arithmetic too.
+	if len(words) > 0 && (words[0] == "for" || words[0] == "select" || strings.HasPrefix(words[0], "((")) {
 		return "", 0
 	}
-	for i, w := range words {
-		if rxAssign.MatchString(w) {
+	last, at := "", 0
+	for i := 0; i < len(words); i++ {
+		w := words[i]
+		if op := rxDirects.FindString(w); op != "" {
+			// An operator that stands alone is followed by its file.
+			if op == w {
+				i++
+			}
 			continue
 		}
-		if strings.HasPrefix(w, "-") || strings.HasPrefix(w, "$") ||
-			strings.HasPrefix(w, "'") || strings.HasPrefix(w, "\"") {
+		if m := rxAssign.FindStringSubmatch(w); m != nil {
+			// The items of an array are data.
+			for strings.HasPrefix(m[3], "(") && !strings.HasSuffix(words[i], ")") && i+1 < len(words) {
+				i++
+			}
 			continue
 		}
-		// A word of one letter is data, but for w, which lists who is signed in.
-		if !hasLetter(w) || (len(w) < 2 && w != "w") {
+		if strings.HasPrefix(w, "-") {
+			if slices.Contains(strings.Fields(wrappers[last]), w) {
+				i++
+			}
+			// "command -v" says where a command is and does not run it.
+			if last == "command" && (w == "-v" || w == "-V") {
+				return last, at
+			}
 			continue
 		}
-		if w[0] >= '0' && w[0] <= '9' {
-			continue
-		}
-
-		name := strings.ToLower(BaseName(w))
-		if keywords[name] {
-			continue
-		}
-		if declKeywords[name] {
+		name := commandName(w, i+1 < len(words))
+		if name == "" || keywords[name] {
 			continue
 		}
 		if noise[name] {
 			return "", 0
 		}
-		if wrappers[name] {
+		if _, runs := wrappers[name]; runs {
+			last, at = name, i
 			continue
 		}
 		return name, i
 	}
+	if alone[last] {
+		return last, at
+	}
 	return "", 0
+}
+
+// commandName returns the name of the command a word is, and nothing for a
+// word that is data. Quotes around a name change nothing, but a quoted word
+// that is no name, or that stands alone as an item of a list does, is data.
+func commandName(w string, more bool) string {
+	if cut := strings.IndexAny(w, "<>;"); cut > 0 && !strings.ContainsAny(w[:cut], "\"'") {
+		w = w[:cut]
+	}
+	if bare := unquoting.Replace(w); bare != w {
+		if !rxName.MatchString(bare) || !more && (w[0] == '"' || w[0] == '\'') && !strings.Contains(bare, "/") {
+			return ""
+		}
+		w = bare
+	}
+	// A word of one letter is data, but for w, which lists who is signed in.
+	if strings.HasPrefix(w, "$") || !hasLetter(w) || len(w) < 2 && w != "w" {
+		return ""
+	}
+	name := strings.ToLower(BaseName(w))
+	if w[0] >= '0' && w[0] <= '9' && !strings.HasPrefix(name, "7z") {
+		return ""
+	}
+	return name
 }
 
 func hasLetter(s string) bool {
@@ -576,92 +568,6 @@ func hasLetter(s string) bool {
 		}
 	}
 	return false
-}
-
-func splitSegments(line string) []string {
-	var segs []string
-	depth := 0
-	start := 0
-	inSingle := false
-	inDouble := false
-
-	for i := 0; i < len(line); i++ {
-		c := line[i]
-		switch {
-		case c == '\\' && !inSingle:
-			i++
-		case c == '\'' && !inDouble:
-			inSingle = !inSingle
-		case c == '"' && !inSingle:
-			inDouble = !inDouble
-		case inSingle || inDouble:
-			// inside quotes
-		case c == '(' || c == '{':
-			depth++
-		case c == ')' || c == '}':
-			if depth > 0 {
-				depth--
-			}
-		case depth == 0 && (c == '|' || c == ';' || c == '&'):
-			if c == '&' && i > 0 && line[i-1] == '>' {
-				break
-			}
-			if c == '&' && i > 1 && line[i-2] >= '0' && line[i-2] <= '9' && line[i-1] == '>' {
-				break
-			}
-			segs = append(segs, line[start:i])
-			start = i + 1
-			if i+1 < len(line) && (line[i+1] == '|' || line[i+1] == '&') {
-				i++
-				start = i + 1
-			}
-		}
-	}
-	segs = append(segs, line[start:])
-	return segs
-}
-
-func splitPipe(line string) []string {
-	var segs []string
-	depth := 0
-	start := 0
-	inSingle := false
-	inDouble := false
-
-	for i := 0; i < len(line); i++ {
-		c := line[i]
-		switch {
-		case c == '\\' && !inSingle:
-			i++
-		case c == '\'' && !inDouble:
-			inSingle = !inSingle
-		case c == '"' && !inSingle:
-			inDouble = !inDouble
-		case inSingle || inDouble:
-			// inside quotes
-		case c == '(' || c == '{':
-			depth++
-		case c == ')' || c == '}':
-			if depth > 0 {
-				depth--
-			}
-		case depth == 0 && c == '|' && (i+1 >= len(line) || line[i+1] != '|'):
-			segs = append(segs, line[start:i])
-			start = i + 1
-		}
-	}
-	segs = append(segs, line[start:])
-	return segs
-}
-
-func firstWord(s string) string {
-	s = strings.TrimSpace(s)
-	for i, c := range s {
-		if c == ' ' || c == '\t' || c == ';' || c == '&' || c == '|' || c == '\n' {
-			return s[:i]
-		}
-	}
-	return s
 }
 
 func extractBashTransforms(line string, lineNo int, s *Script) {

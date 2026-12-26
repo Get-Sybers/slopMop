@@ -1,9 +1,16 @@
 package structured
 
 import (
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func loadFormats(t *testing.T) Table {
@@ -194,5 +201,107 @@ func FuzzExtractHTML(f *testing.F) {
 	}
 	f.Fuzz(func(_ *testing.T, text string) {
 		table.extractHTML(text)
+	})
+}
+
+// addresses are the words of a text that hold an address: what an
+// investigator looks for in a report, wherever in it they stand.
+func addresses(text string) []string {
+	return regexp.MustCompile(`[A-Za-z0-9.-]{3,}@[A-Za-z0-9.-]{3,}|[a-z]{3,}://[A-Za-z0-9./-]{3,}`).FindAllString(text, -1)
+}
+
+// FuzzExtractJSON: each text of a JSON report, a name or a value, is among its
+// values as often as it stands there, and each text of a command field is a command.
+func FuzzExtractJSON(f *testing.F) {
+	table, err := LoadFormats()
+	if err != nil {
+		f.Fatal(err)
+	}
+	for _, seed := range []string{
+		`{"cmd":"curl http://198.51.100.7/a","cmd":"id"}`, `{"a":{"b":[1,null,true,"x"],"b":"y"},"a":"z"}`, "{\"CommandLine\":\"id\"}\n{\"argv\":[\"a\",\"b c\"]}\n",
+		`["\ud800","\u0000","\u000a"]`, `[[[[[["a"]]]]]]`, `{"":""}`, `1e999 "a"`, `{"a":"b"`, `{"a" "b"}`, `[1,]`, `"\ufeff"`,
+	} {
+		f.Add(seed)
+	}
+	names, err := filepath.Glob("../evidencetest/testdata/*/*.json*")
+	if err != nil {
+		f.Fatal(err)
+	}
+	for _, name := range names {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(string(data))
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		r, err := table.Extract(JSON, text)
+		var want []string
+		dec := json.NewDecoder(strings.NewReader(text))
+		dec.UseNumber()
+		for {
+			token, bad := dec.Token()
+			if bad != nil {
+				// The two agree on what is no JSON, but for a text that ends inside a document.
+				if err == nil && !errors.Is(bad, io.EOF) {
+					t.Fatalf("read as JSON, which it is not: %v", bad)
+				}
+				break
+			}
+			if s, is := token.(string); is && strings.TrimSpace(s) != "" {
+				want = append(want, strings.TrimSpace(s))
+			}
+		}
+		if err != nil {
+			if len(r.Values)+len(r.Commands) > 0 {
+				t.Errorf("values beside the error %v", err)
+			}
+			return
+		}
+		got := slices.Sorted(slices.Values(r.Values))
+		if slices.Sort(want); !slices.Equal(got, want) {
+			t.Errorf("values = %q, want %q", got, want)
+		}
+		for _, c := range r.Commands {
+			for _, word := range strings.Fields(c) {
+				if !slices.ContainsFunc(r.Values, func(v string) bool { return strings.Contains(v, word) }) {
+					t.Errorf("the command %q holds %q, which is no value", c, word)
+				}
+			}
+		}
+	})
+}
+
+// FuzzExtractMarkup: no address an XML or an HTML report holds is lost,
+// whether it stands in text, a value, a comment, a tag or a document type.
+func FuzzExtractMarkup(f *testing.F) {
+	table, err := LoadFormats()
+	if err != nil {
+		f.Fatal(err)
+	}
+	for _, seed := range []string{
+		`<!DOCTYPE a [<!ENTITY x SYSTEM "http://198.51.100.7/evil.dtd">]><a b="c">&x;<!-- d --></a>`, `<?pi http://198.51.100.7/a?><a><![CDATA[bob@corp.example]]></a>`,
+		`<p>From <bob@corp.example> at <http://198.51.100.7/x.sh> or <a href='ftp://198.51.100.7/y'>z</a>`, `<p http://198.51.100.7/x>`, `<code>curl http://198.51.100.7/a</code>`, `</http://198.51.100.7>`,
+	} {
+		f.Add(seed, true)
+		f.Add(seed, false)
+	}
+	f.Fuzz(func(t *testing.T, text string, isXML bool) {
+		format := HTML
+		if isXML {
+			format = XML
+		}
+		r, err := table.Extract(format, text)
+		// A text with none of them splits no address and spells none another way; a page drops its styles.
+		if err != nil || strings.ContainsAny(text, "&\r") || !utf8.ValidString(text) || strings.Contains(strings.ToLower(text), "style") || strings.Contains(strings.ToLower(text), "!doctype") && !isXML {
+			return
+		}
+		values := strings.Join(r.Values, "\n")
+		for _, address := range addresses(text) {
+			// A sign that opens or ends a tag ends the address with it.
+			if !strings.Contains(values, address) {
+				t.Errorf("%s: %q is among no value: %q", format, address, r.Values)
+			}
+		}
 	})
 }

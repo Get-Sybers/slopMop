@@ -129,10 +129,12 @@ func (s Scope) open(folder string, limit int64) (*Source, error) {
 		root.Close()
 		return nil, err
 	}
-	if err := r.walk(&source{tree: folderTree{root: root}, shown: func(at string) string { return at }}, ".", 0); err != nil {
+	src := &source{tree: folderTree{root: root}, shown: func(at string) string { return at }}
+	if _, err := src.tree.list("."); err != nil {
 		root.Close()
 		return nil, fmt.Errorf("%w: %w", ErrNotFolder, err)
 	}
+	r.walk(src, ".")
 	// The root was only read, so its close has no error to act on.
 	return s.source(r, func() { _ = root.Close() }, nil), nil
 }
@@ -262,6 +264,8 @@ type tree interface {
 	list(dir string) ([]node, error)
 	// open opens the file that list gave as listed.
 	open(at string, listed node) (io.ReadCloser, facts, error)
+	// id names a folder as the id of its node does; empty where none is known.
+	id(dir string) string
 }
 
 // node is an entry of a folder, and what is known of it before it is opened.
@@ -318,6 +322,9 @@ func (t folderTree) list(dir string) ([]node, error) {
 	}
 	return out, nil
 }
+
+// id is empty: a folder of this system is listed under one name alone.
+func (t folderTree) id(string) string { return "" }
 
 func (t folderTree) open(at string, _ node) (io.ReadCloser, facts, error) {
 	h, err := t.root.Open(at)
@@ -425,29 +432,43 @@ type read struct {
 	outside bool
 }
 
-// walk lists one folder, level folders below the one named, collecting the
-// regular files to read. A symbolic link is never a folder here, so the walk
-// cannot loop or follow one.
-func (r *reader) walk(src *source, dir string, level int) error {
-	entries, err := src.tree.list(dir)
-	if err != nil {
-		return err
+// walk collects the regular files of the folders named and of those below them,
+// and follows no symbolic link. The nearest folders come first, so one that lies
+// too deep by one name is still walked, once, where another leads to it.
+func (r *reader) walk(src *source, dirs ...string) {
+	type folder struct {
+		at    string
+		level int
 	}
-	for _, e := range entries {
-		at := path.Join(dir, e.name)
-		if e.lost {
-			src.lost++
+	var next []folder
+	for _, dir := range dirs {
+		if !src.again(src.tree.id(dir)) {
+			next = append(next, folder{at: dir})
 		}
-		switch {
-		case e.regular:
-			r.found = append(r.found, found{src: src, at: at, path: src.shown(at), name: e.name, node: e})
-		case e.dir && r.depth > 0 && !src.again(e.id):
-			if level == r.depth || r.walk(src, at, level+1) != nil {
+	}
+	for ; len(next) > 0; next = next[1:] {
+		dir := next[0]
+		entries, err := src.tree.list(dir.at)
+		if err != nil {
+			// What could be read of a folder comes beside the error.
+			r.skipped = append(r.skipped, src.shown(dir.at))
+		}
+		for _, e := range entries {
+			at := path.Join(dir.at, e.name)
+			if e.lost {
+				src.lost++
+			}
+			switch {
+			case e.regular:
+				r.found = append(r.found, found{src: src, at: at, path: src.shown(at), name: e.name, node: e})
+			case !e.dir || r.depth == 0 || src.walked[e.id]:
+			case dir.level == r.depth:
 				r.skipped = append(r.skipped, src.shown(at))
+			case !src.again(e.id):
+				next = append(next, folder{at: at, level: dir.level + 1})
 			}
 		}
 	}
-	return nil
 }
 
 // again reports a folder that was walked before, and notes one that was not.

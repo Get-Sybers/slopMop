@@ -331,6 +331,8 @@ type cause struct {
 	names []string
 	files []string
 	level tactic.Severity
+	// inFiles remembers what files holds.
+	inFiles members
 }
 
 // mitigations lists what ATT&CK and then ATLAS say mitigates the techniques
@@ -346,7 +348,7 @@ func (p pipeline) mitigations(shown []shownActivity, run ran, impacts []assess.R
 		if name != "" {
 			c.names = appendUnique(c.names, name)
 		}
-		c.files = appendUnique(c.files, files...)
+		c.files = c.inFiles.union(c.files, files)
 		if level.Rank() > c.level.Rank() {
 			c.level = level
 		}
@@ -397,10 +399,11 @@ func mitigationRows(framework mitre.Framework, by map[string]*cause, isAtlas boo
 	var rows []reportRow
 	for _, m := range framework.MitigationsFor(found) {
 		row := reportRow{item: m.ID + " " + m.Name, section: sectionMitigation, level: tactic.Low, detail: m.Summary}
+		var inFiles members
 		for _, id := range m.Techniques {
 			c := by[id]
 			row.basis = appendUnique(row.basis, c.names...)
-			row.files = appendUnique(row.files, c.files...)
+			row.files = inFiles.union(row.files, c.files)
 			if c.level.Rank() > row.level.Rank() {
 				row.level = c.level
 			}
@@ -450,7 +453,7 @@ func (p pipeline) gather(a analysis) (assess.Evidence, []shownActivity, map[stri
 		Indicators: a.stored.values,
 		Exposed:    exposedEvidence(a.exposed),
 	}
-	actFiles, tacFiles, hitFiles := seenFiles{}, seenFiles{}, seenFiles{}
+	actFiles, tacFiles, hitFiles, runFiles := seenFiles{}, seenFiles{}, seenFiles{}, seenFiles{}
 	for _, s := range a.timeline.Steps {
 		path := s.File.Path
 		for _, hit := range s.Activities {
@@ -482,7 +485,9 @@ func (p pipeline) gather(a analysis) (assess.Evidence, []shownActivity, map[stri
 				run.ids = appendUnique(run.ids, id)
 				run.tactics[id] = appendUnique(run.tactics[id], at.Tactic)
 				for _, of := range append([]string{id}, p.catalogue.AtlasFor([]string{id})...) {
-					run.files[of] = appendUnique(run.files[of], path)
+					if runFiles.fresh(of, path) {
+						run.files[of] = append(run.files[of], path)
+					}
 				}
 			}
 		}

@@ -24,8 +24,9 @@ const (
 
 // The bounds on what a log costs: evidence is hostile.
 const (
-	// MaxLine is the longest line that is read as a request.
-	MaxLine = 64 << 10
+	// MaxLine is the longest line that is read as a request. A server takes 8 KiB
+	// each of target, referer and user agent, and logs a byte of them as four.
+	MaxLine = 256 << 10
 	// MaxRequests is the most requests read from one text: a log of 64 MiB,
 	// the most text a file keeps, holds fewer of the requests a server writes.
 	MaxRequests = 1000000

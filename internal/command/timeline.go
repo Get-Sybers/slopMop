@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/get-sybers/slopmop/internal/activity"
+	"github.com/get-sybers/slopmop/internal/intel"
 	"github.com/get-sybers/slopmop/internal/render"
 	"github.com/get-sybers/slopmop/internal/tactic"
 	"github.com/get-sybers/slopmop/internal/trace"
@@ -29,8 +30,18 @@ type period struct {
 	// its files run, and hits the watchlist matches.
 	techniques
 	tools, hits []string
+	inHits      members
 	// asked is how the requests of the logs use its files.
 	asked
+}
+
+// attributed writes each match of a watchlist with who it is attributed to.
+func attributed(hits []intel.Hit) []string {
+	out := make([]string, len(hits))
+	for i, h := range hits {
+		out[i] = h.Attribution + ": " + h.Value
+	}
+	return out
 }
 
 // event is what the timeline places at a time: a file at its own, or what
@@ -56,9 +67,8 @@ func (w reportRun) events() (all []event, quiet int) {
 		}
 		at := s.Time()
 		whole := event{from: at, until: at, path: s.File.Path, tactics: s.Tactics, shown: s.Activities, tools: s.Tools, asked: s.Requests}
-		for _, h := range s.IntelHits {
-			whole.hits = appendUnique(whole.hits, h.Attribution+": "+h.Value)
-		}
+		var inHits members
+		whole.hits = inHits.union(nil, attributed(s.IntelHits))
 		parts, dated := w.requested(s)
 		if !dated {
 			all = append(all, whole)
@@ -188,7 +198,7 @@ func (w reportRun) periods() (all []period, quiet int) {
 			p.add(w.pipe, a)
 		}
 		p.run(w.pipe, e.tools)
-		p.hits = appendUnique(p.hits, e.hits...)
+		p.hits = p.inHits.union(p.hits, e.hits)
 		p.ask(e.asked)
 	}
 	return all, quiet

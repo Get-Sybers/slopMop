@@ -14,7 +14,7 @@ import (
 // asWritten compiles what a match of each type must not follow as the table
 // writes it, to be read from left to right: what Extract, which reads it
 // backwards from the match, must equal.
-func asWritten(t *testing.T) map[string]*regexp.Regexp {
+func asWritten(t testing.TB) map[string]*regexp.Regexp {
 	t.Helper()
 	var entries []entry
 	if err := json.Unmarshal(raw, &entries); err != nil {

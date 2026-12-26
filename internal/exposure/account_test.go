@@ -38,7 +38,7 @@ func TestCollected(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			shown, plain, ok := table.Collected(tt.kind, tt.value, tt.services, tt.line)
+			shown, plain, ok := table.Collected(tt.kind, tt.value, tt.services, NewLine(tt.line))
 			got := strings.TrimSpace(shown.Activity + " " + shown.Technique)
 			if got != tt.want || plain != tt.plain || ok != (tt.want != "") {
 				t.Errorf("Collected = %q, plain %t, ok %t; want %q, plain %t", got, plain, ok, tt.want, tt.plain)

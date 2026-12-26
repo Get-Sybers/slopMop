@@ -2,6 +2,7 @@ package parse
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -23,12 +24,16 @@ var (
 		"decodehex": "HexDecode", "encodehex": "HexEncode",
 	}
 
-	rxCmdSwitch   = regexp.MustCompile(`(?i)\s/[ck]\s+(.+)$`)
-	rxPsCommand   = regexp.MustCompile(`(?i)\s-c(?:ommand)?\s+(.+)$`)
+	// hostValues are the options of a PowerShell host that take a value.
+	hostValues = []string{"executionpolicy", "ep", "windowstyle", "encodedcommand", "ec", "version", "inputformat", "outputformat", "configurationname", "psconsolefile", "workingdirectory"}
+
+	rxCmdSwitch   = regexp.MustCompile(`(?i)\s/[ck]\s*(.+)$`)
 	rxForIn       = regexp.MustCompile(`(?i)\bin\s*\(\s*'([^']+)'\s*\)`)
 	rxForDo       = regexp.MustCompile(`(?i)\bdo\s+(.+)$`)
 	rxSet         = regexp.MustCompile(`(?i)^set\s+(?:/[ap]\s+)?"?([A-Za-z_]\w*)=([^"]*)"?$`)
 	rxNativeRedir = regexp.MustCompile(`(?:^|[^0-9>&^])>>?\s*("[^"]+"|[^\s&|)>]+)`)
+	rxElse        = regexp.MustCompile(`(?i)^\)\s*else\b`)
+	rxProgram     = regexp.MustCompile(`(?i)^(?:[a-z]:|[%.\\]).*\.(?:exe|com|bat|cmd)$`)
 	rxNativeName  = regexp.MustCompile(`^[A-Za-z0-9_.:\\/%~ ()-]+$`)
 	rxHasLetter   = regexp.MustCompile(`[A-Za-z]`)
 )
@@ -49,17 +54,16 @@ func ExtractBatch(text string) Script {
 	n.emit = func(tool string, lineNo int, text string) {
 		s.Commands = append(s.Commands, Command{Line: lineNo, Tool: tool, Text: truncate(text)})
 	}
-	var held string
-	heldNo := 0
-	for i, raw := range strings.Split(text, "\n") {
-		lineNo := i + 1
-		line := strings.TrimSpace(raw)
-		if held != "" {
-			line, lineNo, held = held+" "+line, heldNo, ""
+	// A caret at the end of a line continues the command on the next.
+	var command joint
+	lines := strings.Split(text, "\n")
+	for i, raw := range lines {
+		// A remark of several words ends with its line, whatever stands there.
+		if words := strings.Fields(raw); !command.open && len(words) > 2 && strings.EqualFold(strings.TrimLeft(words[0], "@"), "rem") {
+			continue
 		}
-		// A caret at the end of a line continues the command on the next.
-		if strings.HasSuffix(line, "^") && !strings.HasSuffix(line, "^^") {
-			held, heldNo = strings.TrimSpace(strings.TrimSuffix(line, "^")), lineNo
+		line, lineNo, whole := command.add(raw, i+1, "^", i == len(lines)-1)
+		if !whole {
 			continue
 		}
 		line = strings.TrimSpace(strings.TrimLeft(line, "@"))
@@ -84,13 +88,17 @@ func (n native) line(line string, lineNo, depth int) {
 
 func (n native) segment(seg string, lineNo, depth int) {
 	seg = strings.TrimSpace(strings.Trim(strings.TrimSpace(seg), "()@"))
-	if seg == "" {
-		return
-	}
-	words := nativeWords(seg)
+	words := pastDirects(nativeWords(seg))
 	lower := make([]string, len(words))
 	for i, w := range words {
-		lower[i] = strings.ToLower(w)
+		lower[i] = strings.ToLower(w.text)
+	}
+	// from is the command line that begins at a word, as it is written.
+	from := func(i int) string {
+		if i >= len(words) {
+			return ""
+		}
+		return seg[words[i].at:]
 	}
 	switch first := firstOf(lower); first {
 	case "for":
@@ -103,22 +111,21 @@ func (n native) segment(seg string, lineNo, depth int) {
 		}
 		return
 	case "if":
-		if rest := afterCondition(words, lower); rest != "" {
-			n.line(rest, lineNo, depth+1)
-		}
+		n.line(from(afterCondition(lower)), lineNo, depth+1)
+		return
+	case "else":
+		n.line(from(1), lineNo, depth+1)
 		return
 	case "call", "start":
 		i := 1
-		for i < len(words) && (words[i] == "" || strings.HasPrefix(words[i], "/")) {
+		for i < len(words) && (lower[i] == "" || strings.HasPrefix(lower[i], "/")) {
 			i++
 		}
 		// start takes a quoted window title before the command.
-		if first == "start" && i+1 < len(words) && strings.Contains(words[i], " ") {
+		if first == "start" && i+1 < len(words) && strings.Contains(lower[i], " ") {
 			i++
 		}
-		if i < len(words) {
-			n.line(joinWords(words[i:]), lineNo, depth+1)
-		}
+		n.line(from(i), lineNo, depth+1)
 		return
 	}
 	if n.io {
@@ -131,7 +138,11 @@ func (n native) segment(seg string, lineNo, depth int) {
 			}
 		}
 	}
-	word := words[0]
+	if len(words) == 0 {
+		return
+	}
+	// A bracket that ends the block the command stands in is no part of its name.
+	word := strings.TrimRight(words[0].text, ")")
 	if !rxNativeName.MatchString(word) || !rxHasLetter.MatchString(word) || strings.ContainsAny(word[:1], "-/:") {
 		return
 	}
@@ -151,38 +162,39 @@ func firstOf(words []string) string {
 	return words[0]
 }
 
-// afterCondition returns the command that follows the test of an if.
-func afterCondition(words, lower []string) string {
+// pastDirects leaves out the redirections a command begins with, as ">nul 2>&1" is.
+func pastDirects(words []nativeWord) []nativeWord {
+	for len(words) > 0 {
+		op := rxDirects.FindString(words[0].text)
+		switch {
+		case op == "":
+			return words
+		// An operator that stands alone is followed by its file.
+		case op == words[0].text && len(words) > 1:
+			words = words[2:]
+		default:
+			words = words[1:]
+		}
+	}
+	return nil
+}
+
+// afterCondition returns the place among the words of an if of the first one after its test.
+func afterCondition(lower []string) int {
 	i := 1
 	for i < len(lower) && (lower[i] == "/i" || lower[i] == "not") {
 		i++
 	}
 	switch {
 	case i >= len(lower):
-		return ""
+		return i
 	case lower[i] == "exist" || lower[i] == "defined" || lower[i] == "errorlevel":
-		i += 2
+		return i + 2
 	case strings.Contains(lower[i], "=="):
-		i++
+		return i + 1
 	default:
-		i += 3
+		return i + 3
 	}
-	if i >= len(words) {
-		return ""
-	}
-	return joinWords(words[i:])
-}
-
-// joinWords rebuilds a command line, quoting a word that holds a space.
-func joinWords(words []string) string {
-	quoted := make([]string, len(words))
-	for i, w := range words {
-		if strings.ContainsAny(w, " \t") {
-			w = `"` + w + `"`
-		}
-		quoted[i] = w
-	}
-	return strings.Join(quoted, " ")
 }
 
 // transforms notes what certutil does to a file besides fetching it.
@@ -198,11 +210,11 @@ func (n native) transforms(tool string, lower []string, seg string, lineNo int) 
 }
 
 // launched follows a command that names another command to run.
-func (n native) launched(tool string, words, lower []string, seg string, lineNo, depth int) {
+func (n native) launched(tool string, words []nativeWord, lower []string, seg string, lineNo, depth int) {
 	after := func(flag string) string {
 		for i, w := range lower {
 			if w == flag && i+1 < len(words) {
-				return words[i+1]
+				return words[i+1].text
 			}
 		}
 		return ""
@@ -210,11 +222,16 @@ func (n native) launched(tool string, words, lower []string, seg string, lineNo,
 	switch strings.TrimSuffix(tool, ".exe") {
 	case "cmd", "%comspec%":
 		if m := rxCmdSwitch.FindStringSubmatch(seg); m != nil {
-			n.line(stripQuotes(strings.TrimSpace(m[1])), lineNo, depth+1)
+			n.line(givenToCmd(strings.TrimSpace(m[1])), lineNo, depth+1)
 		}
 	case "powershell", "pwsh":
-		if m := rxPsCommand.FindStringSubmatch(seg); m != nil {
-			n.powershell(stripQuotes(strings.TrimSpace(m[1])), lineNo, depth+1)
+		if i := givenInline(lower); i < len(words) {
+			inline := words[i].text
+			// Several words are the command as they stand.
+			if i+1 < len(words) {
+				inline = seg[words[i].at:]
+			}
+			n.powershell(inline, lineNo, depth+1)
 		}
 	case "schtasks":
 		n.line(after("/tr"), lineNo, depth+1)
@@ -223,10 +240,44 @@ func (n native) launched(tool string, words, lower []string, seg string, lineNo,
 	case "wmic":
 		for i := 0; i+3 < len(lower); i++ {
 			if lower[i] == "process" && lower[i+1] == "call" && lower[i+2] == "create" {
-				n.line(words[i+3], lineNo, depth+1)
+				n.line(words[i+3].text, lineNo, depth+1)
 			}
 		}
 	}
+}
+
+// givenToCmd takes the quotes off what follows /c as cmd.exe does: the first
+// and the last of the line, but for two that stand around the path of a program.
+func givenToCmd(text string) string {
+	last := strings.LastIndexByte(text, '"')
+	if !strings.HasPrefix(text, `"`) || strings.Count(text, `"`) == 2 && rxProgram.MatchString(text[1:last]) {
+		return text
+	}
+	if last == 0 {
+		return text[1:]
+	}
+	return text[1:last] + text[last+1:]
+}
+
+// givenInline returns the place among the words of a PowerShell host of the
+// command it is given: after -Command in any of its abbreviations, or the first
+// word that is no option. It is past the last where a script or nothing is given.
+func givenInline(lower []string) int {
+	for i := 1; i < len(lower); i++ {
+		option := strings.TrimLeft(lower[i], "-/")
+		starts := func(name string) bool { return option != "" && strings.HasPrefix(name, option) }
+		switch {
+		case option == lower[i]:
+			return i
+		case starts("command"):
+			return i + 1
+		case starts("file"):
+			return len(lower)
+		case slices.ContainsFunc(hostValues, starts):
+			i++
+		}
+	}
+	return len(lower)
 }
 
 // powershell records the commands of a PowerShell command given inline.
@@ -244,7 +295,8 @@ func (n native) powershell(inline string, lineNo, depth int) {
 	}
 }
 
-// splitNative cuts a command line at &, &&, || and | outside double quotes.
+// splitNative cuts a command line at &, &&, || and |, and at the else that
+// follows a closing bracket, outside double quotes.
 func splitNative(line string) []string {
 	var segs []string
 	start, quoted := 0, false
@@ -264,35 +316,80 @@ func splitNative(line string) []string {
 				i++
 			}
 			start = i + 1
+		case c == ')' && !quoted:
+			if otherwise := rxElse.FindString(line[i:]); otherwise != "" {
+				segs = append(segs, line[start:i])
+				start = i + len(otherwise)
+				i = start - 1
+			}
 		}
 	}
 	return append(segs, line[start:])
 }
 
-// nativeWords splits a command at white space outside double quotes and
-// drops the quotes; cmd.exe has no other quoting.
-func nativeWords(seg string) []string {
-	var words []string
+// nativeWords splits a command at white space outside double quotes and drops
+// the quotes; a backslash before a quote keeps it, as the programs read their
+// arguments. A caret stands for the character after it, and a redirection is a word of its own.
+func nativeWords(seg string) []nativeWord {
+	var words []nativeWord
 	var buf strings.Builder
-	quoted, open := false, false
+	quoted, open, at := false, false, 0
 	flush := func() {
 		if open {
-			words = append(words, buf.String())
+			words = append(words, nativeWord{buf.String(), at})
 			buf.Reset()
 			open = false
 		}
 	}
 	for i := 0; i < len(seg); i++ {
-		switch c := seg[i]; {
+		c := seg[i]
+		if !open {
+			at = i
+		}
+		switch {
+		case c == '\\':
+			// Before a quote two backslashes are one, and one left over keeps the quote.
+			run := len(seg[i:]) - len(strings.TrimLeft(seg[i:], `\`))
+			if i += run - 1; i+1 < len(seg) && seg[i+1] == '"' {
+				buf.WriteString(seg[i+1-run/2-run%2 : i+1-run%2])
+				open = true
+				if run%2 == 1 {
+					buf.WriteByte('"')
+					i++
+				}
+				continue
+			}
+			buf.WriteString(seg[i+2-run : i+1])
 		case c == '"':
 			quoted, open = !quoted, true
-		case (c == ' ' || c == '\t') && !quoted:
+			continue
+		case quoted:
+		case c == ' ' || c == '\t':
 			flush()
-		default:
-			buf.WriteByte(c)
-			open = true
+			continue
+		case c == '^' && i+1 < len(seg):
+			i++
+			c = seg[i]
+		case c == '<' || c == '>':
+			// A digit before the sign is the stream it directs, and ">>" and ">&" are one sign.
+			if n := buf.String(); len(n) != 1 || n[0] < '0' || n[0] > '9' {
+				flush()
+				at = i
+			}
+			for ; i+1 < len(seg) && strings.IndexByte("<>&", seg[i+1]) >= 0; i++ {
+				buf.WriteByte(c)
+				c = seg[i+1]
+			}
 		}
+		buf.WriteByte(c)
+		open = true
 	}
 	flush()
 	return words
+}
+
+// nativeWord is one word of a command of cmd.exe, and where it begins there.
+type nativeWord struct {
+	text string
+	at   int
 }

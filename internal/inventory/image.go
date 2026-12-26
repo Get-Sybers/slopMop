@@ -133,11 +133,7 @@ func (s Scope) OpenImage(image, pattern string) (*Source, error) {
 		}
 		src.shown = func(at string) string { return prefix + strings.TrimPrefix(at, "/") }
 		src.origin = func(at string) evidence.Origin { return evidence.Origin{Image: whole, Volume: name, Path: at} }
-		for _, folder := range held[i] {
-			if err := r.walk(src, folder, 0); err != nil {
-				r.skipped = append(r.skipped, src.shown(folder))
-			}
-		}
+		r.walk(src, held[i]...)
 		volumes[i].Lost = src.lost
 	}
 	return s.source(r, img.Close, volumes), nil
@@ -189,37 +185,57 @@ func Describe(volumes []Volume) string {
 // without regard to case. A part may hold the wildcards of path.Match, and a
 // part of two stars stands for any number of folders, MaxDepth at most.
 func matched(t tree, pattern []string) ([]string, error) {
-	if _, err := t.list("/"); err != nil {
+	if listed, err := t.list("/"); err != nil && len(listed) == 0 {
 		return nil, err
 	}
+	type folder struct {
+		at, id string
+		rest   []string
+		level  int
+	}
+	// A folder of a crafted or a damaged volume may list one above it, so each
+	// is searched once for the same rest of the pattern, the nearest first.
+	type state struct {
+		id   string
+		left int
+	}
+	seen := map[state]bool{}
 	var out []string
-	var descend func(dir string, rest []string, level int)
-	descend = func(dir string, rest []string, level int) {
-		if len(rest) == 0 {
-			out = append(out, dir)
-			return
-		}
-		part, every := strings.ToLower(rest[0]), rest[0] == everyLevel
-		if every {
-			descend(dir, rest[1:], level)
-		}
-		if level == MaxDepth {
-			return
-		}
-		// A folder that cannot be listed holds nothing the pattern names.
-		entries, _ := t.list(dir)
-		for _, e := range entries {
-			name := strings.ToLower(e.name)
-			switch ok, _ := path.Match(part, name); {
-			case !e.dir:
-			case every:
-				descend(path.Join(dir, e.name), rest, level+1)
-			case ok || name == part:
-				descend(path.Join(dir, e.name), rest[1:], level+1)
+	next := []folder{{at: "/", id: t.id("/"), rest: pattern}}
+	for ; len(next) > 0; next = next[1:] {
+		f := next[0]
+		for {
+			at := state{f.id, len(f.rest)}
+			if f.id != "" && seen[at] {
+				break
 			}
+			seen[at] = true
+			if len(f.rest) == 0 {
+				out = append(out, f.at)
+				break
+			}
+			part, every := strings.ToLower(f.rest[0]), f.rest[0] == everyLevel
+			if f.level < MaxDepth {
+				// A folder that cannot be listed holds nothing the pattern names.
+				entries, _ := t.list(f.at)
+				for _, e := range entries {
+					name := strings.ToLower(e.name)
+					switch ok, _ := path.Match(part, name); {
+					case !e.dir:
+					case every:
+						next = append(next, folder{path.Join(f.at, e.name), e.id, f.rest, f.level + 1})
+					case ok || name == part:
+						next = append(next, folder{path.Join(f.at, e.name), e.id, f.rest[1:], f.level + 1})
+					}
+				}
+			}
+			if !every {
+				break
+			}
+			// Two stars stand for no folder at all as well.
+			f.rest = f.rest[1:]
 		}
 	}
-	descend("/", pattern, 0)
 	return outermost(out), nil
 }
 
@@ -245,9 +261,6 @@ type volumeTree struct{ v *volume.Volume }
 
 func (t volumeTree) list(dir string) ([]node, error) {
 	entries, err := t.v.List(dir)
-	if err != nil {
-		return nil, err
-	}
 	out := make([]node, 0, len(entries))
 	seen := map[string]bool{}
 	for _, e := range entries {
@@ -264,7 +277,16 @@ func (t volumeTree) list(dir string) ([]node, error) {
 		}
 		out = append(out, n)
 	}
-	return out, nil
+	return out, err
+}
+
+// id names a folder by its record, which is one whatever name leads to it.
+func (t volumeTree) id(dir string) string {
+	e, err := t.v.Stat(dir)
+	if err != nil {
+		return ""
+	}
+	return e.Record
 }
 
 func (t volumeTree) open(at string, listed node) (io.ReadCloser, facts, error) {

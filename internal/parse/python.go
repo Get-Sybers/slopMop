@@ -65,7 +65,6 @@ var (
 	rxPyFrom   = regexp.MustCompile(`^from\s+([\w.]+)\s+import\s+(.+)$`)
 	rxPyAssign = regexp.MustCompile(`(?s)^([A-Za-z_]\w*)\s*(?::\s*[\w.\[\], ]+?)?\s*=\s*([^=].*)$`)
 	rxPyCall   = regexp.MustCompile(`[A-Za-z_][\w.]*\s*\(`)
-	rxPyName   = regexp.MustCompile(`^[A-Za-z_]\w*$`)
 	rxPyStr    = regexp.MustCompile(`(?s)^([rRbBuUfF]{0,2})(?:"""(.*?)"""|'''(.*?)'''|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')`)
 	rxPyField  = regexp.MustCompile(`\{([A-Za-z_]\w*)\}`)
 	rxPyMethod = regexp.MustCompile(`^\s*\.\s*(\w+)\s*\(`)
@@ -80,17 +79,48 @@ type pyState struct {
 	s       *Script
 	seen    map[string]bool
 	aliases map[string]string
-	values  map[string]string
+	values  map[string]pyValue
+	// followed holds the names whose command is read since they were last given a value.
+	followed map[string]bool
+	// depth is how many commands deep the script is launched.
+	depth int
 }
+
+// pyValue is what a name was last given: the expression, and the string it
+// is where it is one.
+type pyValue struct {
+	raw, text string
+	literal   bool
+}
+
+// The bounds on what a name stands for where it is used: a script that uses
+// a long value over and over would otherwise cost its size each time.
+const (
+	// maxPyField is the longest value written into an f-string, and maxPyText how
+	// much all of them make one string longer.
+	maxPyField = 1 << 10
+	maxPyText  = 16 << 10
+	// maxPyName is the longest name of a call that is looked up among the imports.
+	maxPyName = 256
+	// maxPyNested is how many times over the arguments of one statement are
+	// read: once for each call that others stand around.
+	maxPyNested = 64
+)
 
 // ExtractPython parses a Python script for imports, commands, variables and IO.
 func ExtractPython(text string) Script {
+	return extractPython(text, 0)
+}
+
+func extractPython(text string, depth int) Script {
 	var s Script
 	p := pyState{
-		s:       &s,
-		seen:    map[string]bool{},
-		aliases: map[string]string{},
-		values:  map[string]string{},
+		s:        &s,
+		seen:     map[string]bool{},
+		aliases:  map[string]string{},
+		values:   map[string]pyValue{},
+		followed: map[string]bool{},
+		depth:    depth,
 	}
 	for _, l := range pyLogicalLines(text) {
 		if p.extractImport(l.text) {
@@ -106,7 +136,8 @@ func ExtractPython(text string) Script {
 	return s
 }
 
-// pyLogicalLines joins the physical lines of one statement and drops comments.
+// pyLogicalLines gives each statement as one line, whether it runs over
+// several or stands behind a semicolon, and drops the comments.
 func pyLogicalLines(text string) []pyLine {
 	var lines []pyLine
 	var buf strings.Builder
@@ -175,6 +206,8 @@ func pyLogicalLines(text string) []pyLine {
 			buf.WriteByte(' ')
 			i++
 			lineNo++
+		case c == ';' && depth == 0:
+			emit()
 		case c == '\n':
 			if depth > 0 {
 				buf.WriteByte(' ')
@@ -274,26 +307,35 @@ func (p *pyState) extractVar(l pyLine) {
 	}
 	raw := strings.TrimSpace(m[2])
 	val := raw
-	if lit, ok := p.literal(raw); ok {
+	lit, ok := p.literal(raw)
+	if ok {
 		val = lit
 	}
-	p.values[m[1]] = raw
+	p.values[m[1]] = pyValue{raw: raw, text: lit, literal: ok}
+	delete(p.followed, m[1])
 	p.s.Variables = append(p.s.Variables, Variable{Line: l.no, Name: m[1], Value: val})
 }
 
 func (p *pyState) extractCalls(l pyLine, masked string) {
+	// The arguments of a call are read again for each call inside them.
+	room := maxPyNested * len(masked)
 	for _, loc := range rxPyCall.FindAllStringIndex(masked, -1) {
 		if loc[0] > 0 && masked[loc[0]-1] == '.' {
 			continue
 		}
 		called := strings.TrimSpace(masked[loc[0] : loc[1]-1])
 		name := p.canonical(called)
-		args, end := pyArgs(l.text, masked, loc[1])
+		var args []string
+		end := loc[1]
+		if room > 0 && (pyExecCalls[name] || name == "open" || name == "io.open" || name == "pathlib.Path") {
+			args, end = pyArgs(l.text, masked, loc[1])
+			room -= end - loc[1]
+		}
 		switch {
 		case pyExecCalls[name]:
 			p.addCommand(l, name)
 			if len(args) > 0 {
-				p.extractInvocation(args[0], l.no)
+				p.extractInvocation(pyCommandArg(args), l.no)
 			}
 		case pyNetCalls[name] || pyCodeCalls[name] || pyWaitCalls[name]:
 			p.addCommand(l, name)
@@ -316,8 +358,26 @@ func (p *pyState) addCommand(l pyLine, name string) {
 	p.s.Commands = append(p.s.Commands, Command{Line: l.no, Tool: strings.ToLower(name), Text: truncate(l.text)})
 }
 
+// pyCommandArg picks the argument that holds the command of a process call:
+// the one given by its name, or else the first.
+func pyCommandArg(args []string) string {
+	for _, a := range args {
+		for _, name := range []string{"args", "cmd", "command"} {
+			if value, named := strings.CutPrefix(a, name); named {
+				if value = strings.TrimSpace(value); strings.HasPrefix(value, "=") && !strings.HasPrefix(value, "==") {
+					return strings.TrimSpace(value[1:])
+				}
+			}
+		}
+	}
+	return args[0]
+}
+
 // canonical resolves an import alias: "sp.run" becomes "subprocess.run".
 func (p *pyState) canonical(name string) string {
+	if len(name) > maxPyName {
+		return name
+	}
 	parts := strings.Split(name, ".")
 	for i := len(parts); i > 0; i-- {
 		if full, ok := p.aliases[strings.Join(parts[:i], ".")]; ok {
@@ -358,19 +418,13 @@ func pyAppendArg(args []string, arg string) []string {
 	return args
 }
 
-// deref replaces a bare name with the expression last assigned to it.
-func (p *pyState) deref(arg string) string {
-	if rxPyName.MatchString(arg) {
-		if raw, ok := p.values[arg]; ok {
-			return raw
-		}
-	}
-	return arg
-}
-
-// literal returns the string an expression opens with, with known f-string names filled in.
+// literal returns the string an expression opens with, with known f-string
+// names filled in. A bare name gives the string last assigned to it.
 func (p *pyState) literal(arg string) (string, bool) {
-	m := rxPyStr.FindStringSubmatch(p.deref(arg))
+	if value, ok := p.values[arg]; ok {
+		return value.text, value.literal
+	}
+	m := rxPyStr.FindStringSubmatch(arg)
 	if m == nil {
 		return "", false
 	}
@@ -378,21 +432,30 @@ func (p *pyState) literal(arg string) (string, bool) {
 	if !strings.ContainsAny(m[1], "fF") {
 		return text, true
 	}
+	room := maxPyText
 	return rxPyField.ReplaceAllStringFunc(text, func(field string) string {
-		raw, ok := p.values[field[1:len(field)-1]]
-		if !ok {
+		value := p.values[field[1:len(field)-1]]
+		if !value.literal || len(value.text) > min(maxPyField, room) {
 			return field
 		}
-		if sm := rxPyStr.FindStringSubmatch(raw); sm != nil {
-			return sm[2] + sm[3] + sm[4] + sm[5]
-		}
-		return field
+		room -= len(value.text)
+		return value.text
 	}), true
 }
 
 // extractInvocation reads the command a process call runs, as an argument list or a shell string.
 func (p *pyState) extractInvocation(arg string, lineNo int) {
-	arg = p.deref(arg)
+	if value, ok := p.values[arg]; ok {
+		// What a name holds is followed once: it runs the same at each use.
+		if p.followed[arg] {
+			return
+		}
+		p.followed[arg] = true
+		if arg = value.raw; value.literal {
+			p.extractShell(value.text, lineNo)
+			return
+		}
+	}
 	if inner, ok := strings.CutPrefix(arg, "shlex.split("); ok {
 		arg = strings.TrimSuffix(strings.TrimSpace(inner), ")")
 	}
@@ -440,9 +503,9 @@ func (p *pyState) extractShell(text string, lineNo int) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		extractBashRedirections(line, lineNo, p.s, p.seen)
-		extractBashReads(line, lineNo, p.s, p.seen)
-		extractBashCommands(line, lineNo, p.s)
+		extractBashRedirections(line, p.s, p.seen)
+		extractBashReads(line, 0, p.s, p.seen)
+		bashCommands(line, lineNo, p.depth, p.s)
 		extractBashTransforms(line, lineNo, p.s)
 	}
 }
@@ -491,8 +554,8 @@ func (p *pyState) extractPathVar(called string) {
 	if !ok || (!pyPathReads[method] && !pyPathWrites[method]) {
 		return
 	}
-	raw, ok := p.values[recv]
-	if !ok {
+	raw := p.values[recv].raw
+	if len(raw) > maxPyField {
 		return
 	}
 	open := strings.IndexByte(raw, '(')

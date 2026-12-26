@@ -1,6 +1,7 @@
 package command
 
 import (
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -71,6 +72,8 @@ func (p pipeline) discover(steps []trace.Step, text func(path string) string, ma
 		technique string
 		lines     []int
 		values    []string
+		// held are the lines and the values listed so far.
+		held map[sighting]bool
 	}
 	sights := map[key]*sight{}
 	for _, s := range seen {
@@ -79,15 +82,21 @@ func (p pipeline) discover(steps []trace.Step, text func(path string) string, ma
 		}
 		at := sights[key{s.file, s.shown.Activity}]
 		if at == nil {
-			at = &sight{technique: s.shown.Technique}
+			at = &sight{technique: s.shown.Technique, held: map[sighting]bool{}}
 			sights[key{s.file, s.shown.Activity}] = at
 		}
+		one := sighting{line: s.line}
+		if s.line == 0 {
+			one.subject = s.subject
+		}
 		switch {
+		case at.held[one]:
 		case s.line == 0:
-			at.values = appendUnique(at.values, s.subject)
-		case !slices.Contains(at.lines, s.line):
+			at.values = append(at.values, s.subject)
+		default:
 			at.lines = append(at.lines, s.line)
 		}
+		at.held[one] = true
 	}
 	for i := range steps {
 		file := steps[i].File.Path
@@ -141,31 +150,35 @@ func (p pipeline) accounts(all []exposed, lines *lineCache) []sighting {
 	}
 	sort.Strings(files)
 	found := map[int][]sighting{}
-	of := func(i int, in []string) {
-		e, file, named := all[i], all[i].begun.file, false
-		for _, c := range e.named {
-			if c.file != file || c.line < 1 || c.line > len(in) {
-				continue
-			}
-			if shown, plain, ok := p.exposures.Collected(e.kind.Name, e.value, e.services, in[c.line-1]); ok {
-				found[i], named = append(found[i], sighting{file: file, line: c.line, subject: e.value, shown: shown, plain: plain}), true
-			}
+	of := func(i, number int, line exposure.Line) {
+		e := all[i]
+		if shown, plain, ok := p.exposures.Collected(e.kind.Name, e.value, e.services, line); ok {
+			found[i] = append(found[i], sighting{file: e.begun.file, line: number, subject: e.value, shown: shown, plain: plain})
 		}
-		if named {
-			return
-		}
-		// An account of an output that has no lines stands for itself.
-		if shown, plain, ok := p.exposures.Collected(e.kind.Name, e.value, e.services, ""); ok {
-			found[i] = append(found[i], sighting{file: file, subject: e.value, shown: shown, plain: plain})
-		}
-	}
-	for _, i := range plain {
-		of(i, nil)
 	}
 	for _, file := range files {
 		in := lines.of(file)
+		// One line can name thousands of accounts, so it is read once for all of them.
+		on := map[int][]int{}
 		for _, i := range byFile[file] {
-			of(i, in)
+			for _, c := range all[i].named {
+				if c.file == file && c.line >= 1 && c.line <= len(in) {
+					on[c.line] = append(on[c.line], i)
+				}
+			}
+		}
+		for _, number := range slices.Sorted(maps.Keys(on)) {
+			line := exposure.NewLine(in[number-1])
+			for _, i := range on[number] {
+				of(i, number, line)
+			}
+		}
+		plain = append(plain, byFile[file]...)
+	}
+	// An account of an output that has no lines stands for itself.
+	for _, i := range plain {
+		if len(found[i]) == 0 {
+			of(i, 0, exposure.NewLine(""))
 		}
 	}
 	// The sightings stand in the order of the accounts.

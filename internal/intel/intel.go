@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/netip"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -32,6 +33,11 @@ type Hit struct {
 // Watchlist holds the parsed entries from an operator-supplied file.
 type Watchlist struct {
 	entries []entry
+	// values gives the places of the entries of each value, and ranges those of
+	// each address range; bits are the lengths the ranges have, each once.
+	values map[string][]int
+	ranges map[netip.Prefix][]int
+	bits   []int
 }
 
 // LoadWatchlist decodes a watchlist from raw bytes: a JSON array of
@@ -58,17 +64,46 @@ func LoadWatchlist(data []byte) (Watchlist, error) {
 		}
 		entries[i].Value = strings.ToLower(e.Value)
 	}
-	return Watchlist{entries: withPrefixes(entries)}, nil
+	return listed(entries), nil
 }
 
-// withPrefixes marks the entries whose value is an address range.
-func withPrefixes(entries []entry) []entry {
+// listed marks the entries whose value is an address range, and files each
+// under its value: a watchlist of thousands meets a log of as many addresses.
+func listed(entries []entry) Watchlist {
+	w := Watchlist{entries: entries, values: map[string][]int{}, ranges: map[netip.Prefix][]int{}}
 	for i, e := range entries {
-		if p, err := netip.ParsePrefix(e.Value); err == nil {
-			entries[i].prefix = p.Masked()
+		w.values[e.Value] = append(w.values[e.Value], i)
+		p, err := netip.ParsePrefix(e.Value)
+		if err != nil {
+			continue
+		}
+		p = p.Masked()
+		entries[i].prefix = p
+		w.ranges[p] = append(w.ranges[p], i)
+		if !slices.Contains(w.bits, p.Bits()) {
+			w.bits = append(w.bits, p.Bits())
 		}
 	}
-	return entries
+	return w
+}
+
+// of returns the places of the entries a value is or is an address inside
+// of, in the order of the watchlist.
+func (w Watchlist) of(value string) []int {
+	at := w.values[value]
+	addr, err := netip.ParseAddr(value)
+	// A range holds no address of one interface alone.
+	if err != nil || addr.Zone() != "" {
+		return at
+	}
+	at = slices.Clone(at)
+	for _, bits := range w.bits {
+		if p, err := addr.Prefix(bits); err == nil {
+			at = append(at, w.ranges[p]...)
+		}
+	}
+	slices.Sort(at)
+	return at
 }
 
 type bundle struct {
@@ -115,7 +150,7 @@ func loadBundle(data []byte) (Watchlist, error) {
 			}
 		}
 	}
-	return Watchlist{entries: withPrefixes(entries)}, nil
+	return listed(entries), nil
 }
 
 // Match returns every watchlist hit: a case-insensitive match on the value,
@@ -126,15 +161,8 @@ func (w Watchlist) Match(indicators []indicator.Match) []Hit {
 	seen := map[string]bool{}
 	for _, ind := range indicators {
 		low := strings.ToLower(ind.Value)
-		addr, isAddr := netip.Addr{}, false
-		if a, err := netip.ParseAddr(low); err == nil {
-			addr, isAddr = a, true
-		}
-		for _, e := range w.entries {
-			inRange := isAddr && e.prefix.IsValid() && e.prefix.Contains(addr)
-			if e.Value != low && !inRange {
-				continue
-			}
+		for _, at := range w.of(low) {
+			e := w.entries[at]
 			if e.Type != "" && !strings.EqualFold(e.Type, ind.Type) {
 				continue
 			}

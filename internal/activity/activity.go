@@ -469,25 +469,10 @@ func (t Table) read(path, text string, every bool) ([]Hit, []int) {
 	if strings.Contains(text, "\\\n") || strings.Contains(text, "\\\r") || strings.Contains(text, "`\n") || strings.Contains(text, "`\r") {
 		joined = continued.Replace(text)
 	}
-	// Only A to Z are folded, so an offset in lower is the same offset in text.
-	lower := []byte(joined)
-	for i, c := range lower {
-		if c >= 'A' && c <= 'Z' {
-			lower[i] = c + ('a' - 'A')
-		}
-	}
-	// A text that folds a letter outside ASCII shows it in no literal, so every line is tried.
-	if sift.Folds(joined) || t.finder == nil {
-		lower = nil
-	}
-	// One pass finds the lines of every literal; each pattern then reads its own.
-	var held [][]int
-	if lower != nil {
-		held = t.finder.Lines(lower)
-	}
+	in := t.prepare(joined)
 	inContext := map[string]bool{}
 	for name, p := range t.contexts {
-		inContext[name] = len(p.lines(joined, lower, held, nil, 1)) > 0
+		inContext[name] = len(p.lines(in, nil, 1)) > 0
 	}
 	// The lines of each activity are found apart from the others, on every
 	// processor when the text is large; the hits are then made in order.
@@ -500,12 +485,12 @@ func (t Table) read(path, text string, every bool) ([]Hit, []int) {
 		}
 		lines := map[int]bool{}
 		for _, p := range patterns {
-			for _, start := range p.lines(joined, lower, held, a.unless, -1) {
+			for _, start := range p.lines(in, a.unless, -1) {
 				lines[start] = true
 			}
 		}
 		for _, p := range a.spread {
-			for _, start := range p.reached(joined, lower, held, a.unless, a.least) {
+			for _, start := range p.reached(in, a.unless, a.least) {
 				lines[start] = true
 			}
 		}
@@ -538,6 +523,73 @@ func (t Table) read(path, text string, every bool) ([]Hit, []int) {
 		hits = append(hits, hit)
 	}
 	return hits, shown
+}
+
+// searched is a text as the patterns are tried on it.
+type searched struct {
+	text string
+	// lower is the text with A to Z in lower case; nil when every line is tried.
+	lower []byte
+	// held gives the lines of each literal of the table, by where they begin.
+	held [][]int
+	// folded are the lines, by where they begin, that hold a letter outside ASCII an
+	// expression reads as one of ASCII: no literal shows it, so every pattern is tried on them.
+	folded []int
+}
+
+// prepare finds the lines of every literal in one pass, so that each pattern
+// then reads its own.
+func (t Table) prepare(text string) searched {
+	in := searched{text: text}
+	if t.finder == nil {
+		return in
+	}
+	in.lower = sift.Lower(text)
+	in.held = t.finder.Lines(in.lower)
+	if sift.Folds(text) {
+		start := 0
+		for line := range strings.Lines(text) {
+			if sift.Folds(line) {
+				in.folded = append(in.folded, start)
+			}
+			start += len(line)
+		}
+	}
+	return in
+}
+
+// promised reports whether a line holds a text of each set a pattern needs.
+func (in searched) promised(start, end int, sets [][]string) bool {
+	if in.lower == nil || sift.Holds(in.lower[start:end], sets) {
+		return true
+	}
+	_, folds := slices.BinarySearch(in.folded, start)
+	return folds
+}
+
+// worth calls try with the start of each line a pattern is worth trying on:
+// those that hold one of its literals, or every one where it has none.
+func (in searched) worth(p pattern, try func(start int) (next int), done func() bool) {
+	if len(p.found) == 0 || in.lower == nil {
+		for pos := 0; pos < len(in.text) && !done(); pos++ {
+			pos = try(pos)
+		}
+		return
+	}
+	for _, n := range p.found {
+		for _, start := range in.held[n] {
+			if done() {
+				return
+			}
+			try(start)
+		}
+	}
+	for _, start := range in.folded {
+		if done() {
+			return
+		}
+		try(start)
+	}
 }
 
 // lastLine returns the number of the last line that starts at one of the
@@ -644,37 +696,21 @@ func (s Subject) Plain() string {
 }
 
 // lines returns the start of each line the pattern matches and unless does
-// not, stopping after limit lines when limit is positive. held gives the
-// lines of each literal of the table; lower is nil when every line is tried.
-func (p pattern) lines(text string, lower []byte, held [][]int, unless *regexp.Regexp, limit int) []int {
+// not, stopping after limit lines when limit is positive.
+func (p pattern) lines(in searched, unless *regexp.Regexp, limit int) []int {
 	var found []int
 	tried := map[int]bool{}
-	try := func(pos int) (next int) {
-		start, end := lineAround(text, pos)
+	in.worth(p, func(pos int) (next int) {
+		start, end := lineAround(in.text, pos)
 		if !tried[start] {
 			tried[start] = true
-			line := text[start:end]
-			promised := lower == nil || sift.Holds(lower[start:end], p.sets)
-			if promised && p.rx.MatchString(line) && (unless == nil || !unless.MatchString(line)) {
+			line := in.text[start:end]
+			if in.promised(start, end, p.sets) && p.rx.MatchString(line) && (unless == nil || !unless.MatchString(line)) {
 				found = append(found, start)
 			}
 		}
 		return end
-	}
-	if len(p.found) == 0 || lower == nil {
-		for pos := 0; pos < len(text) && len(found) != limit; pos++ {
-			pos = try(pos)
-		}
-		return found
-	}
-	for _, n := range p.found {
-		for _, start := range held[n] {
-			if len(found) == limit {
-				return found
-			}
-			try(start)
-		}
-	}
+	}, func() bool { return len(found) == limit })
 	return found
 }
 
@@ -684,8 +720,8 @@ const maxReached = 200000
 // reached returns the start of each line that reaches what the text reaches
 // at least places or more within one window: the lines a scan leaves, and not
 // those of a visit. A pattern with no group in has one window.
-func (p pattern) reached(text string, lower []byte, held [][]int, unless *regexp.Regexp, least int) []int {
-	to, at, in := p.rx.SubexpIndex("to"), p.rx.SubexpIndex("at"), p.rx.SubexpIndex("in")
+func (p pattern) reached(in searched, unless *regexp.Regexp, least int) []int {
+	to, at, within := p.rx.SubexpIndex("to"), p.rx.SubexpIndex("at"), p.rx.SubexpIndex("in")
 	type reach struct {
 		start int
 		to    string
@@ -693,14 +729,14 @@ func (p pattern) reached(text string, lower []byte, held [][]int, unless *regexp
 	var lines []reach
 	places := map[string]map[string]bool{}
 	tried := map[int]bool{}
-	try := func(pos int) (next int) {
-		start, end := lineAround(text, pos)
+	in.worth(p, func(pos int) (next int) {
+		start, end := lineAround(in.text, pos)
 		if tried[start] {
 			return end
 		}
 		tried[start] = true
-		line := text[start:end]
-		if lower != nil && !sift.Holds(lower[start:end], p.sets) {
+		line := in.text[start:end]
+		if !in.promised(start, end, p.sets) {
 			return end
 		}
 		m := p.rx.FindStringSubmatch(line)
@@ -708,8 +744,8 @@ func (p pattern) reached(text string, lower []byte, held [][]int, unless *regexp
 			return end
 		}
 		key := m[to]
-		if in > 0 {
-			key += "\x00" + m[in]
+		if within > 0 {
+			key += "\x00" + m[within]
 		}
 		if places[key] == nil {
 			places[key] = map[string]bool{}
@@ -717,23 +753,7 @@ func (p pattern) reached(text string, lower []byte, held [][]int, unless *regexp
 		places[key][m[at]] = true
 		lines = append(lines, reach{start: start, to: key})
 		return end
-	}
-	if len(p.found) == 0 || lower == nil {
-		for pos := 0; pos < len(text) && len(lines) < maxReached; pos++ {
-			pos = try(pos)
-		}
-	}
-	for _, n := range p.found {
-		if lower == nil {
-			break
-		}
-		for _, start := range held[n] {
-			if len(lines) == maxReached {
-				break
-			}
-			try(start)
-		}
-	}
+	}, func() bool { return len(lines) == maxReached })
 	var found []int
 	for _, l := range lines {
 		if len(places[l.to]) >= least {

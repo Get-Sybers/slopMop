@@ -2,6 +2,7 @@ package intent
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -133,4 +134,41 @@ func TestClassify(t *testing.T) {
 			}
 		})
 	}
+}
+
+// FuzzOf: a file belongs to the intent of the folder nearest to it, however
+// the folders above are named and however they follow one another.
+func FuzzOf(f *testing.F) {
+	table, err := Load()
+	if err != nil {
+		f.Fatal(err)
+	}
+	for _, before := range []string{"", "case", "i1", "i1/i3", "tasks/1/i5", "a/tasks/9/i5/tasks/2/i7", "exp1-worker-i5", "exp1-worker-i5/exp2-worker-i6", "i386", "\n", "i1/\n/i2"} {
+		for form := range 3 {
+			f.Add(before, uint32(12), "run.sh", form)
+			f.Add(before, uint32(12), "cmd-output/out.txt", form)
+		}
+	}
+	f.Fuzz(func(t *testing.T, before string, number uint32, below string, form int) {
+		id := "i" + strconv.FormatUint(uint64(number), 10)
+		folders := []string{id, "tasks/7/" + id, "exp3-worker-" + id}
+		if form < 0 || form >= len(folders) || slices.Contains(table.reject, id) {
+			t.Skip()
+		}
+		// What stands below the folder names no intent, and what stands above none of a rule tried before.
+		if _, named := table.Of(below); named || strings.Contains(below, "tasks/") || strings.Contains(below, "-worker-") {
+			t.Skip()
+		}
+		if _, named := table.Of("/" + below); named || form != 1 && strings.Contains(before, "tasks/") || form == 0 && strings.Contains(before, "-worker-") {
+			t.Skip()
+		}
+		path := strings.TrimLeft(before+"/"+folders[form]+"/"+below, "/")
+		want := Ref{ID: id}
+		if form == 1 {
+			want.Task = "7"
+		}
+		if got, ok := table.Of(path); !ok || got.ID != want.ID || form == 1 && got != want {
+			t.Errorf("Of(%q) = %+v, %t, want %+v", path, got, ok, want)
+		}
+	})
 }

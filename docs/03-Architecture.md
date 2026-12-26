@@ -66,7 +66,7 @@ progress    -> render
 
 Two packages import another module. `volume` imports
 [gomount](https://github.com/Get-Sybers/gomount), with the readers of NTFS and of EWF images it
-is built on, and go-ntfs itself for the index of a folder. `store` imports
+is built on. `store` imports
 [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), SQLite as Go code, so the build
 stays `CGO_ENABLED=0`. Every other package uses the standard library alone.
 
@@ -260,12 +260,14 @@ folder lists, and a file opened to be read. Everything after the read is the sam
   goroutine as before, between the reads.
 - A fault inside a reader of gomount is caught and given as an error of the volume or of the
   file: an image is evidence, and what it holds does not stop the run.
-- `ntfsfs` of gomount lists a name of a folder only where the record it names can be read, and
-  says nothing of the others. `volume` opens an NTFS volume a second time with go-ntfs, over
-  the same reader, and reads the index of each folder it lists: a name whose record cannot be
-  read is an `Entry` marked `Lost`, a file or a folder as the index says. `inventory` lists
-  such a file as `unreadable`, has such a folder among the skipped, and counts both in
-  `Volume.Lost`; `report` fails after its output is written when a volume has any.
+- A file or a folder of an NTFS volume whose record cannot be read is an `Entry` marked `Lost`:
+  its name and its kind are what its folder says. `inventory` lists such a file as `unreadable`,
+  has such a folder among the skipped, and counts both in `Volume.Lost`; `report` fails after its
+  output is written when a volume has any. A folder whose index cannot be read whole is among the
+  skipped, and what could be read of it is read.
+- A file of an NTFS volume that has several names is listed under each. A name that would lead out
+  of its folder, as `..\..\a`, is listed with `_` for what is special in it and the number of its
+  record behind it, as `.._.._a#25`.
 - The readers of ext4, XFS and APFS in gomount leave an entry they cannot read out of a listing
   in the same way, and give no other means to see what a folder names. Such an entry of
   those file systems is not listed and not counted.
@@ -319,7 +321,7 @@ a match can be, and finds what a search of the whole text finds.
 - An encoded payload is searched for only in a text that holds what its form needs. The option
   `-EncodedCommand` is found by its hyphen, and what stands before the hyphen is checked apart.
 - An expression that ignores case reads the long s and the Kelvin sign as `s` and `k`, which a
-  text in lower case does not show. A text that holds either is searched without the needed texts.
+  text in lower case does not show. A line that holds either is searched without the needed texts.
 
 ## 5. File-name timestamps
 
@@ -334,11 +336,14 @@ The trace decodes an output whose extension `formats.json` claims before it look
 and commands. A script is never decoded this way.
 
 - JSON: every document in the file is read, so JSON Lines is read whole. Each string value and each
-  object key is a text value, with its escapes decoded.
-- XML: character data, CDATA, attribute values and comments are text values, with entities decoded.
-  No external entity or document type definition is resolved.
+  object key is a text value, with its escapes decoded. A key that stands twice in an object gives
+  both its values.
+- XML: character data, CDATA, attribute values, comments, processing instructions and document
+  types are text values, with entities decoded. No external entity or document type definition is
+  resolved.
 - HTML: tags are stripped. Text, attribute values and comments are text values, with entities
-  decoded. The body of `script` is kept verbatim and the body of `style` is dropped.
+  decoded. An address in angle brackets, as `<bob@corp.example>`, is no tag and is text. The body
+  of `script` is kept verbatim and the body of `style` is dropped.
 - Indicators are extracted from the text values, one per line, so an escaped URL or path is matched
   in its decoded form.
 - A command is the text under a command field (a JSON key, an XML element or an XML attribute, with
@@ -379,8 +384,9 @@ of `Process.Start`. A cmdlet is recognised by its Verb-Noun shape instead.
 ## 8. Shell command lines
 
 `parse.ExtractBash` reads a shell script one statement at a time. The tool of a statement is its
-first word that is not an assignment, an option or a wrapper such as `sudo`, `nohup`, `timeout`,
-`doas` or `xargs`.
+first word that is not an assignment, a redirection, an option or a wrapper such as `sudo`,
+`nohup`, `timeout`, `doas` or `xargs`. What an option of a wrapper takes, as the user after
+`sudo -u`, is no tool. A name in quotes or with an escaped letter is the name the shell reads.
 
 - A command that launches another is followed, four levels deep: the string after `-c` of `sh`,
   `bash`, `zsh`, `dash`, `ksh`, `ash` and `su`, the arguments of `eval`, the remote command of
@@ -470,8 +476,9 @@ log, and `Read` returns false.
   line with any other second field is no request, so a format that writes the virtual host before
   the client, such as the `vhost_combined` format or the Common Log Format with Virtual Host of
   httpd's manual (`:409`), is not read. The user is all that stands before the first ` [` that
-  opens a valid time, since a server does not escape a space in it. The time carries its zone and
-  is given in UTC. A status is three digits or `-`.
+  opens a valid time with a quotation mark behind it: a server escapes no space and no bracket in
+  a user, and does escape a quotation mark, so a user that holds a time is read as a user. The time
+  carries its zone and is given in UTC. A status is three digits or `-`.
 - Inside a quoted field a backslash escapes the byte after it. httpd writes `\"`, `\\`, `\b`,
   `\n`, `\r`, `\t`, `\v` and `\x` with two hexadecimal digits; nginx writes `\x` and two digits
   for a quotation mark, a backslash and every byte that is a control or above 127. Each is read
@@ -531,8 +538,9 @@ The evidence is hostile, and a log costs a bounded amount.
 
 - A file over 64 MiB is noted `oversize` and its text is not kept, section 3, so a log over
   64 MiB is not read.
-- A line over 64 KiB is no request, so a text that holds one is no log, unless the line is a
-  directive of the W3C format.
+- A line over 256 KiB is no request, so a text that holds one is no log, unless the line is a
+  directive of the W3C format. A server takes 8 KiB each of a target, a referer and a user agent by
+  default and logs a byte of them as four, so no request makes a line of that length.
 - A `#Fields:` directive that names more than 64 fields names none: a line after it is no
   request, so a text that holds one before the next `#Fields:` is no log.
 - A text yields at most 1,000,000 requests. A log of 64 MiB holds more only where its lines
@@ -684,7 +692,7 @@ ties a request to the files that hold the same code.
   `#EndIf`, `End Sub`, `Shared Sub New`, the `Sub` that takes `__ctrl`, and
   `#End ExternalSource`. A line is cut into its statements at each `:` outside a string literal
   and outside brackets. The statements stand one after another, `; ` between two, cut to
-  4 KiB. A code is read from 512 lines at most.
+  4 KiB. A code that is cut ends in its size and its SHA-256, so two that begin alike are two.
 - The code is read readable, as `Readable` of the artifact `Windows.Detection.NemesIIS` writes
   it (`content/exchange/artifacts/NemesIIS.yaml:1252-1260` of `Velocidex/velociraptor-docs` at
   `ca9e95f`): a line break as `; `, a curly or a full-width quotation mark and each of their
@@ -713,7 +721,7 @@ ties a request to the files that hold the same code.
   server variable, a field of the form or of the query, the user agent, or the body. What a
   request sent in one is in no log, since a W3C log records neither a header nor a body. A code
   yields at most 32 commands of 2 KiB each; a value is followed through 8 names or brackets,
-  and a code through 4,096 expressions.
+  and a code through 1 MiB of expressions.
 - A request that injects code is written with its path and its query readable, so its line reads
   as a line of a script does: `Request.String` writes `/:",1); #If P=0; End Sub; Shared Sub
   New; ...`. Every activity is read on it as it stands, `Process.Start(` as `ProcessStart` and
