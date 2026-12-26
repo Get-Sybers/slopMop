@@ -6,6 +6,8 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### Added
 
 - `docs/trace-loop.png` and `README.md` show how slopMop traces evidence from an agent's files.
@@ -56,7 +58,10 @@ All notable changes to this project are recorded in this file. The format follow
   `docs/04-Conformance.md` describes the jobs.
 - `.github/workflows/update.yml` moves the hooks and the `go` directive to their newest versions
   every week, in one pull request.
-- gomount is v0.6.0, where it was v0.4.1.
+- A pin of BalrogsGate that falls behind its latest release fails in CI. Dependabot looks for that
+  release every day, and takes it and the modules of Get-Sybers without the seven days it waits
+  with every other release.
+- gomount is v0.6.1, where it was v0.4.1.
 - `scripts/structlint.sh` passes an assertion library that `go.mod` names as `// indirect`: a
   dependency of slopMop tests with it, and slopMop does not.
 - `scripts/mitre.py` is run with `python3`, as its help says. It had a shebang and no mode to run.

@@ -121,8 +121,9 @@ pushes to `main`, weekly and on demand, with read-only permissions.
 
 `.github/workflows/update.yml` runs weekly. It moves the revisions in `.pre-commit-config.yaml` to the
 newest release that is seven days old, and the `go` directive to the newest Go or to its ceiling in
-`upgrade.limits`, in one pull request. Dependabot raises the Go modules, the GitHub Actions and the
-release of BalrogsGate weekly, seven days after a release.
+`upgrade.limits`, in one pull request. Dependabot raises the Go modules weekly and the GitHub Actions
+daily, seven days after a release. It raises BalrogsGate and the modules of Get-Sybers without that
+wait, and `lint` fails when a pin of BalrogsGate is behind its latest release.
 
 ## 7. Upgrade
 
