@@ -71,9 +71,10 @@ researchlint:
 researchlint-test:
 	@diff <(scripts/researchlint.sh scripts/testdata/researchlint/tree 2>&1) scripts/testdata/researchlint/expected.txt
 
-# go run ignores the module's Go version, so the toolchain is named.
+# go run ignores the module's Go version, so the toolchain is named. The
+# database is loaded anew on every run, whatever the version of the tool.
 vuln:
-	GOTOOLCHAIN="$$(go env GOVERSION)" go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+	GOTOOLCHAIN="$$(go env GOVERSION)" go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 upgrade:
 	scripts/upgrade.sh

@@ -1,7 +1,7 @@
 ---
-# Weekly, in one pull request: the hooks move to their newest release that is
-# seven days old, and the `go` directive to the newest Go. Dependabot raises
-# the Go modules, the actions and the BalrogsGate release.
+# Weekly, in one pull request: the hooks move to their newest release that is seven days
+# old, and the `go` directive and the Makefile's govulncheck to their newest versions.
+# Dependabot raises the Go modules, the actions and the BalrogsGate release.
 name: Update pins
 
 on:
@@ -30,9 +30,12 @@ jobs:
         limit="$(awk '$1 == "go" {print $2}' upgrade.limits)"
         go get "go@${limit:-latest}" toolchain@none
         go mod tidy
+        version="$(go list -m -f '{{.Version}}' golang.org/x/vuln@latest)"
+        sed -i -E "s|(govulncheck@)v[0-9.]+|\1$version|" Makefile
       files: |
         go.mod
         go.sum
+        Makefile
     secrets:
       # The secret of the environment `update-pins`, which only main may use.
       UPDATE_PINS_TOKEN: ${{ secrets.UPDATE_PINS_TOKEN }}
