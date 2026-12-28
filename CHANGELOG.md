@@ -6,6 +6,11 @@ All notable changes to this project are recorded in this file. The format follow
 
 ## [Unreleased]
 
+### Security
+
+- `make vuln` runs the version of govulncheck that the `Makefile` pins, and no longer whichever is the
+  newest. The weekly pull request raises it.
+
 ## [0.8.1] - 2026-12-26
 
 ### Added

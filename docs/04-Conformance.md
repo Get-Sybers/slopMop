@@ -34,7 +34,7 @@ The build runs with `CGO_ENABLED=0` and `GOWORK=off`.
 | `generate` | runs `go generate ./...` |
 | `golden-update` | rewrites the golden files of every package whose tests use `internal/golden` |
 | `tools` | builds the pinned golangci-lint into `.cache/bin` |
-| `vuln` | runs govulncheck at its latest version; it needs the network, and CI runs it in the job `go` |
+| `vuln` | runs govulncheck, pinned in the `Makefile`, against the database of the day; it needs the network, and CI runs it in the job `go` |
 | `upgrade` | raises the Go directive and every dependency, then runs the gate |
 | `clean` | removes `bin` and `.cache` |
 
@@ -120,8 +120,8 @@ pushes to `main`, weekly and on demand, with read-only permissions.
 | `all_green` | passes on that verdict; the one status check a branch rule requires |
 
 `.github/workflows/update.yml` runs weekly. It moves the revisions in `.pre-commit-config.yaml` to the
-newest release that is seven days old, and the `go` directive to the newest Go or to its ceiling in
-`upgrade.limits`, in one pull request. Dependabot raises the Go modules weekly and the GitHub Actions
+newest release that is seven days old, the `go` directive to the newest Go or to its ceiling in
+`upgrade.limits`, and govulncheck in the `Makefile` to its newest version, in one pull request. Dependabot raises the Go modules weekly and the GitHub Actions
 daily, seven days after a release. It raises BalrogsGate and the modules of Get-Sybers without that
 wait, and `lint` fails when a pin of BalrogsGate is behind its latest release.
 
